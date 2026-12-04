@@ -1,0 +1,335 @@
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { analyze } from '../analyze.js';
+import { BUILTIN_PROFILES } from '../compat/builtin.js';
+import { HOSTING_CATEGORIES, parseProfile, validateProfile, type HostingCategory, type HostingProfile } from '../compat/profile.js';
+import { isPreflightError, PreflightError } from '../errors.js';
+import { isLocale } from '../i18n/messages.js';
+import type { Limits } from '../limits.js';
+import { openPath } from '../node/index.js';
+import { buildPackage, planPackage } from '../package/package.js';
+import { generatePrompt, PROMPT_TEMPLATES, type PromptTemplateId } from '../prompts/prompts.js';
+import { renderHtml, renderMarkdown } from '../report/render.js';
+import type { Locale, Report, Severity, Verdict } from '../report/types.js';
+import { VERSION } from '../version.js';
+import { colors, plain, renderText } from './text.js';
+
+/** Exit codes are part of the CLI contract and documented in docs/cli.md. */
+export const EXIT = { ok: 0, failed: 1, usage: 2, error: 3 } as const;
+
+export interface Io {
+  stdout(text: string): void;
+  stderr(text: string): void;
+  color: boolean;
+  cwd: string;
+}
+
+const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+const VERDICT_THRESHOLDS = ['incompatible', 'insufficient-information', 'compatible-with-changes', 'none'] as const;
+type VerdictThreshold = (typeof VERDICT_THRESHOLDS)[number];
+
+const HELP = `Usage: preflight <command> [path] [options]
+
+Commands:
+  check [path]            Analyze a project folder or ZIP archive (default: .)
+  package [path]          Write a deployment ZIP of a static build and its manifest
+  prompt [path]           Print an AI assistant prompt based on the analysis
+  profiles [list|show <id>|validate <file>]
+                          Work with hosting profiles
+
+Options for check, package and prompt:
+  --target <category>     Check against a built-in hosting category:
+                          ${HOSTING_CATEGORIES.join(', ')}
+  --profile <file>        Check against a hosting profile in a JSON file
+  --app <folder>          Only this application (relative folder in a monorepo)
+  --lang <en|sr>          Language of messages (default: en)
+  --config <file>         Configuration file (default: preflight.json in the project)
+  --max-files <n>         Limit on analyzed files (default 20000)
+  --max-size <mb>         Limit on the total analyzed size in MB (default 300)
+
+check:
+  --format <format>       text (default), json, markdown or html
+  --output <file>         Write the report to a file instead of standard output
+  --fail-on <severity>    Exit 1 when a finding has this severity or higher:
+                          critical, high (default), medium, low, info or none
+  --fail-on-verdict <v>   Exit 1 when a compatibility result is this bad or worse:
+                          incompatible (default), insufficient-information,
+                          compatible-with-changes or none
+  --verbose               Show every check and more finding locations
+
+package:
+  --output <file>         ZIP to write (default: <name>-deploy.zip)
+  --include <path>        Put back a file excluded by default (repeatable)
+
+prompt:
+  --template <id>         ${PROMPT_TEMPLATES.join(', ')}
+
+Exit codes: 0 passed, 1 threshold reached, 2 usage or configuration error, 3 analysis error.
+`;
+
+interface Config {
+  target?: string;
+  profile?: string;
+  app?: string;
+  lang?: string;
+  failOn?: string;
+  failOnVerdict?: string;
+  ignore?: { id: string; path?: string }[];
+  limits?: Partial<Limits>;
+}
+
+async function readJsonFile(path: string, what: string): Promise<unknown> {
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    throw new PreflightError('input-not-found', `Cannot read ${what} "${path}".`, { cause: error });
+  }
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw new PreflightError('options-invalid', `${what} "${path}" is not valid JSON.`, { cause: error });
+  }
+}
+
+async function loadConfig(explicit: string | undefined, projectPath: string): Promise<Config> {
+  const path = explicit ?? join(projectPath, 'preflight.json');
+  let value: unknown;
+  try {
+    value = await readJsonFile(path, 'configuration file');
+  } catch (error) {
+    if (!explicit && isPreflightError(error) && error.code === 'input-not-found') return {};
+    throw error;
+  }
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new PreflightError('options-invalid', `Configuration file "${path}" must contain a JSON object.`);
+  }
+  const config = value as Config;
+  if (config.ignore !== undefined && (!Array.isArray(config.ignore) || config.ignore.some((rule) => typeof rule?.id !== 'string'))) {
+    throw new PreflightError('options-invalid', 'Configuration "ignore" must be a list of { "id": "...", "path": "..." } objects.');
+  }
+  return config;
+}
+
+async function resolveProfile(target: string | undefined, profilePath: string | undefined): Promise<HostingProfile | undefined> {
+  if (target && profilePath) throw new PreflightError('options-invalid', 'Use either --target or --profile, not both.');
+  if (target) {
+    if (!(HOSTING_CATEGORIES as readonly string[]).includes(target)) {
+      throw new PreflightError('options-invalid', `Unknown target "${target}". Use one of: ${HOSTING_CATEGORIES.join(', ')}.`);
+    }
+    return BUILTIN_PROFILES[target as HostingCategory];
+  }
+  if (profilePath) return parseProfile(await readJsonFile(profilePath, 'hosting profile'));
+  return undefined;
+}
+
+function positiveInteger(value: string | undefined, name: string): number | undefined {
+  if (value === undefined) return undefined;
+  const number = Number(value);
+  if (!Number.isInteger(number) || number <= 0) throw new PreflightError('options-invalid', `${name} must be a positive whole number.`);
+  return number;
+}
+
+function applyIgnores(report: Report, ignore: Config['ignore']): Report {
+  if (!ignore?.length) return report;
+  const ignored = (id: string, path: string | undefined): boolean =>
+    ignore.some((rule) => rule.id === id && (rule.path === undefined || (path !== undefined && path.startsWith(rule.path))));
+  report.findings = report.findings.filter((finding) => !ignored(finding.id, finding.locations[0]?.path));
+  for (const severity of SEVERITIES) report.summary.findings[severity] = report.findings.filter((f) => f.severity === severity).length;
+  report.summary.highestSeverity = SEVERITIES.find((s) => report.summary.findings[s] > 0) ?? null;
+  return report;
+}
+
+function thresholdReached(report: Report, failOn: Severity | 'none', failOnVerdict: VerdictThreshold): string | null {
+  if (failOn !== 'none') {
+    const limit = SEVERITIES.indexOf(failOn);
+    const hit = report.findings.find((f) => SEVERITIES.indexOf(f.severity) <= limit);
+    if (hit) return `a finding with severity "${hit.severity}" or higher (${hit.id})`;
+  }
+  if (failOnVerdict !== 'none') {
+    const order: Verdict[] = ['compatible', 'compatible-with-changes', 'insufficient-information', 'incompatible'];
+    const limit = order.indexOf(failOnVerdict);
+    const hit = report.compatibility.find((c) => order.indexOf(c.verdict) >= limit);
+    if (hit) return `compatibility "${hit.verdict}" for ${hit.app || '.'} with ${hit.profile.id}`;
+  }
+  return null;
+}
+
+/** Runs the CLI with explicit IO so it can be tested without spawning processes. Returns the exit code. */
+export async function run(argv: readonly string[], io: Io): Promise<number> {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      args: [...argv],
+      allowPositionals: true,
+      options: {
+        target: { type: 'string' },
+        profile: { type: 'string' },
+        app: { type: 'string' },
+        lang: { type: 'string' },
+        config: { type: 'string' },
+        format: { type: 'string' },
+        output: { type: 'string', short: 'o' },
+        'fail-on': { type: 'string' },
+        'fail-on-verdict': { type: 'string' },
+        'max-files': { type: 'string' },
+        'max-size': { type: 'string' },
+        include: { type: 'string', multiple: true },
+        template: { type: 'string' },
+        verbose: { type: 'boolean' },
+        'no-color': { type: 'boolean' },
+        help: { type: 'boolean', short: 'h' },
+        version: { type: 'boolean', short: 'v' },
+      },
+    });
+  } catch (error) {
+    io.stderr(`${error instanceof Error ? error.message : String(error)}\n\n${HELP}`);
+    return EXIT.usage;
+  }
+  const { values, positionals } = parsed;
+  if (values.version) {
+    io.stdout(`${VERSION}\n`);
+    return EXIT.ok;
+  }
+  const [command, ...rest] = positionals;
+  if (values.help || !command) {
+    io.stdout(HELP);
+    return command || values.help ? EXIT.ok : EXIT.usage;
+  }
+
+  try {
+    if (command === 'profiles') return await profilesCommand(rest, io);
+    if (!['check', 'package', 'prompt'].includes(command)) {
+      io.stderr(`Unknown command "${command}".\n\n${HELP}`);
+      return EXIT.usage;
+    }
+    const projectPath = join(io.cwd, rest[0] ?? '.');
+    const config = await loadConfig(values.config === undefined ? undefined : join(io.cwd, values.config), projectPath);
+    const lang = values.lang ?? config.lang ?? 'en';
+    if (!isLocale(lang)) throw new PreflightError('options-invalid', '--lang must be "en" or "sr".');
+    const locale: Locale = lang;
+    const profile = await resolveProfile(values.target ?? config.target, values.profile ? join(io.cwd, values.profile) : config.profile ? join(projectPath, config.profile) : undefined);
+    const maxFiles = positiveInteger(values['max-files'], '--max-files');
+    const maxSize = positiveInteger(values['max-size'], '--max-size');
+    const limits: Partial<Limits> = {
+      ...config.limits,
+      ...(maxFiles ? { maxFiles } : {}),
+      ...(maxSize ? { maxTotalBytes: maxSize * 1024 * 1024 } : {}),
+    };
+
+    const source = await openPath(projectPath, { limits });
+    try {
+      const report = applyIgnores(await analyze(source, { limits, locale, ...(profile ? { profile } : {}) }), config.ignore);
+      const app = values.app ?? config.app;
+      if (app !== undefined && !report.apps.some((a) => a.root === app)) {
+        throw new PreflightError('options-invalid', `No application at "${app}". Found: ${report.apps.map((a) => a.root || '.').join(', ')}.`);
+      }
+      if (app !== undefined) report.compatibility = report.compatibility.filter((c) => c.app === app);
+
+      if (command === 'check') return await checkCommand(report, values, config, io);
+      if (command === 'prompt') {
+        const template = values.template ?? '';
+        if (!(PROMPT_TEMPLATES as readonly string[]).includes(template)) {
+          throw new PreflightError('options-invalid', `--template must be one of: ${PROMPT_TEMPLATES.join(', ')}.`);
+        }
+        const prompt = generatePrompt(report, {
+          template: template as PromptTemplateId,
+          locale,
+          ...(app !== undefined ? { app } : {}),
+          ...(profile ? { profile } : {}),
+        });
+        io.stdout(prompt.text);
+        return EXIT.ok;
+      }
+      const plan = await planPackage(source, report, { ...(app !== undefined ? { app } : {}), include: values.include ?? [], limits });
+      if (plan.blocked) {
+        io.stderr(`${plan.blocked.message}\n`);
+        return EXIT.failed;
+      }
+      const built = await buildPackage(source, plan, report, { locale });
+      const output = join(io.cwd, values.output ?? built.manifest.archive.name);
+      await writeFile(output, built.zip);
+      await writeFile(output.replace(/\.zip$/i, '') + '.manifest.json', `${JSON.stringify(built.manifest, null, 2)}\n`);
+      io.stdout(`${output}\n  ${plan.files.length} files, ${plan.excluded.length} excluded\n  sha256 ${built.sha256}\n`);
+      for (const warning of built.manifest.warnings) io.stderr(`warning: ${warning}\n`);
+      return EXIT.ok;
+    } finally {
+      await source.close?.();
+    }
+  } catch (error) {
+    if (isPreflightError(error)) {
+      io.stderr(`preflight: ${error.message}\n`);
+      return error.code === 'options-invalid' || error.code === 'profile-invalid' ? EXIT.usage : EXIT.error;
+    }
+    io.stderr(`preflight: unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    return EXIT.error;
+  }
+}
+
+async function checkCommand(
+  report: Report,
+  values: { format?: string | undefined; output?: string | undefined; 'fail-on'?: string | undefined; 'fail-on-verdict'?: string | undefined; verbose?: boolean | undefined; 'no-color'?: boolean | undefined },
+  config: Config,
+  io: Io,
+): Promise<number> {
+  const format = values.format ?? 'text';
+  const failOn = values['fail-on'] ?? config.failOn ?? 'high';
+  const failOnVerdict = values['fail-on-verdict'] ?? config.failOnVerdict ?? 'incompatible';
+  if (!['none', ...SEVERITIES].includes(failOn)) throw new PreflightError('options-invalid', `--fail-on must be one of: none, ${SEVERITIES.join(', ')}.`);
+  if (!(VERDICT_THRESHOLDS as readonly string[]).includes(failOnVerdict)) {
+    throw new PreflightError('options-invalid', `--fail-on-verdict must be one of: ${VERDICT_THRESHOLDS.join(', ')}.`);
+  }
+
+  let output: string;
+  switch (format) {
+    case 'json':
+      output = `${JSON.stringify(report, null, 2)}\n`;
+      break;
+    case 'markdown':
+      output = renderMarkdown(report);
+      break;
+    case 'html':
+      output = renderHtml(report);
+      break;
+    case 'text':
+      output = renderText(report, io.color && !values['no-color'] && !values.output ? colors : plain, { verbose: values.verbose ?? false });
+      break;
+    default:
+      throw new PreflightError('options-invalid', '--format must be text, json, markdown or html.');
+  }
+  if (values.output) await writeFile(join(io.cwd, values.output), output);
+  else io.stdout(output);
+
+  const reason = thresholdReached(report, failOn as Severity | 'none', failOnVerdict as VerdictThreshold);
+  if (reason) {
+    io.stderr(`preflight: failing because of ${reason}.\n`);
+    return EXIT.failed;
+  }
+  return EXIT.ok;
+}
+
+async function profilesCommand(args: readonly string[], io: Io): Promise<number> {
+  const [action = 'list', target] = args;
+  if (action === 'list') {
+    for (const profile of Object.values(BUILTIN_PROFILES)) io.stdout(`${profile.id.padEnd(11)}${profile.name}\n`);
+    return EXIT.ok;
+  }
+  if (action === 'show' && target) {
+    const profile = BUILTIN_PROFILES[target as HostingCategory] as HostingProfile | undefined;
+    if (!profile) throw new PreflightError('options-invalid', `Unknown profile "${target}".`);
+    io.stdout(`${JSON.stringify(profile, null, 2)}\n`);
+    return EXIT.ok;
+  }
+  if (action === 'validate' && target) {
+    const result = validateProfile(await readJsonFile(join(io.cwd, target), 'hosting profile'));
+    if (result.ok) {
+      io.stdout(`${target}: valid hosting profile "${result.profile.id}"\n`);
+      return EXIT.ok;
+    }
+    for (const issue of result.issues) io.stderr(`${issue.path} ${issue.message}\n`);
+    return EXIT.failed;
+  }
+  io.stderr('Usage: preflight profiles [list | show <id> | validate <file>]\n');
+  return EXIT.usage;
+}

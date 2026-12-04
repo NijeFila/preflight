@@ -25,3 +25,36 @@ export { localizeReport } from './report/localize.js';
 export { translate, isLocale, LOCALES, type MessageKey } from './i18n/messages.js';
 export { VERSION } from './version.js';
 export * from './report/types.js';
+export {
+  QUESTIONS,
+  nextQuestion,
+  relevantQuestions,
+  pruneAnswers,
+  recommendHosting,
+  type Answers,
+  type AdvisorQuestion,
+  type QuestionId,
+  type Recommendation,
+} from './advisor/advisor.js';
+export {
+  PROMPT_TEMPLATES,
+  generatePrompt,
+  promptTemplates,
+  type GeneratedPrompt,
+  type PromptOptions,
+  type PromptTemplateId,
+  type TemplateAvailability,
+} from './prompts/prompts.js';
+export {
+  planPackage,
+  buildPackage,
+  sha256,
+  type PackagePlan,
+  type PlannedFile,
+  type ExcludedEntry,
+  type ExclusionReason,
+  type BuiltPackage,
+  type DeploymentManifest,
+} from './package/package.js';
+export { renderHtml, renderMarkdown } from './report/render.js';
+export { writeZip, type ZipInput } from './archive/zip-writer.js';

@@ -421,10 +421,7 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
     const pages = files.filter((f) => /\.html?$/i.test(f.path)).slice(0, MAX_PAGES);
     const stylesheets = files.filter((f) => /\.css$/i.test(f.path)).slice(0, MAX_PAGES);
     const scripts = files.filter((f) => /\.m?js$/i.test(f.path)).slice(0, MAX_PAGES);
-    let missingTitle = 0;
-    let missingDescription = 0;
-    let missingLang = 0;
-    let missingViewport = 0;
+    const missing: Record<'title' | 'description' | 'lang' | 'viewport', string[]> = { title: [], description: [], lang: [], viewport: [] };
 
     const checkReference = (from: string, value: string, line: number): void => {
       if (!isLocalReference(value)) return;
@@ -446,10 +443,10 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
       const facts = readPage(html);
       const redirectOnly = /<meta[^>]+http-equiv=["']refresh["']/i.test(html);
       if (!redirectOnly) {
-        if (!facts.title) missingTitle++;
-        if (!facts.description) missingDescription++;
-        if (!facts.lang) missingLang++;
-        if (!facts.viewport) missingViewport++;
+        if (!facts.title) missing.title.push(page.path);
+        if (!facts.description) missing.description.push(page.path);
+        if (!facts.lang) missing.lang.push(page.path);
+        if (!facts.viewport) missing.viewport.push(page.path);
       }
       if (facts.noindex) set.add({ id: 'seo.noindex', app: app.root, location: { path: page.path } });
       for (const insecure of facts.insecure.slice(0, 5)) {
@@ -469,14 +466,14 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
     }
 
     const pageCount = pages.length;
-    const seo: [FindingId, number][] = [
-      ['seo.missing-title', missingTitle],
-      ['seo.missing-description', missingDescription],
-      ['seo.missing-lang', missingLang],
-      ['seo.missing-viewport', missingViewport],
+    const seo: [FindingId, string[]][] = [
+      ['seo.missing-title', missing.title],
+      ['seo.missing-description', missing.description],
+      ['seo.missing-lang', missing.lang],
+      ['seo.missing-viewport', missing.viewport],
     ];
-    for (const [id, missing] of seo) {
-      if (missing > 0) set.add({ id, app: app.root, params: { missing, pages: pageCount }, location: { path: root || '.' } });
+    for (const [id, paths] of seo) {
+      for (const path of paths) set.add({ id, app: app.root, params: { missing: paths.length, pages: pageCount }, location: { path } });
     }
     const hasRobots = context.inventory.hasFile(joinPath(root, 'robots.txt'));
     const hasSitemap = files.some((f) => /sitemap[^/]*\.xml$/i.test(f.path));

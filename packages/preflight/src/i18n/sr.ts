@@ -1,7 +1,8 @@
 import type { Catalog } from './messages.js';
+import { srAdvisor } from './sr-advisor.js';
+import { srPrompts } from './sr-prompts.js';
 
-/** Serbian (Latin script, ekavian). */
-export const sr: Catalog = {
+const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'runtime.node': 'Node.js',
   'runtime.php': 'PHP',
   'runtime.python': 'Python',
@@ -235,6 +236,57 @@ export const sr: Catalog = {
     '{count, plural, one {# stavka arhive se raspakovala} few {# stavke arhive su se raspakovale} other {# stavki arhive se raspakovalo}} preko navedene veličine i preskočeno je.',
   'limitation.max-roots': 'Projekat sadrži više aplikacija nego što Preflight analizira odjednom; uključeno je samo prvih 40.',
 
+  'package.blocked.no-app': 'Nema statičke aplikacije sa izlazom build-a koja može da se spakuje.',
+  'package.blocked.server': 'Ovoj aplikaciji je potreban server u trenutku zahteva, pa ne može da se otpremi kao folder sa fajlovima. Pakovanje je samo za statički izlaz.',
+  'package.blocked.no-output': 'Izlaz build-a {output} ne postoji ili nema index.html. Prvo pokrenite build; Preflight ne pravi build projekata.',
+  'package.blocked.incomplete': 'Analiza nije obuhvatila sve fajlove (dostignuto je neko ograničenje), pa potpun paket ne može da se garantuje.',
+  'package.blocked.too-large': 'Izlaz je veći od ograničenja za pakovanje.',
+  'package.warning.not-built-here': 'Preflight pakuje fajlove onakve kakvi jesu i ništa ne pravi. Proverite da je build ažuran.',
+  'package.warning.inferred-output': 'Izlazni folder je pretpostavljen, a ne preuzet iz poznate konvencije okvira. Proverite spisak fajlova pre otpremanja.',
+  'package.warning.spa-fallback': 'Aplikacija rutira u pregledaču. Hosting mora da na nepoznate putanje odgovara stranicom index.html, inače će direktni linkovi vraćati 404.',
+  'package.warning.static-blockers': 'Za neke funkcije je potreban server u trenutku zahteva i neće raditi iz ovih fajlova.',
+  'package.warning.localhost': 'Izlaz sadrži adrese koje pokazuju na localhost; zahtevi ka njima posetiocima neće uspeti.',
+  'package.warning.dotfiles': 'Ovi skriveni fajlovi su uključeni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.',
+  'package.note.static-only': 'Ovaj paket sadrži samo statičke fajlove i Preflight ga nije napravio build-om.',
+  'package.note.server-validation': 'Hosting platforma koja prima ovaj paket treba ponovo da ga proveri na svojoj strani.',
+  'exclusion.version-control': 'podaci sistema za kontrolu verzija',
+  'exclusion.environment-file': 'fajl okruženja',
+  'exclusion.credential': 'fajl sa pristupnim podacima ili ključem',
+  'exclusion.secret-finding': 'sadrži pronađenu tajnu',
+  'exclusion.source-map': 'source map fajl',
+  'exclusion.system-file': 'fajl operativnog sistema',
+  'exclusion.backup': 'rezervna ili privremena kopija',
+  'exclusion.log': 'log fajl',
+  'exclusion.dependencies': 'instalirane zavisnosti',
+  'exclusion.editor': 'podešavanja editora',
+  'exclusion.database-dump': 'izvoz baze podataka',
+  'exclusion.development-config': 'razvojna konfiguracija',
+  'exclusion.symlink': 'simbolička veza ili poseban fajl',
+
+  'report.title': 'Preflight izveštaj: {name}',
+  'report.summary': 'Analizirano je {files} fajlova ({size}); {apps, plural, =0 {nema aplikacije za postavljanje} one {# aplikacija za postavljanje} few {# aplikacije za postavljanje} other {# aplikacija za postavljanje}}.',
+  'report.generated': 'Napravljeno {date}, Preflight {version}.',
+  'report.applications': 'Aplikacije',
+  'report.server': 'Na serveru',
+  'report.build': 'Build: {command}, izlaz u {output}',
+  'report.build-label': 'Build',
+  'report.recommended': 'Predloženi hosting',
+  'report.requirements': 'Zahtevi',
+  'report.findings': 'Nalazi',
+  'report.no-findings': 'Nema nalaza. To ne dokazuje da projekat nema problema.',
+  'report.more-findings': 'Još {count, plural, one {# nalaz je} few {# nalaza su} other {# nalaza je}} u celom izveštaju.',
+  'report.severity': 'Ozbiljnost',
+  'report.finding': 'Nalaz',
+  'report.where': 'Gde',
+  'report.fix': 'Šta uraditi',
+  'report.limitations': 'Ograničenja ove analize',
+  'role.application': 'aplikacija',
+  'role.library': 'biblioteka',
+  'role.workspace': 'koren monorepozitorijuma',
+  'role.build-output': 'produkcijski build',
+  'role.static-site': 'statički sajt',
+  'role.unknown': 'nije prepoznato',
+
   'finding.secret.private-key.title': 'Privatni ključ u projektu',
   'finding.secret.private-key.detail':
     '{count, plural, one {Pronađen je # privatni ključ} few {Pronađena su # privatna ključa} other {Pronađeno je # privatnih ključeva}}, prvi u {path}. Svako ko dođe do ovih fajlova može da ga koristi.',
@@ -371,3 +423,6 @@ export const sr: Catalog = {
     '{count, plural, one {# simbolička veza} few {# simboličke veze} other {# simboličkih veza}}, prva: {path}. Fajlovi na koje pokazuju nisu analizirani.',
   'finding.source.symlink.fix': 'Proverite da li fajlovi na koje veze pokazuju treba da budu deo postavljanja.',
 };
+
+/** Serbian (Latin script, ekavian). */
+export const sr: Catalog = { ...core, ...srAdvisor, ...srPrompts };

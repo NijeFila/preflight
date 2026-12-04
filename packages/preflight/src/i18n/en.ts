@@ -1,9 +1,12 @@
+import { enAdvisor } from './en-advisor.js';
+import { enPrompts } from './en-prompts.js';
+
 /**
  * English messages: the source catalog. Every other catalog must provide the same keys, which
  * the `Catalog` type enforces. Syntax: `{name}`, `{n, plural, ...}`, `{x, select, ...}`,
  * `{bytes, size}` and `{id, ref, prefix}` (see format.ts).
  */
-export const en = {
+const core = {
   'runtime.node': 'Node.js',
   'runtime.php': 'PHP',
   'runtime.python': 'Python',
@@ -229,6 +232,57 @@ export const en = {
   'limitation.unsafe-entries': '{count, plural, one {One archive entry} other {# archive entries}} expanded beyond the declared size and {count, plural, one {was} other {were}} skipped.',
   'limitation.max-roots': 'The project contains more applications than Preflight analyzes at once; only the first 40 are included.',
 
+  'package.blocked.no-app': 'There is no static application with build output to package.',
+  'package.blocked.server': 'This application needs a server at request time, so it cannot be uploaded as a folder of files. Packaging is only for static output.',
+  'package.blocked.no-output': 'The build output {output} does not exist or has no index.html. Run the build first; Preflight does not build projects.',
+  'package.blocked.incomplete': 'The analysis did not include every file (a limit was reached), so a complete package cannot be guaranteed.',
+  'package.blocked.too-large': 'The output is larger than the packaging limits.',
+  'package.warning.not-built-here': 'Preflight packages the files as they are and does not build anything. Make sure the build is current.',
+  'package.warning.inferred-output': 'The output folder was inferred, not taken from a known framework convention. Check the file list before uploading.',
+  'package.warning.spa-fallback': 'The app routes in the browser. The hosting must answer unknown paths with index.html, or direct links will return 404.',
+  'package.warning.static-blockers': 'Some features need a server at request time and will not work from these files.',
+  'package.warning.localhost': 'The output contains addresses pointing to localhost; requests to them will fail for visitors.',
+  'package.warning.dotfiles': 'These hidden files are included because they may be needed: {files}. Remove them if they are not.',
+  'package.note.static-only': 'This package contains static files only and was not built by Preflight.',
+  'package.note.server-validation': 'The hosting platform that receives this package should validate it again on its side.',
+  'exclusion.version-control': 'version control data',
+  'exclusion.environment-file': 'environment file',
+  'exclusion.credential': 'credential or key file',
+  'exclusion.secret-finding': 'contains a detected secret',
+  'exclusion.source-map': 'source map',
+  'exclusion.system-file': 'operating system file',
+  'exclusion.backup': 'backup or temporary copy',
+  'exclusion.log': 'log file',
+  'exclusion.dependencies': 'installed dependencies',
+  'exclusion.editor': 'editor settings',
+  'exclusion.database-dump': 'database export',
+  'exclusion.development-config': 'development configuration',
+  'exclusion.symlink': 'symbolic link or special file',
+
+  'report.title': 'Preflight report: {name}',
+  'report.summary': '{files} files ({size}) analyzed; {apps, plural, =0 {no deployable application} one {one deployable application} other {# deployable applications}}.',
+  'report.generated': 'Generated {date} by Preflight {version}.',
+  'report.applications': 'Applications',
+  'report.server': 'On the server',
+  'report.build': 'Build: {command}, output in {output}',
+  'report.build-label': 'Build',
+  'report.recommended': 'Suggested hosting',
+  'report.requirements': 'Requirements',
+  'report.findings': 'Findings',
+  'report.no-findings': 'No findings. This does not prove that the project is free of problems.',
+  'report.more-findings': '{count, plural, one {One more finding is} other {# more findings are}} in the full report.',
+  'report.severity': 'Severity',
+  'report.finding': 'Finding',
+  'report.where': 'Where',
+  'report.fix': 'What to do',
+  'report.limitations': 'Limits of this analysis',
+  'role.application': 'application',
+  'role.library': 'library',
+  'role.workspace': 'monorepo root',
+  'role.build-output': 'production build',
+  'role.static-site': 'static site',
+  'role.unknown': 'not recognized',
+
   'finding.secret.private-key.title': 'Private key in the project',
   'finding.secret.private-key.detail': '{count, plural, one {A private key was} other {# private keys were}} found, first in {path}. Anyone who gets these files can use the key.',
   'finding.secret.private-key.fix': 'Remove the key from the project and from version control history, then replace it: create a new key and revoke the old one.',
@@ -348,3 +402,5 @@ export const en = {
   'finding.source.symlink.detail': '{count, plural, one {One symbolic link} other {# symbolic links}}, first: {path}. The files they point to were not analyzed.',
   'finding.source.symlink.fix': 'Check whether the linked files have to be part of the deployment.',
 } as const;
+
+export const en = { ...core, ...enAdvisor, ...enPrompts } as const;
