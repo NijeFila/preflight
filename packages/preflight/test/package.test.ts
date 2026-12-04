@@ -38,12 +38,19 @@ describe('deployment package', () => {
   it('builds byte-identical archives and a manifest that matches them', async () => {
     const { source, report } = await fixtureSource('build-output');
     const plan = await planPackage(source, report);
-    const first = await buildPackage(source, plan, report, { now: new Date('2026-01-01T00:00:00Z') });
-    const second = await buildPackage(source, plan, report, { now: new Date('2027-06-01T12:00:00Z') });
+    const first = await buildPackage(source, plan, report, {
+      now: new Date('2026-01-01T00:00:00Z'),
+    });
+    const second = await buildPackage(source, plan, report, {
+      now: new Date('2027-06-01T12:00:00Z'),
+    });
     expect(second.sha256).toBe(first.sha256);
     expect(second.zip).toEqual(first.zip);
     expect(first.sha256).toBe(await sha256(first.zip));
-    expect(first.manifest.archive).toMatchObject({ size: first.zip.byteLength, sha256: first.sha256 });
+    expect(first.manifest.archive).toMatchObject({
+      size: first.zip.byteLength,
+      sha256: first.sha256,
+    });
     expect(first.manifest.files.map((f) => f.path)).toEqual(plan.files.map((f) => f.path));
 
     const unpacked = await openZipArchive(memoryReader(first.zip), { name: 'package.zip' });
@@ -65,7 +72,11 @@ describe('deployment package', () => {
     const { source, report } = await fixtureSource('static-broken');
     const plan = await planPackage(source, report);
     const reasons = Object.fromEntries(plan.excluded.map((e) => [e.path, e.reason]));
-    expect(reasons).toMatchObject({ 'index.html.bak': 'backup', 'backup.sql': 'database-dump', '.DS_Store': 'system-file' });
+    expect(reasons).toMatchObject({
+      'index.html.bak': 'backup',
+      'backup.sql': 'database-dump',
+      '.DS_Store': 'system-file',
+    });
     expect(plan.warnings.map((w) => w.code)).toContain('package.warning.localhost');
   });
 
@@ -73,7 +84,9 @@ describe('deployment package', () => {
     const { source, report } = await fixtureSource('nextjs-runtime');
     const plan = await planPackage(source, report, { app: '' });
     expect(plan.blocked?.code).toBe('package.blocked.server');
-    await expect(buildPackage(source, plan, report)).rejects.toMatchObject({ code: 'options-invalid' });
+    await expect(buildPackage(source, plan, report)).rejects.toMatchObject({
+      code: 'options-invalid',
+    });
   });
 
   it('refuses a project that has not been built', async () => {
@@ -85,7 +98,9 @@ describe('deployment package', () => {
   it('writes the manifest in the requested language', async () => {
     const source = createMemorySource(await fixtureFiles('build-output'), 'site');
     const report = await analyze(source);
-    const built = await buildPackage(source, await planPackage(source, report), report, { locale: 'sr' });
+    const built = await buildPackage(source, await planPackage(source, report), report, {
+      locale: 'sr',
+    });
     expect(built.manifest.notes[0]).toMatch(/Preflight/);
     expect(built.manifest.notes.join(' ')).toMatch(/paket/);
   });

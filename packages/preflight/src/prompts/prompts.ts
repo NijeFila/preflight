@@ -2,7 +2,14 @@ import { evaluateApp, isDeployable } from '../compat/evaluate.js';
 import type { HostingProfile } from '../compat/profile.js';
 import { translate, type MessageKey } from '../i18n/messages.js';
 import { localizeReport } from '../report/localize.js';
-import type { AppReport, CompatibilityResult, Finding, Locale, Params, Report } from '../report/types.js';
+import type {
+  AppReport,
+  CompatibilityResult,
+  Finding,
+  Locale,
+  Params,
+  Report,
+} from '../report/types.js';
 
 export const PROMPT_TEMPLATES = [
   'static-build',
@@ -49,8 +56,11 @@ const EXPORTABLE = new Set(['nextjs', 'nuxt', 'sveltekit', 'astro', 'gatsby', 'a
  * an inline code span, and truncated.
  */
 export function quote(value: string, max = 160): string {
-  // eslint-disable-next-line no-control-regex
-  const flat = value.replace(/[\u0000-\u001f\u007f`]/g, ' ').replace(/\s+/g, ' ').trim();
+  const flat = value
+    // eslint-disable-next-line no-control-regex -- control characters are exactly what is removed
+    .replace(/[\u0000-\u001f\u007f`]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   const clipped = flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
   return `\`${clipped || '-'}\``;
 }
@@ -60,20 +70,36 @@ function pickApp(report: Report, root: string | undefined): AppReport | undefine
   return report.apps.find(isDeployable) ?? report.apps[0];
 }
 
-function applicability(template: PromptTemplateId, app: AppReport, report: Report, profile?: HostingProfile): MessageKey | null {
-  const security = report.findings.some((f) => f.category === 'security' && (f.app === app.root || f.app === null));
+function applicability(
+  template: PromptTemplateId,
+  app: AppReport,
+  report: Report,
+  profile?: HostingProfile,
+): MessageKey | null {
+  const security = report.findings.some(
+    (f) => f.category === 'security' && (f.app === app.root || f.app === null),
+  );
   switch (template) {
     case 'static-build':
-      return app.server.execution === 'none' && app.build.required ? null : 'prompt.na.static-build';
+      return app.server.execution === 'none' && app.build.required
+        ? null
+        : 'prompt.na.static-build';
     case 'static-export':
-      return app.primary !== null && EXPORTABLE.has(app.primary) && app.server.execution !== 'none' && app.static.status !== 'unknown'
+      return app.primary !== null &&
+        EXPORTABLE.has(app.primary) &&
+        app.server.execution !== 'none' &&
+        app.static.status !== 'unknown'
         ? null
         : 'prompt.na.static-export';
     case 'fix-compatibility':
       if (!profile) return 'prompt.na.no-profile';
-      return evaluateApp(app, profile).verdict === 'compatible' ? 'prompt.na.already-compatible' : null;
+      return evaluateApp(app, profile).verdict === 'compatible'
+        ? 'prompt.na.already-compatible'
+        : null;
     case 'php-deploy':
-      return app.primary !== null && PHP_FRAMEWORKS.has(app.primary) ? null : 'prompt.na.php-deploy';
+      return app.primary !== null && PHP_FRAMEWORKS.has(app.primary)
+        ? null
+        : 'prompt.na.php-deploy';
     case 'runtime-deploy':
       return app.server.execution === 'persistent' ? null : 'prompt.na.runtime-deploy';
     case 'security-fixes':
@@ -123,7 +149,12 @@ class Writer {
     });
   }
   toString(): string {
-    return this.lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+    return (
+      this.lines
+        .join('\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim() + '\n'
+    );
   }
 }
 
@@ -138,15 +169,25 @@ function describeProject(w: Writer, app: AppReport): void {
         name: framework.name,
         version: framework.version ? quote(framework.version, 40) : '-',
         confidence: w.t(`confidence.${framework.confidence}`),
-        evidence: framework.evidence.slice(0, 3).map((e) => quote(e.detail ? `${e.path} (${e.detail})` : e.path, 80)).join(', '),
+        evidence: framework.evidence
+          .slice(0, 3)
+          .map((e) => quote(e.detail ? `${e.path} (${e.detail})` : e.path, 80))
+          .join(', '),
       }),
     );
   }
-  if (app.packageManager) w.bullet(w.t('prompt.project.package-manager', { manager: quote(app.packageManager, 40) }));
+  if (app.packageManager)
+    w.bullet(w.t('prompt.project.package-manager', { manager: quote(app.packageManager, 40) }));
   if (app.build.command) {
-    w.bullet(w.t('prompt.project.build', { command: quote(app.build.command), output: quote(app.build.outputDir ?? '-') }));
+    w.bullet(
+      w.t('prompt.project.build', {
+        command: quote(app.build.command),
+        output: quote(app.build.outputDir ?? '-'),
+      }),
+    );
   }
-  if (app.server.startCommand) w.bullet(w.t('prompt.project.start', { command: quote(app.server.startCommand) }));
+  if (app.server.startCommand)
+    w.bullet(w.t('prompt.project.start', { command: quote(app.server.startCommand) }));
   w.bullet(
     w.t('prompt.project.server', {
       execution: w.t(`execution.${app.server.execution}`),
@@ -163,20 +204,39 @@ function describeProject(w: Writer, app: AppReport): void {
     );
   }
   for (const service of app.services.slice(0, 8)) {
-    w.bullet(w.t('prompt.project.service', { engine: quote(service.engine, 40), certainty: w.t(`certainty.${service.certainty}`) }));
+    w.bullet(
+      w.t('prompt.project.service', {
+        engine: quote(service.engine, 40),
+        certainty: w.t(`certainty.${service.certainty}`),
+      }),
+    );
   }
   if (app.environment.variables.length > 0) {
     w.bullet(
       w.t('prompt.project.environment', {
-        names: app.environment.variables.slice(0, 30).map((v) => quote(v.name, 60)).join(', '),
+        names: app.environment.variables
+          .slice(0, 30)
+          .map((v) => quote(v.name, 60))
+          .join(', '),
       }),
     );
   }
   if (app.routing.spaFallback === 'required' || app.routing.spaFallback === 'configured') {
-    w.bullet(w.t(app.routing.spaFallback === 'required' ? 'prompt.project.spa' : 'prompt.project.spa-configured'));
+    w.bullet(
+      w.t(
+        app.routing.spaFallback === 'required'
+          ? 'prompt.project.spa'
+          : 'prompt.project.spa-configured',
+      ),
+    );
   }
   for (const route of app.routing.serverRoutes.slice(0, 12)) {
-    w.bullet(w.t('prompt.project.server-route', { path: quote(route.path), kind: w.t(`route.${route.kind}`) }));
+    w.bullet(
+      w.t('prompt.project.server-route', {
+        path: quote(route.path),
+        kind: w.t(`route.${route.kind}`),
+      }),
+    );
   }
   for (const provider of app.providers) w.bullet(provider.explanation.message);
 }
@@ -187,7 +247,9 @@ function describeFindings(w: Writer, findings: readonly Finding[]): void {
   for (const finding of findings.slice(0, 25)) {
     const where = finding.locations
       .slice(0, 5)
-      .map((l) => quote(`${l.path}${l.line ? `:${l.line}` : ''}${l.redacted ? ` (${l.redacted})` : ''}`, 120))
+      .map((l) =>
+        quote(`${l.path}${l.line ? `:${l.line}` : ''}${l.redacted ? ` (${l.redacted})` : ''}`, 120),
+      )
       .join(', ');
     w.bullet(
       `**${w.t(`severity.${finding.severity}`)}, ${w.t(`finding-certainty.${finding.certainty}`)}:** ${finding.title}. ${finding.detail} ${w.t('prompt.finding.fix', { fix: finding.fix })}${where ? ` ${w.t('prompt.finding.where', { where })}` : ''}`,
@@ -236,68 +298,120 @@ export function generatePrompt(report: Report, options: PromptOptions): Generate
   w.line('');
   w.line(w.t('prompt.intro'));
   w.heading('prompt.section.rules');
-  for (const rule of ['preserve', 'secrets', 'untrusted', 'infrastructure', 'uncertainty', 'verify'] as const) {
+  for (const rule of [
+    'preserve',
+    'secrets',
+    'untrusted',
+    'infrastructure',
+    'uncertainty',
+    'verify',
+  ] as const) {
     w.bullet(w.t(`prompt.rule.${rule}`));
   }
 
   describeProject(w, app);
   if (options.profile) {
     w.heading('prompt.section.target');
-    w.line(`${options.profile.name}${options.profile.description ? `: ${options.profile.description}` : ''}`);
+    w.line(
+      `${options.profile.name}${options.profile.description ? `: ${options.profile.description}` : ''}`,
+    );
   }
   const compatibility = options.profile ? evaluateApp(app, options.profile) : null;
   const appFindings = source.findings.filter((f) => f.app === app.root || f.app === null);
 
   switch (template) {
     case 'static-build': {
-      describeFindings(w, appFindings.filter((f) => f.category === 'deployment' || f.category === 'seo' || f.id.startsWith('exposure.')));
+      describeFindings(
+        w,
+        appFindings.filter(
+          (f) =>
+            f.category === 'deployment' || f.category === 'seo' || f.id.startsWith('exposure.'),
+        ),
+      );
       describeUncertainty(w, app);
       w.heading('prompt.section.task');
       w.steps([
-        ['prompt.static-build.1', { command: quote(app.build.command ?? '-'), output: quote(app.build.outputDir ?? '-') }],
+        [
+          'prompt.static-build.1',
+          { command: quote(app.build.command ?? '-'), output: quote(app.build.outputDir ?? '-') },
+        ],
         'prompt.static-build.2',
         ...(app.routing.spaFallback === 'required' ? (['prompt.static-build.spa'] as const) : []),
         'prompt.static-build.3',
         'prompt.static-build.4',
       ]);
       w.heading('prompt.section.done');
-      w.steps(['prompt.static-build.done.1', 'prompt.static-build.done.2', 'prompt.static-build.done.3']);
+      w.steps([
+        'prompt.static-build.done.1',
+        'prompt.static-build.done.2',
+        'prompt.static-build.done.3',
+      ]);
       break;
     }
     case 'static-export': {
       w.heading('prompt.section.static-changes');
-      for (const blocker of app.static.blockers) w.bullet(`**${w.t('prompt.label.blocker')}:** ${blocker.message}`);
-      for (const change of app.static.changes) w.bullet(`**${w.t('prompt.label.change')}:** ${change.message}`);
+      for (const blocker of app.static.blockers)
+        w.bullet(`**${w.t('prompt.label.blocker')}:** ${blocker.message}`);
+      for (const change of app.static.changes)
+        w.bullet(`**${w.t('prompt.label.change')}:** ${change.message}`);
       describeUncertainty(w, app);
       w.heading('prompt.section.task');
-      w.steps(['prompt.static-export.1', 'prompt.static-export.2', 'prompt.static-export.3', 'prompt.static-export.4', 'prompt.static-export.5']);
+      w.steps([
+        'prompt.static-export.1',
+        'prompt.static-export.2',
+        'prompt.static-export.3',
+        'prompt.static-export.4',
+        'prompt.static-export.5',
+      ]);
       w.heading('prompt.section.done');
-      w.steps(['prompt.static-export.done.1', 'prompt.static-export.done.2', 'prompt.static-export.done.3']);
+      w.steps([
+        'prompt.static-export.done.1',
+        'prompt.static-export.done.2',
+        'prompt.static-export.done.3',
+      ]);
       break;
     }
     case 'fix-compatibility': {
       if (compatibility) describeCompatibility(w, compatibility);
       describeUncertainty(w, app);
       w.heading('prompt.section.task');
-      w.steps(['prompt.fix-compatibility.1', 'prompt.fix-compatibility.2', 'prompt.fix-compatibility.3', 'prompt.fix-compatibility.4']);
+      w.steps([
+        'prompt.fix-compatibility.1',
+        'prompt.fix-compatibility.2',
+        'prompt.fix-compatibility.3',
+        'prompt.fix-compatibility.4',
+      ]);
       w.heading('prompt.section.done');
       w.steps(['prompt.fix-compatibility.done.1', 'prompt.fix-compatibility.done.2']);
       break;
     }
     case 'php-deploy': {
-      describeFindings(w, appFindings.filter((f) => f.category !== 'seo'));
+      describeFindings(
+        w,
+        appFindings.filter((f) => f.category !== 'seo'),
+      );
       describeUncertainty(w, app);
       w.heading('prompt.section.task');
       const wordpress = app.primary === 'wordpress';
       w.steps(
         wordpress
-          ? ['prompt.php-deploy.wp.1', 'prompt.php-deploy.wp.2', 'prompt.php-deploy.wp.3', 'prompt.php-deploy.wp.4', 'prompt.php-deploy.wp.5']
+          ? [
+              'prompt.php-deploy.wp.1',
+              'prompt.php-deploy.wp.2',
+              'prompt.php-deploy.wp.3',
+              'prompt.php-deploy.wp.4',
+              'prompt.php-deploy.wp.5',
+            ]
           : [
               ['prompt.php-deploy.1', { webRoot: quote(app.webRoot ?? '-') }],
               'prompt.php-deploy.2',
               'prompt.php-deploy.3',
-              ...(app.background.scheduledTasks.length > 0 ? (['prompt.php-deploy.cron'] as const) : []),
-              ...(app.background.workers.length > 0 ? (['prompt.php-deploy.workers'] as const) : []),
+              ...(app.background.scheduledTasks.length > 0
+                ? (['prompt.php-deploy.cron'] as const)
+                : []),
+              ...(app.background.workers.length > 0
+                ? (['prompt.php-deploy.workers'] as const)
+                : []),
               'prompt.php-deploy.4',
               'prompt.php-deploy.5',
             ],
@@ -307,27 +421,49 @@ export function generatePrompt(report: Report, options: PromptOptions): Generate
       break;
     }
     case 'runtime-deploy': {
-      describeFindings(w, appFindings.filter((f) => f.category !== 'seo'));
+      describeFindings(
+        w,
+        appFindings.filter((f) => f.category !== 'seo'),
+      );
       describeUncertainty(w, app);
       w.heading('prompt.section.task');
       w.steps([
         ['prompt.runtime-deploy.1', { command: quote(app.server.startCommand ?? '-') }],
         'prompt.runtime-deploy.2',
         'prompt.runtime-deploy.3',
-        ...(app.background.websockets.length + app.background.workers.length > 0 ? (['prompt.runtime-deploy.background'] as const) : []),
+        ...(app.background.websockets.length + app.background.workers.length > 0
+          ? (['prompt.runtime-deploy.background'] as const)
+          : []),
         'prompt.runtime-deploy.4',
         'prompt.runtime-deploy.5',
       ]);
       w.heading('prompt.section.done');
-      w.steps(['prompt.runtime-deploy.done.1', 'prompt.runtime-deploy.done.2', 'prompt.runtime-deploy.done.3']);
+      w.steps([
+        'prompt.runtime-deploy.done.1',
+        'prompt.runtime-deploy.done.2',
+        'prompt.runtime-deploy.done.3',
+      ]);
       break;
     }
     case 'security-fixes': {
-      describeFindings(w, appFindings.filter((f) => f.category === 'security'));
+      describeFindings(
+        w,
+        appFindings.filter((f) => f.category === 'security'),
+      );
       w.heading('prompt.section.task');
-      w.steps(['prompt.security-fixes.1', 'prompt.security-fixes.2', 'prompt.security-fixes.3', 'prompt.security-fixes.4', 'prompt.security-fixes.5']);
+      w.steps([
+        'prompt.security-fixes.1',
+        'prompt.security-fixes.2',
+        'prompt.security-fixes.3',
+        'prompt.security-fixes.4',
+        'prompt.security-fixes.5',
+      ]);
       w.heading('prompt.section.done');
-      w.steps(['prompt.security-fixes.done.1', 'prompt.security-fixes.done.2', 'prompt.security-fixes.done.3']);
+      w.steps([
+        'prompt.security-fixes.done.1',
+        'prompt.security-fixes.done.2',
+        'prompt.security-fixes.done.3',
+      ]);
       break;
     }
     case 'ci-workflow': {
@@ -342,7 +478,11 @@ export function generatePrompt(report: Report, options: PromptOptions): Generate
         'prompt.ci-workflow.6',
       ]);
       w.heading('prompt.section.done');
-      w.steps(['prompt.ci-workflow.done.1', 'prompt.ci-workflow.done.2', 'prompt.ci-workflow.done.3']);
+      w.steps([
+        'prompt.ci-workflow.done.1',
+        'prompt.ci-workflow.done.2',
+        'prompt.ci-workflow.done.3',
+      ]);
       break;
     }
   }

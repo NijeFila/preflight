@@ -82,7 +82,8 @@ export async function discoverRoots(context: AnalysisContext): Promise<RootDisco
   // of the site, not separate applications.
   for (const root of [...strong]) {
     if (!isWordPressRoot(inventory, root)) continue;
-    for (const other of strong) if (other !== root && relativeTo(other, root) !== null) strong.delete(other);
+    for (const other of strong)
+      if (other !== root && relativeTo(other, root) !== null) strong.delete(other);
   }
 
   const underStrong = (directory: string): boolean =>
@@ -97,10 +98,13 @@ export async function discoverRoots(context: AnalysisContext): Promise<RootDisco
   // Keep only the outermost page directory of each tree: `docs/index.html` belongs to the site at
   // the top, not to a separate one.
   const pageRoots = [...pages].filter(
-    (directory) => ![...pages].some((other) => other !== directory && relativeTo(directory, other) !== null),
+    (directory) =>
+      ![...pages].some((other) => other !== directory && relativeTo(directory, other) !== null),
   );
 
-  let roots = [...new Set([...strong, ...pageRoots])].sort((a, b) => depthOf(a) - depthOf(b) || a.localeCompare(b));
+  let roots = [...new Set([...strong, ...pageRoots])].sort(
+    (a, b) => depthOf(a) - depthOf(b) || a.localeCompare(b),
+  );
   if (roots.length === 0) roots = [singleWrapper(inventory) ?? ''];
 
   const truncated = roots.length > MAX_ROOTS;
@@ -114,8 +118,12 @@ function singleWrapper(inventory: Inventory): string | null {
   let current = '';
   for (let depth = 0; depth < 3; depth++) {
     const children = inventory.children(current);
-    const directories = children.filter((name) => inventory.directories.has(joinPath(current, name)));
-    const files = children.filter((name) => inventory.hasFile(joinPath(current, name)) && name !== '.DS_Store');
+    const directories = children.filter((name) =>
+      inventory.directories.has(joinPath(current, name)),
+    );
+    const files = children.filter(
+      (name) => inventory.hasFile(joinPath(current, name)) && name !== '.DS_Store',
+    );
     if (files.length > 0 || directories.length !== 1 || directories[0] === undefined) break;
     current = joinPath(current, directories[0]);
   }
@@ -136,14 +144,17 @@ async function detectMonorepo(context: AnalysisContext, top: string): Promise<Mo
   if (workspaces.length === 0 && has('package.json')) {
     const json = await context.readJson(joinPath(top, 'package.json'));
     if (typeof json === 'object' && json !== null && 'workspaces' in json) {
-      const value = (json as { workspaces: unknown }).workspaces;
+      const value = json.workspaces;
       const list = Array.isArray(value)
         ? value
-        : typeof value === 'object' && value !== null && Array.isArray((value as { packages?: unknown }).packages)
-          ? ((value as { packages: unknown[] }).packages)
+        : typeof value === 'object' &&
+            value !== null &&
+            Array.isArray((value as { packages?: unknown }).packages)
+          ? (value as { packages: unknown[] }).packages
           : [];
       workspaces = list.filter((item): item is string => typeof item === 'string');
-      if (workspaces.length > 0) tool = has('yarn.lock') ? 'yarn' : has('bun.lock') || has('bun.lockb') ? 'bun' : 'npm';
+      if (workspaces.length > 0)
+        tool = has('yarn.lock') ? 'yarn' : has('bun.lock') || has('bun.lockb') ? 'bun' : 'npm';
     }
   }
   if (has('Cargo.toml')) {

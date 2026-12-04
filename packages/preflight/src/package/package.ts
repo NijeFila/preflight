@@ -86,7 +86,10 @@ const OPTIONAL: readonly [RegExp, ExclusionReason][] = [
   [/(^|\/)\.(vscode|idea)(\/|$)/, 'editor'],
   [/\.(sql|sql\.gz|dump)$/i, 'database-dump'],
   [/\.(pem|key|p12|pfx)$/i, 'credential'],
-  [/(^|\/)(\.gitignore|\.gitattributes|\.editorconfig|\.prettierrc[^/]*|\.eslintrc[^/]*|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/, 'development-config'],
+  [
+    /(^|\/)(\.gitignore|\.gitattributes|\.editorconfig|\.prettierrc[^/]*|\.eslintrc[^/]*|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/,
+    'development-config',
+  ],
 ];
 
 /** Dot-files that static hosts read and that must be kept. */
@@ -94,11 +97,22 @@ const KEEP = /(^|\/)(\.htaccess|\.well-known(\/.*)?|_redirects|_headers|\.nojeky
 
 function pickApp(report: Report, root: string | undefined): AppReport | undefined {
   if (root !== undefined) return report.apps.find((app) => app.root === root);
-  return report.apps.find((app) => isDeployable(app) && app.server.execution === 'none' && app.build.artifact !== null);
+  return report.apps.find(
+    (app) => isDeployable(app) && app.server.execution === 'none' && app.build.artifact !== null,
+  );
 }
 
 function blockedPlan(app: string, root: string, reason: Explanation): PackagePlan {
-  return { app, root, files: [], excluded: [], totalBytes: 0, warnings: [], confidence: 'low', blocked: reason };
+  return {
+    app,
+    root,
+    files: [],
+    excluded: [],
+    totalBytes: 0,
+    warnings: [],
+    confidence: 'low',
+    blocked: reason,
+  };
 }
 
 /**
@@ -109,17 +123,28 @@ function blockedPlan(app: string, root: string, reason: Explanation): PackagePla
 export async function planPackage(
   source: ProjectSource,
   report: Report,
-  options: { app?: string; include?: readonly string[]; limits?: Partial<Limits>; signal?: AbortSignal } = {},
+  options: {
+    app?: string;
+    include?: readonly string[];
+    limits?: Partial<Limits>;
+    signal?: AbortSignal;
+  } = {},
 ): Promise<PackagePlan> {
   const limits = resolveLimits(options.limits);
   const app = pickApp(report, options.app);
   if (!app) return blockedPlan(options.app ?? '', '', explain('package.blocked.no-app'));
-  if (app.server.execution !== 'none') return blockedPlan(app.root, '', explain('package.blocked.server'));
+  if (app.server.execution !== 'none')
+    return blockedPlan(app.root, '', explain('package.blocked.server'));
   const artifact = app.build.artifact;
   if (!artifact?.hasIndexHtml) {
-    return blockedPlan(app.root, app.build.outputDir ?? '', explain('package.blocked.no-output', { output: app.build.outputDir ?? '-' }));
+    return blockedPlan(
+      app.root,
+      app.build.outputDir ?? '',
+      explain('package.blocked.no-output', { output: app.build.outputDir ?? '-' }),
+    );
   }
-  if (!report.inventory.complete) return blockedPlan(app.root, artifact.path, explain('package.blocked.incomplete'));
+  if (!report.inventory.complete)
+    return blockedPlan(app.root, artifact.path, explain('package.blocked.incomplete'));
 
   const root = artifact.path;
   const include = new Set(options.include ?? []);
@@ -153,7 +178,9 @@ export async function planPackage(
         excluded.push({ path, reason: 'secret-finding', optional: false });
         continue;
       }
-      const optional = KEEP.test(path) ? undefined : OPTIONAL.find(([pattern]) => pattern.test(probe));
+      const optional = KEEP.test(path)
+        ? undefined
+        : OPTIONAL.find(([pattern]) => pattern.test(probe));
       if (optional && !include.has(path)) {
         excluded.push({ path, reason: optional[1], optional: true });
         continue;
@@ -173,14 +200,26 @@ export async function planPackage(
   excluded.sort((a, b) => (a.path < b.path ? -1 : 1));
 
   const warnings: Explanation[] = [explain('package.warning.not-built-here')];
-  const conventional = artifact.generator !== null || app.role === 'build-output' || app.role === 'static-site' || app.frameworks.length > 0;
+  const conventional =
+    artifact.generator !== null ||
+    app.role === 'build-output' ||
+    app.role === 'static-site' ||
+    app.frameworks.length > 0;
   if (!conventional) warnings.push(explain('package.warning.inferred-output'));
-  if (app.routing.spaFallback === 'required') warnings.push(explain('package.warning.spa-fallback'));
+  if (app.routing.spaFallback === 'required')
+    warnings.push(explain('package.warning.spa-fallback'));
   if (app.static.blockers.length > 0) warnings.push(explain('package.warning.static-blockers'));
-  const localhost = report.findings.some((f) => f.id === 'deploy.localhost-url' && f.app === app.root);
+  const localhost = report.findings.some(
+    (f) => f.id === 'deploy.localhost-url' && f.app === app.root,
+  );
   if (localhost) warnings.push(explain('package.warning.localhost'));
-  const unknownDotfiles = files.filter((f) => baseName(f.path).startsWith('.') && !KEEP.test(f.path)).map((f) => f.path);
-  if (unknownDotfiles.length > 0) warnings.push(explain('package.warning.dotfiles', { files: unknownDotfiles.slice(0, 5).join(', ') }));
+  const unknownDotfiles = files
+    .filter((f) => baseName(f.path).startsWith('.') && !KEEP.test(f.path))
+    .map((f) => f.path);
+  if (unknownDotfiles.length > 0)
+    warnings.push(
+      explain('package.warning.dotfiles', { files: unknownDotfiles.slice(0, 5).join(', ') }),
+    );
 
   return {
     app: app.root,
@@ -196,7 +235,8 @@ export async function planPackage(
 
 export async function sha256(data: Uint8Array): Promise<string> {
   // WebCrypto refuses views over a SharedArrayBuffer; copy only in that unusual case.
-  const bytes = data.buffer instanceof ArrayBuffer ? (data as Uint8Array<ArrayBuffer>) : new Uint8Array(data);
+  const bytes =
+    data.buffer instanceof ArrayBuffer ? (data as Uint8Array<ArrayBuffer>) : new Uint8Array(data);
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -213,14 +253,19 @@ export async function buildPackage(
   options: { name?: string; now?: Date; signal?: AbortSignal; locale?: Locale } = {},
 ): Promise<BuiltPackage> {
   const locale = options.locale ?? report.locale;
-  if (plan.blocked) throw new PreflightError('options-invalid', `No package can be built: ${plan.blocked.message}`);
-  if (plan.files.length > 0xffff) throw new PreflightError('options-invalid', 'Packages are limited to 65,535 files.');
+  if (plan.blocked)
+    throw new PreflightError('options-invalid', `No package can be built: ${plan.blocked.message}`);
+  if (plan.files.length > 0xffff)
+    throw new PreflightError('options-invalid', 'Packages are limited to 65,535 files.');
   const entries: { path: string; content: Uint8Array; sha256: string }[] = [];
   for (const file of plan.files) {
     throwIfAborted(options.signal);
     const content = await source.read(joinPath(plan.root, file.path));
     if (content.byteLength !== file.size) {
-      throw new PreflightError('input-unreadable', `"${file.path}" changed while the package was being built.`);
+      throw new PreflightError(
+        'input-unreadable',
+        `"${file.path}" changed while the package was being built.`,
+      );
     }
     entries.push({ path: file.path, content, sha256: await sha256(content) });
   }
@@ -228,13 +273,15 @@ export async function buildPackage(
   const digest = await sha256(zip);
   const app = report.apps.find((a) => a.root === plan.app);
   const framework = app?.frameworks.find((f) => f.id === app.primary);
-  const name = options.name ?? `${(app?.name ?? report.source.name).replace(/[^A-Za-z0-9._-]+/g, '-')}-deploy.zip`;
+  const name =
+    options.name ??
+    `${(app?.name ?? report.source.name).replace(/[^A-Za-z0-9._-]+/g, '-')}-deploy.zip`;
   const manifest: DeploymentManifest = {
     schemaVersion: 1,
     tool: { name: 'preflight', version: VERSION },
     createdAt: (options.now ?? new Date()).toISOString(),
     app: plan.app,
-    framework: framework?.name ?? (app?.build.artifact?.generator ?? null),
+    framework: framework?.name ?? app?.build.artifact?.generator ?? null,
     root: plan.root,
     files: entries.map((e) => ({ path: e.path, size: e.content.byteLength, sha256: e.sha256 })),
     excluded: plan.excluded.map((e) => ({ path: e.path, reason: e.reason })),
@@ -245,7 +292,10 @@ export async function buildPackage(
       relocalize(copy, locale);
       return copy.message;
     }),
-    notes: [translate(locale, 'package.note.static-only'), translate(locale, 'package.note.server-validation')],
+    notes: [
+      translate(locale, 'package.note.static-only'),
+      translate(locale, 'package.note.server-validation'),
+    ],
   };
   return { zip, sha256: digest, manifest };
 }

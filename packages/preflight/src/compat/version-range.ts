@@ -12,7 +12,8 @@ interface Interval {
 }
 
 const INFINITY = Number.POSITIVE_INFINITY;
-const encode = (major: number, minor: number, patch: number): number => major * 1e8 + minor * 1e4 + patch;
+const encode = (major: number, minor: number, patch: number): number =>
+  major * 1e8 + minor * 1e4 + patch;
 
 interface Partial {
   parts: number[];
@@ -21,7 +22,8 @@ interface Partial {
 
 function parseVersion(text: string): Partial | null {
   const clean = text.trim().replace(/^v/i, '');
-  if (clean === '*' || clean.toLowerCase() === 'x' || clean === '') return { parts: [], wildcard: true };
+  if (clean === '*' || clean.toLowerCase() === 'x' || clean === '')
+    return { parts: [], wildcard: true };
   const match = /^(\d+)(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:[-+][0-9A-Za-z.-]*)?$/.exec(clean);
   if (!match) return null;
   const parts: number[] = [];
@@ -76,13 +78,16 @@ function comparator(token: string, flavor: RangeFlavor): Interval | null {
     case '<':
       return { low: 0, high: low(version) };
     case '^': {
-      if (major > 0 || version.parts.length === 1) return { low: low(version), high: encode(major + 1, 0, 0) };
-      if (minor > 0 || version.parts.length === 2) return { low: low(version), high: encode(0, minor + 1, 0) };
+      if (major > 0 || version.parts.length === 1)
+        return { low: low(version), high: encode(major + 1, 0, 0) };
+      if (minor > 0 || version.parts.length === 2)
+        return { low: low(version), high: encode(0, minor + 1, 0) };
       return { low: low(version), high: nextAfter(version) };
     }
     case '~':
       // Composer's `~8.2` means >=8.2 <9.0; npm's means >=8.2.0 <8.3.0.
-      if (flavor === 'composer' && version.parts.length === 2) return { low: low(version), high: encode(major + 1, 0, 0) };
+      if (flavor === 'composer' && version.parts.length === 2)
+        return { low: low(version), high: encode(major + 1, 0, 0) };
       if (version.parts.length === 1) return { low: low(version), high: encode(major + 1, 0, 0) };
       return { low: low(version), high: encode(major, minor + 1, 0) };
     case '~=': {
@@ -129,7 +134,11 @@ export function parseRange(range: string, flavor: RangeFlavor): Interval[] | nul
  * when any release on it does, so `>=8.2.5` matches "8.2". Returns null when the range cannot be
  * parsed.
  */
-export function matchingVersions(range: string, available: readonly string[], flavor: RangeFlavor): string[] | null {
+export function matchingVersions(
+  range: string,
+  available: readonly string[],
+  flavor: RangeFlavor,
+): string[] | null {
   const intervals = parseRange(range, flavor);
   if (!intervals) return null;
   return available.filter((line) => {

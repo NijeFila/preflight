@@ -3,7 +3,13 @@ import { relative, resolve, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../analyze.js';
 import { BUILTIN_PROFILES } from '../compat/builtin.js';
-import { HOSTING_CATEGORIES, parseProfile, validateProfile, type HostingCategory, type HostingProfile } from '../compat/profile.js';
+import {
+  HOSTING_CATEGORIES,
+  parseProfile,
+  validateProfile,
+  type HostingCategory,
+  type HostingProfile,
+} from '../compat/profile.js';
 import { isPreflightError, PreflightError } from '../errors.js';
 import { isLocale } from '../i18n/messages.js';
 import type { Limits } from '../limits.js';
@@ -26,8 +32,14 @@ export interface Io {
 }
 
 const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
-const VERDICT_THRESHOLDS = ['incompatible', 'insufficient-information', 'compatible-with-changes', 'none'] as const;
-type VerdictThreshold = (typeof VERDICT_THRESHOLDS)[number];
+export const VERDICT_THRESHOLDS = [
+  'incompatible',
+  'insufficient-information',
+  'compatible-with-changes',
+  'none',
+] as const;
+export type VerdictThreshold = (typeof VERDICT_THRESHOLDS)[number];
+export type SeverityThreshold = Severity | 'none';
 
 const HELP = `Usage: preflight <command> [path] [options]
 
@@ -68,7 +80,8 @@ prompt:
 Exit codes: 0 passed, 1 threshold reached, 2 usage or configuration error, 3 analysis error.
 `;
 
-interface Config {
+/** Contents of `preflight.json`. */
+export interface Config {
   target?: string;
   profile?: string;
   app?: string;
@@ -89,11 +102,16 @@ async function readJsonFile(path: string, what: string): Promise<unknown> {
   try {
     return JSON.parse(text) as unknown;
   } catch (error) {
-    throw new PreflightError('options-invalid', `${what} "${path}" is not valid JSON.`, { cause: error });
+    throw new PreflightError('options-invalid', `${what} "${path}" is not valid JSON.`, {
+      cause: error,
+    });
   }
 }
 
-async function loadConfig(explicit: string | undefined, projectPath: string): Promise<Config> {
+export async function loadConfig(
+  explicit: string | undefined,
+  projectPath: string,
+): Promise<Config> {
   const path = explicit ?? resolve(projectPath, 'preflight.json');
   let value: unknown;
   try {
@@ -103,28 +121,48 @@ async function loadConfig(explicit: string | undefined, projectPath: string): Pr
     throw error;
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new PreflightError('options-invalid', `Configuration file "${path}" must contain a JSON object.`);
+    throw new PreflightError(
+      'options-invalid',
+      `Configuration file "${path}" must contain a JSON object.`,
+    );
   }
   const config = value as Config;
-  if (config.ignore !== undefined && (!Array.isArray(config.ignore) || config.ignore.some((rule) => typeof rule?.id !== 'string'))) {
-    throw new PreflightError('options-invalid', 'Configuration "ignore" must be a list of { "id": "...", "path": "..." } objects.');
+  const ignore: unknown = config.ignore;
+  const validRule = (rule: unknown): boolean =>
+    typeof rule === 'object' && rule !== null && typeof (rule as { id?: unknown }).id === 'string';
+  if (ignore !== undefined && (!Array.isArray(ignore) || !ignore.every(validRule))) {
+    throw new PreflightError(
+      'options-invalid',
+      'Configuration "ignore" must be a list of { "id": "...", "path": "..." } objects.',
+    );
   }
   return config;
 }
 
 /** A path from the project's own configuration file may not point outside the project. */
-function insideProject(projectPath: string, path: string): string {
+export function insideProject(projectPath: string, path: string): string {
   const full = resolve(projectPath, path);
   const rel = relative(projectPath, full);
-  if (rel.startsWith('..') || isAbsolute(rel)) throw new PreflightError('options-invalid', `The profile in preflight.json must be inside the project: "${path}".`);
+  if (rel.startsWith('..') || isAbsolute(rel))
+    throw new PreflightError(
+      'options-invalid',
+      `The profile in preflight.json must be inside the project: "${path}".`,
+    );
   return full;
 }
 
-async function resolveProfile(target: string | undefined, profilePath: string | undefined): Promise<HostingProfile | undefined> {
-  if (target && profilePath) throw new PreflightError('options-invalid', 'Use either --target or --profile, not both.');
+export async function resolveProfile(
+  target: string | undefined,
+  profilePath: string | undefined,
+): Promise<HostingProfile | undefined> {
+  if (target && profilePath)
+    throw new PreflightError('options-invalid', 'Use either --target or --profile, not both.');
   if (target) {
     if (!(HOSTING_CATEGORIES as readonly string[]).includes(target)) {
-      throw new PreflightError('options-invalid', `Unknown target "${target}". Use one of: ${HOSTING_CATEGORIES.join(', ')}.`);
+      throw new PreflightError(
+        'options-invalid',
+        `Unknown target "${target}". Use one of: ${HOSTING_CATEGORIES.join(', ')}.`,
+      );
     }
     return BUILTIN_PROFILES[target as HostingCategory];
   }
@@ -135,28 +173,67 @@ async function resolveProfile(target: string | undefined, profilePath: string | 
 function positiveInteger(value: string | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;
   const number = Number(value);
-  if (!Number.isInteger(number) || number <= 0) throw new PreflightError('options-invalid', `${name} must be a positive whole number.`);
+  if (!Number.isInteger(number) || number <= 0)
+    throw new PreflightError('options-invalid', `${name} must be a positive whole number.`);
   return number;
 }
 
-function applyIgnores(report: Report, ignore: Config['ignore']): Report {
+export function applyIgnores(report: Report, ignore: Config['ignore']): Report {
   if (!ignore?.length) return report;
   const ignored = (id: string, path: string | undefined): boolean =>
-    ignore.some((rule) => rule.id === id && (rule.path === undefined || (path !== undefined && path.startsWith(rule.path))));
-  report.findings = report.findings.filter((finding) => !ignored(finding.id, finding.locations[0]?.path));
-  for (const severity of SEVERITIES) report.summary.findings[severity] = report.findings.filter((f) => f.severity === severity).length;
+    ignore.some(
+      (rule) =>
+        rule.id === id &&
+        (rule.path === undefined || (path !== undefined && path.startsWith(rule.path))),
+    );
+  report.findings = report.findings.filter(
+    (finding) => !ignored(finding.id, finding.locations[0]?.path),
+  );
+  for (const severity of SEVERITIES)
+    report.summary.findings[severity] = report.findings.filter(
+      (f) => f.severity === severity,
+    ).length;
   report.summary.highestSeverity = SEVERITIES.find((s) => report.summary.findings[s] > 0) ?? null;
   return report;
 }
 
-function thresholdReached(report: Report, failOn: Severity | 'none', failOnVerdict: VerdictThreshold): string | null {
+/** Validates the two failure thresholds; values come from flags, action inputs or preflight.json. */
+export function parseThresholds(
+  failOn: string,
+  failOnVerdict: string,
+): { failOn: SeverityThreshold; failOnVerdict: VerdictThreshold } {
+  if (!['none', ...SEVERITIES].includes(failOn))
+    throw new PreflightError(
+      'options-invalid',
+      `fail-on must be one of: none, ${SEVERITIES.join(', ')}.`,
+    );
+  if (!(VERDICT_THRESHOLDS as readonly string[]).includes(failOnVerdict)) {
+    throw new PreflightError(
+      'options-invalid',
+      `fail-on-verdict must be one of: ${VERDICT_THRESHOLDS.join(', ')}.`,
+    );
+  }
+  return { failOn: failOn as SeverityThreshold, failOnVerdict: failOnVerdict as VerdictThreshold };
+}
+
+/** Why the run should fail, or null when it passes. */
+export function thresholdReached(
+  report: Report,
+  failOn: SeverityThreshold,
+  failOnVerdict: VerdictThreshold,
+): string | null {
   if (failOn !== 'none') {
     const limit = SEVERITIES.indexOf(failOn);
     const hit = report.findings.find((f) => SEVERITIES.indexOf(f.severity) <= limit);
     if (hit) return `a finding with severity "${hit.severity}" or higher (${hit.id})`;
   }
   if (failOnVerdict !== 'none') {
-    const order: Verdict[] = ['compatible', 'compatible-with-changes', 'insufficient-information', 'incompatible'];
+    const order: Verdict[] = [
+      'compatible',
+      'compatible-with-changes',
+      'insufficient-information',
+      'incompatible',
+    ];
     const limit = order.indexOf(failOnVerdict);
     const hit = report.compatibility.find((c) => order.indexOf(c.verdict) >= limit);
     if (hit) return `compatibility "${hit.verdict}" for ${hit.app || '.'} with ${hit.profile.id}`;
@@ -213,13 +290,21 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return EXIT.usage;
     }
     const projectPath = resolve(io.cwd, rest[0] ?? '.');
-    const config = await loadConfig(values.config === undefined ? undefined : resolve(io.cwd, values.config), projectPath);
+    const config = await loadConfig(
+      values.config === undefined ? undefined : resolve(io.cwd, values.config),
+      projectPath,
+    );
     const lang = values.lang ?? config.lang ?? 'en';
-    if (!isLocale(lang)) throw new PreflightError('options-invalid', '--lang must be "en" or "sr".');
+    if (!isLocale(lang))
+      throw new PreflightError('options-invalid', '--lang must be "en" or "sr".');
     const locale: Locale = lang;
     const profile = await resolveProfile(
       values.target ?? config.target,
-      values.profile ? resolve(io.cwd, values.profile) : config.profile ? insideProject(projectPath, config.profile) : undefined,
+      values.profile
+        ? resolve(io.cwd, values.profile)
+        : config.profile
+          ? insideProject(projectPath, config.profile)
+          : undefined,
     );
     const maxFiles = positiveInteger(values['max-files'], '--max-files');
     const maxSize = positiveInteger(values['max-size'], '--max-size');
@@ -231,18 +316,28 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
 
     const source = await openPath(projectPath, { limits });
     try {
-      const report = applyIgnores(await analyze(source, { limits, locale, ...(profile ? { profile } : {}) }), config.ignore);
+      const report = applyIgnores(
+        await analyze(source, { limits, locale, ...(profile ? { profile } : {}) }),
+        config.ignore,
+      );
       const app = values.app ?? config.app;
       if (app !== undefined && !report.apps.some((a) => a.root === app)) {
-        throw new PreflightError('options-invalid', `No application at "${app}". Found: ${report.apps.map((a) => a.root || '.').join(', ')}.`);
+        throw new PreflightError(
+          'options-invalid',
+          `No application at "${app}". Found: ${report.apps.map((a) => a.root || '.').join(', ')}.`,
+        );
       }
-      if (app !== undefined) report.compatibility = report.compatibility.filter((c) => c.app === app);
+      if (app !== undefined)
+        report.compatibility = report.compatibility.filter((c) => c.app === app);
 
       if (command === 'check') return await checkCommand(report, values, config, io);
       if (command === 'prompt') {
         const template = values.template ?? '';
         if (!(PROMPT_TEMPLATES as readonly string[]).includes(template)) {
-          throw new PreflightError('options-invalid', `--template must be one of: ${PROMPT_TEMPLATES.join(', ')}.`);
+          throw new PreflightError(
+            'options-invalid',
+            `--template must be one of: ${PROMPT_TEMPLATES.join(', ')}.`,
+          );
         }
         const prompt = generatePrompt(report, {
           template: template as PromptTemplateId,
@@ -253,7 +348,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         io.stdout(prompt.text);
         return EXIT.ok;
       }
-      const plan = await planPackage(source, report, { ...(app !== undefined ? { app } : {}), include: values.include ?? [], limits });
+      const plan = await planPackage(source, report, {
+        ...(app !== undefined ? { app } : {}),
+        include: values.include ?? [],
+        limits,
+      });
       if (plan.blocked) {
         io.stderr(`${plan.blocked.message}\n`);
         return EXIT.failed;
@@ -261,8 +360,13 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       const built = await buildPackage(source, plan, report, { locale });
       const output = resolve(io.cwd, values.output ?? built.manifest.archive.name);
       await writeFile(output, built.zip);
-      await writeFile(output.replace(/\.zip$/i, '') + '.manifest.json', `${JSON.stringify(built.manifest, null, 2)}\n`);
-      io.stdout(`${output}\n  ${plan.files.length} files, ${plan.excluded.length} excluded\n  sha256 ${built.sha256}\n`);
+      await writeFile(
+        output.replace(/\.zip$/i, '') + '.manifest.json',
+        `${JSON.stringify(built.manifest, null, 2)}\n`,
+      );
+      io.stdout(
+        `${output}\n  ${plan.files.length} files, ${plan.excluded.length} excluded\n  sha256 ${built.sha256}\n`,
+      );
       for (const warning of built.manifest.warnings) io.stderr(`warning: ${warning}\n`);
       return EXIT.ok;
     } finally {
@@ -271,26 +375,35 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
   } catch (error) {
     if (isPreflightError(error)) {
       io.stderr(`preflight: ${error.message}\n`);
-      return error.code === 'options-invalid' || error.code === 'profile-invalid' ? EXIT.usage : EXIT.error;
+      return error.code === 'options-invalid' || error.code === 'profile-invalid'
+        ? EXIT.usage
+        : EXIT.error;
     }
-    io.stderr(`preflight: unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+    io.stderr(
+      `preflight: unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+    );
     return EXIT.error;
   }
 }
 
 async function checkCommand(
   report: Report,
-  values: { format?: string | undefined; output?: string | undefined; 'fail-on'?: string | undefined; 'fail-on-verdict'?: string | undefined; verbose?: boolean | undefined; 'no-color'?: boolean | undefined },
+  values: {
+    format?: string | undefined;
+    output?: string | undefined;
+    'fail-on'?: string | undefined;
+    'fail-on-verdict'?: string | undefined;
+    verbose?: boolean | undefined;
+    'no-color'?: boolean | undefined;
+  },
   config: Config,
   io: Io,
 ): Promise<number> {
   const format = values.format ?? 'text';
-  const failOn = values['fail-on'] ?? config.failOn ?? 'high';
-  const failOnVerdict = values['fail-on-verdict'] ?? config.failOnVerdict ?? 'incompatible';
-  if (!['none', ...SEVERITIES].includes(failOn)) throw new PreflightError('options-invalid', `--fail-on must be one of: none, ${SEVERITIES.join(', ')}.`);
-  if (!(VERDICT_THRESHOLDS as readonly string[]).includes(failOnVerdict)) {
-    throw new PreflightError('options-invalid', `--fail-on-verdict must be one of: ${VERDICT_THRESHOLDS.join(', ')}.`);
-  }
+  const { failOn, failOnVerdict } = parseThresholds(
+    values['fail-on'] ?? config.failOn ?? 'high',
+    values['fail-on-verdict'] ?? config.failOnVerdict ?? 'incompatible',
+  );
 
   let output: string;
   switch (format) {
@@ -304,7 +417,11 @@ async function checkCommand(
       output = renderHtml(report);
       break;
     case 'text':
-      output = renderText(report, io.color && !values['no-color'] && !values.output ? colors : plain, { verbose: values.verbose ?? false });
+      output = renderText(
+        report,
+        io.color && !values['no-color'] && !values.output ? colors : plain,
+        { verbose: values.verbose ?? false },
+      );
       break;
     default:
       throw new PreflightError('options-invalid', '--format must be text, json, markdown or html.');
@@ -312,7 +429,7 @@ async function checkCommand(
   if (values.output) await writeFile(resolve(io.cwd, values.output), output);
   else io.stdout(output);
 
-  const reason = thresholdReached(report, failOn as Severity | 'none', failOnVerdict as VerdictThreshold);
+  const reason = thresholdReached(report, failOn, failOnVerdict);
   if (reason) {
     io.stderr(`preflight: failing because of ${reason}.\n`);
     return EXIT.failed;
@@ -323,7 +440,8 @@ async function checkCommand(
 async function profilesCommand(args: readonly string[], io: Io): Promise<number> {
   const [action = 'list', target] = args;
   if (action === 'list') {
-    for (const profile of Object.values(BUILTIN_PROFILES)) io.stdout(`${profile.id.padEnd(11)}${profile.name}\n`);
+    for (const profile of Object.values(BUILTIN_PROFILES))
+      io.stdout(`${profile.id.padEnd(11)}${profile.name}\n`);
     return EXIT.ok;
   }
   if (action === 'show' && target) {

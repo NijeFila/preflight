@@ -1,7 +1,13 @@
 import { explain } from '../i18n/messages.js';
 import type { DetectedFramework, Evidence } from '../report/types.js';
 import { baseName, parentOf, relativeTo } from '../source/paths.js';
-import { JS_SOURCE_EXTENSIONS, relative, setServer, type Inspection, type InspectorInput } from './inspection.js';
+import {
+  JS_SOURCE_EXTENSIONS,
+  relative,
+  setServer,
+  type Inspection,
+  type InspectorInput,
+} from './inspection.js';
 
 const LISTEN = /\.listen\s*\(|\bserve\s*\(\s*\{|Deno\.serve|Bun\.serve/;
 
@@ -12,7 +18,11 @@ function serverDefaults(inspection: Inspection): void {
   inspection.webRoot = null;
 }
 
-async function firstMatch(input: InspectorInput, paths: readonly string[], pattern: RegExp): Promise<string | null> {
+async function firstMatch(
+  input: InspectorInput,
+  paths: readonly string[],
+  pattern: RegExp,
+): Promise<string | null> {
   for (const path of paths) {
     const text = await input.context.readText(path);
     if (text !== null && pattern.test(text)) return path;
@@ -20,16 +30,34 @@ async function firstMatch(input: InspectorInput, paths: readonly string[], patte
   return null;
 }
 
-export async function inspectNodeServer(input: InspectorInput, inspection: Inspection, framework: DetectedFramework): Promise<void> {
+export async function inspectNodeServer(
+  input: InspectorInput,
+  inspection: Inspection,
+  framework: DetectedFramework,
+): Promise<void> {
   const scripts = input.manifests.npm?.scripts ?? {};
   const main = input.manifests.npm?.main;
   const listening = await firstMatch(input, input.files.source(JS_SOURCE_EXTENSIONS), LISTEN);
-  const evidence: Evidence[] = listening ? [{ kind: 'content', path: listening, detail: 'listen()' }] : framework.evidence;
-  const certainty = listening ? 'confirmed' : framework.confidence === 'high' ? 'likely' : 'possible';
-  setServer(inspection, 'persistent', certainty, 'node.server', { framework: framework.name }, evidence);
+  const evidence: Evidence[] = listening
+    ? [{ kind: 'content', path: listening, detail: 'listen()' }]
+    : framework.evidence;
+  const certainty = listening
+    ? 'confirmed'
+    : framework.confidence === 'high'
+      ? 'likely'
+      : 'possible';
+  setServer(
+    inspection,
+    'persistent',
+    certainty,
+    'node.server',
+    { framework: framework.name },
+    evidence,
+  );
   serverDefaults(inspection);
 
-  if (scripts['start:prod'] !== undefined) inspection.server.startCommand = `${input.run} start:prod`;
+  if (scripts['start:prod'] !== undefined)
+    inspection.server.startCommand = `${input.run} start:prod`;
   else if (scripts.start !== undefined) inspection.server.startCommand = `${input.run} start`;
   else if (main) inspection.server.startCommand = `node ${main}`;
   else inspection.missing.push(explain('missing.start-command'));
@@ -59,16 +87,26 @@ function moduleName(input: InspectorInput, path: string): string {
   return relativePath.replace(/\.py$/, '').replaceAll('/', '.');
 }
 
-export async function inspectPython(input: InspectorInput, inspection: Inspection, framework: DetectedFramework | null): Promise<void> {
+export async function inspectPython(
+  input: InspectorInput,
+  inspection: Inspection,
+  framework: DetectedFramework | null,
+): Promise<void> {
   const python = input.files.source(['py']);
   const procfile = await readProcfile(input);
   serverDefaults(inspection);
   inspection.build.required = false;
 
   if (!framework) {
-    const server = await firstMatch(input, python, /\b(uvicorn|gunicorn|waitress)\b|\.run\(\s*host|serve_forever\s*\(/);
+    const server = await firstMatch(
+      input,
+      python,
+      /\b(uvicorn|gunicorn|waitress)\b|\.run\(\s*host|serve_forever\s*\(/,
+    );
     if (server) {
-      setServer(inspection, 'persistent', 'possible', 'python.server.generic', {}, [{ kind: 'content', path: server }]);
+      setServer(inspection, 'persistent', 'possible', 'python.server.generic', {}, [
+        { kind: 'content', path: server },
+      ]);
     } else {
       inspection.server.execution = 'unknown';
       inspection.missing.push(explain('missing.python-entry'));
@@ -94,12 +132,29 @@ export async function inspectPython(input: InspectorInput, inspection: Inspectio
     if (!command && entry) command = `uvicorn ${moduleName(input, entry)}:app --host 0.0.0.0`;
   }
   const evidence: Evidence[] = entry ? [{ kind: 'file', path: entry }] : framework.evidence;
-  setServer(inspection, 'persistent', framework.confidence === 'high' ? 'confirmed' : 'likely', 'python.server', { framework: framework.name }, evidence);
+  setServer(
+    inspection,
+    'persistent',
+    framework.confidence === 'high' ? 'confirmed' : 'likely',
+    'python.server',
+    { framework: framework.name },
+    evidence,
+  );
   inspection.server.startCommand = command;
   if (!command) inspection.missing.push(explain('missing.python-entry'));
 
-  if (await firstMatch(input, python, /@\w+\.websocket\s*\(|\bWebSocket\b.*from\s+fastapi|from\s+fastapi\s+import[^\n]*WebSocket/)) {
-    inspection.background.websockets.push({ kind: 'content', path: entry ?? input.root, detail: 'WebSocket endpoint' });
+  if (
+    await firstMatch(
+      input,
+      python,
+      /@\w+\.websocket\s*\(|\bWebSocket\b.*from\s+fastapi|from\s+fastapi\s+import[^\n]*WebSocket/,
+    )
+  ) {
+    inspection.background.websockets.push({
+      kind: 'content',
+      path: entry ?? input.root,
+      detail: 'WebSocket endpoint',
+    });
   }
 }
 
@@ -109,7 +164,14 @@ export function inspectCompiledServer(
   framework: DetectedFramework,
   language: 'go' | 'rust',
 ): void {
-  setServer(inspection, 'persistent', framework.confidence === 'high' ? 'confirmed' : 'likely', 'compiled.server', { framework: framework.name }, framework.evidence);
+  setServer(
+    inspection,
+    'persistent',
+    framework.confidence === 'high' ? 'confirmed' : 'likely',
+    'compiled.server',
+    { framework: framework.name },
+    framework.evidence,
+  );
   serverDefaults(inspection);
   inspection.build.required = true;
   inspection.buildRuntime = language;
@@ -119,19 +181,34 @@ export function inspectCompiledServer(
 
 export function inspectContainerOnly(input: InspectorInput, inspection: Inspection): void {
   const dockerfile = input.manifests.dockerfile;
-  setServer(inspection, 'persistent', 'likely', 'container.server', {}, dockerfile ? [{ kind: 'file', path: dockerfile.file }] : []);
+  setServer(
+    inspection,
+    'persistent',
+    'likely',
+    'container.server',
+    {},
+    dockerfile ? [{ kind: 'file', path: dockerfile.file }] : [],
+  );
   serverDefaults(inspection);
   inspection.containerRequired = 'confirmed';
   inspection.build.required = true;
   inspection.build.command = 'docker build .';
 }
 
-export async function backgroundFromProcfile(input: InspectorInput, inspection: Inspection): Promise<void> {
+export async function backgroundFromProcfile(
+  input: InspectorInput,
+  inspection: Inspection,
+): Promise<void> {
   const procfile = await readProcfile(input);
   for (const [name, command] of procfile) {
     if (name === 'web' || name === 'release') continue;
-    const evidence: Evidence = { kind: 'content', path: relative(input, 'Procfile'), detail: `${name}: ${command}` };
-    if (name === 'clock' || /\bbeat\b|schedule/.test(command)) inspection.background.scheduledTasks.push(evidence);
+    const evidence: Evidence = {
+      kind: 'content',
+      path: relative(input, 'Procfile'),
+      detail: `${name}: ${command}`,
+    };
+    if (name === 'clock' || /\bbeat\b|schedule/.test(command))
+      inspection.background.scheduledTasks.push(evidence);
     else inspection.background.workers.push(evidence);
   }
 }

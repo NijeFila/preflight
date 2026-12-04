@@ -2,7 +2,13 @@ import { throwIfAborted } from '../errors.js';
 import type { Limits } from '../limits.js';
 import { depthOf, joinPath } from '../source/paths.js';
 import type { ProjectSource, SourceEntry } from '../source/source.js';
-import { Inventory, type FileRecord, type Omission, type SkipReason, type SkippedDirectory } from './inventory.js';
+import {
+  Inventory,
+  type FileRecord,
+  type Omission,
+  type SkipReason,
+  type SkippedDirectory,
+} from './inventory.js';
 
 const SKIPPED_BY_NAME: Readonly<Record<string, SkipReason>> = {
   node_modules: 'dependencies',
@@ -93,7 +99,9 @@ export async function walkSource(source: ProjectSource, options: WalkOptions): P
   walk: for (let head = 0; head < queue.length; head++) {
     throwIfAborted(signal);
     const directory = queue[head] ?? '';
-    const entries = (await source.list(directory)).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const entries = (await source.list(directory)).sort((a, b) =>
+      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+    );
 
     for (const entry of entries) {
       const path = joinPath(directory, entry.name);

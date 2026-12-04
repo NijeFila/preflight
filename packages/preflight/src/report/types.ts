@@ -69,7 +69,8 @@ export type FrameworkRole =
 
 export type RuntimeName = 'node' | 'php' | 'python' | 'go' | 'rust' | 'ruby' | 'hugo';
 
-export type DatabaseEngine = 'mysql' | 'mariadb' | 'postgresql' | 'sqlite' | 'mongodb' | 'redis' | 'sqlserver';
+export type DatabaseEngine =
+  'mysql' | 'mariadb' | 'postgresql' | 'sqlite' | 'mongodb' | 'redis' | 'sqlserver';
 
 export interface Evidence {
   kind: 'dependency' | 'file' | 'directory' | 'script' | 'content' | 'setting';
@@ -103,7 +104,8 @@ export interface Ambiguity {
   explanation: Explanation;
 }
 
-export type AppRole = 'application' | 'library' | 'workspace' | 'build-output' | 'static-site' | 'unknown';
+export type AppRole =
+  'application' | 'library' | 'workspace' | 'build-output' | 'static-site' | 'unknown';
 
 export interface Artifact {
   path: string;
@@ -152,7 +154,8 @@ export interface RuntimeVersion {
   source: string;
 }
 
-export type ServiceKind = 'database' | 'cache' | 'queue' | 'search' | 'email' | 'object-storage' | 'backend-platform';
+export type ServiceKind =
+  'database' | 'cache' | 'queue' | 'search' | 'email' | 'object-storage' | 'backend-platform';
 
 export interface Service {
   kind: ServiceKind;
@@ -267,7 +270,12 @@ export interface AppReport {
   services: Service[];
   environment: { variables: EnvironmentVariable[]; truncated: boolean };
   background: BackgroundWork;
-  container: { dockerfile: string | null; compose: string | null; baseImages: string[]; services: string[] } | null;
+  container: {
+    dockerfile: string | null;
+    compose: string | null;
+    baseImages: string[];
+    services: string[];
+  } | null;
   providers: ProviderAssumption[];
   /** Directory that has to be the public document root, relative to the source root. */
   webRoot: string | null;
@@ -302,7 +310,8 @@ export interface Finding {
   fix: string;
 }
 
-export type Verdict = 'compatible' | 'compatible-with-changes' | 'incompatible' | 'insufficient-information';
+export type Verdict =
+  'compatible' | 'compatible-with-changes' | 'incompatible' | 'insufficient-information';
 
 export type CheckStatus = 'met' | 'unmet' | 'change-required' | 'verify' | 'unknown';
 
@@ -330,7 +339,8 @@ export interface CategoryRecommendation {
   explanation: Explanation;
 }
 
-export type ProjectKind = 'single' | 'monorepo' | 'multiple' | 'build-output' | 'empty' | 'unrecognized';
+export type ProjectKind =
+  'single' | 'monorepo' | 'multiple' | 'build-output' | 'empty' | 'unrecognized';
 
 export interface Report {
   schemaVersion: typeof REPORT_SCHEMA_VERSION;

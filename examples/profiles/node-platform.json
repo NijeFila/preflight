@@ -11,7 +11,12 @@
     "php": { "supported": false },
     "python": { "supported": false }
   },
-  "processes": { "persistent": true, "websockets": true, "backgroundWorkers": true, "scheduledTasks": true },
+  "processes": {
+    "persistent": true,
+    "websockets": true,
+    "backgroundWorkers": true,
+    "scheduledTasks": true
+  },
   "containers": { "supported": false },
   "databases": { "engines": [], "external": true },
   "access": { "ssh": false, "root": false, "htaccess": false, "serverConfig": false },

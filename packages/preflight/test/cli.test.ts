@@ -10,7 +10,12 @@ const EXAMPLES = join(FIXTURES, '..', 'examples', 'profiles');
 async function cli(args: string[], cwd = FIXTURES) {
   let stdout = '';
   let stderr = '';
-  const code = await run(args, { stdout: (t) => (stdout += t), stderr: (t) => (stderr += t), color: false, cwd });
+  const code = await run(args, {
+    stdout: (t) => (stdout += t),
+    stderr: (t) => (stderr += t),
+    color: false,
+    cwd,
+  });
   return { code, stdout, stderr };
 }
 
@@ -58,21 +63,52 @@ describe('command line', () => {
     const result = await cli(['check', 'nextjs-runtime', '--target', 'static']);
     expect(result.code).toBe(EXIT.failed);
     expect(result.stderr).toContain('incompatible');
-    expect((await cli(['check', 'nextjs-runtime', '--target', 'static', '--fail-on-verdict', 'none'])).code).toBe(EXIT.ok);
-    expect((await cli(['check', 'react-vite', '--target', 'shared', '--fail-on-verdict', 'compatible-with-changes'])).code).toBe(EXIT.failed);
+    expect(
+      (await cli(['check', 'nextjs-runtime', '--target', 'static', '--fail-on-verdict', 'none']))
+        .code,
+    ).toBe(EXIT.ok);
+    expect(
+      (
+        await cli([
+          'check',
+          'react-vite',
+          '--target',
+          'shared',
+          '--fail-on-verdict',
+          'compatible-with-changes',
+        ])
+      ).code,
+    ).toBe(EXIT.failed);
   });
 
   it('writes JSON, Markdown and HTML', async () => {
     const json = await cli(['check', 'laravel', '--format', 'json', '--fail-on', 'none']);
-    expect(JSON.parse(json.stdout)).toMatchObject({ schemaVersion: 1, apps: [expect.objectContaining({ primary: 'laravel' })] });
-    expect((await cli(['check', 'laravel', '--format', 'markdown', '--fail-on', 'none'])).stdout).toMatch(/^## /);
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      schemaVersion: 1,
+      apps: [expect.objectContaining({ primary: 'laravel' })],
+    });
+    expect(
+      (await cli(['check', 'laravel', '--format', 'markdown', '--fail-on', 'none'])).stdout,
+    ).toMatch(/^## /);
     const output = join(temp, 'report.html');
-    expect((await cli(['check', 'laravel', '--format', 'html', '--output', output, '--fail-on', 'none'])).code).toBe(EXIT.ok);
+    expect(
+      (await cli(['check', 'laravel', '--format', 'html', '--output', output, '--fail-on', 'none']))
+        .code,
+    ).toBe(EXIT.ok);
     expect(await readFile(output, 'utf8')).toContain('Content-Security-Policy');
   });
 
   it('checks against a custom profile and in Serbian', async () => {
-    const result = await cli(['check', 'laravel', '--profile', join(EXAMPLES, 'shared-php.json'), '--lang', 'sr', '--fail-on', 'none']);
+    const result = await cli([
+      'check',
+      'laravel',
+      '--profile',
+      join(EXAMPLES, 'shared-php.json'),
+      '--lang',
+      'sr',
+      '--fail-on',
+      'none',
+    ]);
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toContain('example-shared-php');
     expect(result.stdout).toContain('Nalazi');
@@ -94,12 +130,30 @@ describe('command line', () => {
     const project = join(temp, 'configured');
     const { cp } = await import('node:fs/promises');
     await cp(join(FIXTURES, 'static-broken'), project, { recursive: true });
-    await writeFile(join(project, 'preflight.json'), JSON.stringify({ target: 'static', failOn: 'medium', ignore: [{ id: 'seo.noindex' }, { id: 'deploy.case-mismatch' }, { id: 'deploy.localhost-url' }, { id: 'exposure.backup-file' }, { id: 'exposure.database-dump' }, { id: 'exposure.phpinfo' }, { id: 'deploy.broken-reference' }] }));
+    await writeFile(
+      join(project, 'preflight.json'),
+      JSON.stringify({
+        target: 'static',
+        failOn: 'medium',
+        ignore: [
+          { id: 'seo.noindex' },
+          { id: 'deploy.case-mismatch' },
+          { id: 'deploy.localhost-url' },
+          { id: 'exposure.backup-file' },
+          { id: 'exposure.database-dump' },
+          { id: 'exposure.phpinfo' },
+          { id: 'deploy.broken-reference' },
+        ],
+      }),
+    );
     const result = await cli(['check', project, '--format', 'json']);
     const report = JSON.parse(result.stdout) as { findings: { id: string }[] };
     expect(report.findings.map((f) => f.id)).not.toContain('seo.noindex');
     expect(result.code).toBe(EXIT.ok);
-    await writeFile(join(project, 'preflight.json'), JSON.stringify({ profile: '../../outside.json' }));
+    await writeFile(
+      join(project, 'preflight.json'),
+      JSON.stringify({ profile: '../../outside.json' }),
+    );
     expect((await cli(['check', project])).code).toBe(EXIT.usage);
   });
 
@@ -108,9 +162,13 @@ describe('command line', () => {
     const result = await cli(['package', 'build-output', '--output', output]);
     expect(result.code).toBe(EXIT.ok);
     expect(result.stdout).toMatch(/sha256 [0-9a-f]{64}/);
-    const manifest = JSON.parse(await readFile(join(temp, 'site.manifest.json'), 'utf8')) as { archive: { sha256: string } };
+    const manifest = JSON.parse(await readFile(join(temp, 'site.manifest.json'), 'utf8')) as {
+      archive: { sha256: string };
+    };
     expect(result.stdout).toContain(manifest.archive.sha256);
-    expect((await cli(['package', 'nextjs-runtime', '--output', join(temp, 'x.zip')])).code).toBe(EXIT.failed);
+    expect((await cli(['package', 'nextjs-runtime', '--output', join(temp, 'x.zip')])).code).toBe(
+      EXIT.failed,
+    );
   });
 
   it('prints AI instructions', async () => {
@@ -122,8 +180,12 @@ describe('command line', () => {
 
   it('lists, shows and validates hosting profiles', async () => {
     expect((await cli(['profiles'])).stdout).toContain('static');
-    expect(JSON.parse((await cli(['profiles', 'show', 'php'])).stdout)).toMatchObject({ id: 'php' });
-    expect((await cli(['profiles', 'validate', join(EXAMPLES, 'node-platform.json')])).code).toBe(EXIT.ok);
+    expect(JSON.parse((await cli(['profiles', 'show', 'php'])).stdout)).toMatchObject({
+      id: 'php',
+    });
+    expect((await cli(['profiles', 'validate', join(EXAMPLES, 'node-platform.json')])).code).toBe(
+      EXIT.ok,
+    );
     const bad = join(temp, 'bad.json');
     await writeFile(bad, '{"schemaVersion":1}');
     expect((await cli(['profiles', 'validate', bad])).code).toBe(EXIT.failed);

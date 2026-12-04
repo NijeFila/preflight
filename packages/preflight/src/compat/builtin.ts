@@ -22,7 +22,12 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: false },
       ruby: { supported: false },
     },
-    processes: { persistent: false, websockets: false, backgroundWorkers: false, scheduledTasks: false },
+    processes: {
+      persistent: false,
+      websockets: false,
+      backgroundWorkers: false,
+      scheduledTasks: false,
+    },
     containers: { supported: false },
     databases: { engines: [], external: true },
     access: { ssh: false, root: false, htaccess: false, serverConfig: false },
@@ -34,7 +39,8 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
     id: 'shared',
     name: 'Traditional shared hosting',
     category: 'shared',
-    description: 'A control panel account on a shared web server: PHP, MySQL or MariaDB, email and cron, without long-running processes.',
+    description:
+      'A control panel account on a shared web server: PHP, MySQL or MariaDB, email and cron, without long-running processes.',
     static: { supported: true, spaFallback: 'htaccess' },
     runtimes: {
       node: { supported: false },
@@ -44,9 +50,17 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: false },
       ruby: { supported: false },
     },
-    processes: { persistent: false, websockets: false, backgroundWorkers: false, scheduledTasks: true },
+    processes: {
+      persistent: false,
+      websockets: false,
+      backgroundWorkers: false,
+      scheduledTasks: true,
+    },
     containers: { supported: false },
-    databases: { engines: [{ engine: 'mysql' }, { engine: 'mariadb' }, { engine: 'sqlite' }], external: true },
+    databases: {
+      engines: [{ engine: 'mysql' }, { engine: 'mariadb' }, { engine: 'sqlite' }],
+      external: true,
+    },
     access: { htaccess: true, root: false, serverConfig: false },
     deployment: { methods: ['upload', 'ftp', 'sftp', 'zip'], buildOnServer: false },
     storage: { writable: true },
@@ -57,7 +71,8 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
     id: 'php',
     name: 'PHP application hosting',
     category: 'php',
-    description: 'Managed PHP platform for frameworks such as Laravel and Symfony: SSH, Composer, Git deployment, cron and queue workers.',
+    description:
+      'Managed PHP platform for frameworks such as Laravel and Symfony: SSH, Composer, Git deployment, cron and queue workers.',
     static: { supported: true, spaFallback: 'htaccess' },
     runtimes: {
       node: { supported: false },
@@ -67,9 +82,23 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: false },
       ruby: { supported: false },
     },
-    processes: { persistent: false, websockets: false, backgroundWorkers: true, scheduledTasks: true },
+    processes: {
+      persistent: false,
+      websockets: false,
+      backgroundWorkers: true,
+      scheduledTasks: true,
+    },
     containers: { supported: false },
-    databases: { engines: [{ engine: 'mysql' }, { engine: 'mariadb' }, { engine: 'postgresql' }, { engine: 'sqlite' }, { engine: 'redis' }], external: true },
+    databases: {
+      engines: [
+        { engine: 'mysql' },
+        { engine: 'mariadb' },
+        { engine: 'postgresql' },
+        { engine: 'sqlite' },
+        { engine: 'redis' },
+      ],
+      external: true,
+    },
     access: { ssh: true, htaccess: true, root: false, serverConfig: false },
     deployment: { methods: ['git', 'ssh', 'sftp', 'zip'], buildOnServer: true },
     storage: { writable: true },
@@ -79,7 +108,8 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
     id: 'node',
     name: 'Node.js application hosting',
     category: 'node',
-    description: 'Runs a long-lived Node.js process behind the platform’s web server, with builds on deploy.',
+    description:
+      'Runs a long-lived Node.js process behind the platform’s web server, with builds on deploy.',
     static: { supported: true, spaFallback: 'configurable' },
     runtimes: {
       node: { supported: true },
@@ -89,7 +119,12 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: false },
       ruby: { supported: false },
     },
-    processes: { persistent: true, websockets: true, backgroundWorkers: true, scheduledTasks: true },
+    processes: {
+      persistent: true,
+      websockets: true,
+      backgroundWorkers: true,
+      scheduledTasks: true,
+    },
     containers: { supported: false },
     databases: { engines: [], external: true },
     access: { ssh: true, htaccess: false, root: false, serverConfig: false },
@@ -111,7 +146,12 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: false },
       ruby: { supported: false },
     },
-    processes: { persistent: true, websockets: true, backgroundWorkers: true, scheduledTasks: true },
+    processes: {
+      persistent: true,
+      websockets: true,
+      backgroundWorkers: true,
+      scheduledTasks: true,
+    },
     containers: { supported: false },
     databases: { engines: [], external: true },
     access: { ssh: true, htaccess: false, root: false, serverConfig: false },
@@ -123,10 +163,16 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
     id: 'container',
     name: 'Container hosting',
     category: 'container',
-    description: 'Runs the container image you build; any language works if it is packaged in the image.',
+    description:
+      'Runs the container image you build; any language works if it is packaged in the image.',
     static: { supported: true, spaFallback: 'configurable' },
     runtimes: {},
-    processes: { persistent: true, websockets: true, backgroundWorkers: true, scheduledTasks: true },
+    processes: {
+      persistent: true,
+      websockets: true,
+      backgroundWorkers: true,
+      scheduledTasks: true,
+    },
     containers: { supported: true, compose: false },
     databases: { engines: [], external: true },
     access: { root: false, htaccess: false, serverConfig: false },
@@ -138,7 +184,8 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
     id: 'managed',
     name: 'Managed server',
     category: 'managed',
-    description: 'A virtual or dedicated server that the provider sets up, secures, updates and backs up for you.',
+    description:
+      'A virtual or dedicated server that the provider sets up, secures, updates and backs up for you.',
     static: { supported: true, spaFallback: 'configurable' },
     runtimes: {
       node: { supported: true },
@@ -148,10 +195,22 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: true },
       ruby: { supported: true },
     },
-    processes: { persistent: true, websockets: true, backgroundWorkers: true, scheduledTasks: true },
+    processes: {
+      persistent: true,
+      websockets: true,
+      backgroundWorkers: true,
+      scheduledTasks: true,
+    },
     containers: { supported: true, compose: true },
     databases: {
-      engines: [{ engine: 'mysql' }, { engine: 'mariadb' }, { engine: 'postgresql' }, { engine: 'sqlite' }, { engine: 'mongodb' }, { engine: 'redis' }],
+      engines: [
+        { engine: 'mysql' },
+        { engine: 'mariadb' },
+        { engine: 'postgresql' },
+        { engine: 'sqlite' },
+        { engine: 'mongodb' },
+        { engine: 'redis' },
+      ],
       external: true,
     },
     access: { ssh: true, htaccess: true, serverConfig: true },
@@ -163,7 +222,8 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
     id: 'vps',
     name: 'Unmanaged VPS',
     category: 'vps',
-    description: 'A virtual server with full root access. Anything can run on it, and you install, secure and maintain all of it.',
+    description:
+      'A virtual server with full root access. Anything can run on it, and you install, secure and maintain all of it.',
     static: { supported: true, spaFallback: 'configurable' },
     runtimes: {
       node: { supported: true },
@@ -173,10 +233,22 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
       rust: { supported: true },
       ruby: { supported: true },
     },
-    processes: { persistent: true, websockets: true, backgroundWorkers: true, scheduledTasks: true },
+    processes: {
+      persistent: true,
+      websockets: true,
+      backgroundWorkers: true,
+      scheduledTasks: true,
+    },
     containers: { supported: true, compose: true },
     databases: {
-      engines: [{ engine: 'mysql' }, { engine: 'mariadb' }, { engine: 'postgresql' }, { engine: 'sqlite' }, { engine: 'mongodb' }, { engine: 'redis' }],
+      engines: [
+        { engine: 'mysql' },
+        { engine: 'mariadb' },
+        { engine: 'postgresql' },
+        { engine: 'sqlite' },
+        { engine: 'mongodb' },
+        { engine: 'redis' },
+      ],
       external: true,
     },
     access: { ssh: true, root: true, htaccess: true, serverConfig: true },
@@ -186,7 +258,16 @@ export const BUILTIN_PROFILES: Readonly<Record<HostingCategory, HostingProfile>>
 };
 
 /** Categories from the simplest to operate to the most demanding; used to pick a recommendation. */
-export const CATEGORY_ORDER: readonly HostingCategory[] = ['static', 'shared', 'php', 'node', 'python', 'container', 'managed', 'vps'];
+export const CATEGORY_ORDER: readonly HostingCategory[] = [
+  'static',
+  'shared',
+  'php',
+  'node',
+  'python',
+  'container',
+  'managed',
+  'vps',
+];
 
 export function builtinProfile(category: HostingCategory): HostingProfile {
   return structuredClone(BUILTIN_PROFILES[category]);

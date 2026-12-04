@@ -67,7 +67,11 @@ async function evaluateSignal(
           return {
             strength: signal.strength,
             fromDependency: true,
-            evidence: { kind: 'dependency', path: found.file, detail: found.dev ? `${detail} (dev)` : detail },
+            evidence: {
+              kind: 'dependency',
+              path: found.file,
+              detail: found.dev ? `${detail} (dev)` : detail,
+            },
           };
         }
       }
@@ -75,13 +79,19 @@ async function evaluateSignal(
     }
     case 'file': {
       const path = context.inventory.firstFile(root, signal.paths);
-      return path ? { strength: signal.strength, fromDependency: false, evidence: { kind: 'file', path } } : null;
+      return path
+        ? { strength: signal.strength, fromDependency: false, evidence: { kind: 'file', path } }
+        : null;
     }
     case 'directory': {
       for (const relative of signal.paths) {
         const path = joinPath(root, relative);
         if (context.inventory.directories.has(path)) {
-          return { strength: signal.strength, fromDependency: false, evidence: { kind: 'directory', path } };
+          return {
+            strength: signal.strength,
+            fromDependency: false,
+            evidence: { kind: 'directory', path },
+          };
         }
       }
       return null;
@@ -93,7 +103,11 @@ async function evaluateSignal(
           return {
             strength: signal.strength,
             fromDependency: false,
-            evidence: { kind: 'script', path: manifests.npm?.file ?? 'package.json', detail: `${name}: ${command}` },
+            evidence: {
+              kind: 'script',
+              path: manifests.npm?.file ?? 'package.json',
+              detail: `${name}: ${command}`,
+            },
           };
         }
       }
@@ -104,7 +118,11 @@ async function evaluateSignal(
         const path = joinPath(root, relative);
         const text = await context.readText(path);
         if (text !== null && signal.pattern.test(text)) {
-          return { strength: signal.strength, fromDependency: false, evidence: { kind: 'content', path, detail: signal.label } };
+          return {
+            strength: signal.strength,
+            fromDependency: false,
+            evidence: { kind: 'content', path, detail: signal.label },
+          };
         }
       }
       return null;
@@ -113,7 +131,11 @@ async function evaluateSignal(
       for (const path of files.source(signal.extensions)) {
         const text = await context.readText(path);
         if (text !== null && signal.pattern.test(text)) {
-          return { strength: signal.strength, fromDependency: false, evidence: { kind: 'content', path, detail: signal.label } };
+          return {
+            strength: signal.strength,
+            fromDependency: false,
+            evidence: { kind: 'content', path, detail: signal.label },
+          };
         }
       }
       return null;
@@ -134,7 +156,9 @@ async function evaluateRule(
   }
   const confidence = confidenceOf(matches);
   if (confidence === null || confidence === 'low') return null;
-  const versionSource = rule.version ? getDependency(manifests, rule.version.ecosystem, rule.version.name) : undefined;
+  const versionSource = rule.version
+    ? getDependency(manifests, rule.version.ecosystem, rule.version.name)
+    : undefined;
   return {
     id: rule.id,
     name: rule.name,
@@ -219,7 +243,8 @@ export async function detectFrameworks(
 function strongest(candidates: readonly DetectedFramework[]): DetectedFramework | null {
   let best: DetectedFramework | null = null;
   for (const candidate of candidates) {
-    if (!best || CONFIDENCE_RANK[candidate.confidence] > CONFIDENCE_RANK[best.confidence]) best = candidate;
+    if (!best || CONFIDENCE_RANK[candidate.confidence] > CONFIDENCE_RANK[best.confidence])
+      best = candidate;
   }
   return best;
 }

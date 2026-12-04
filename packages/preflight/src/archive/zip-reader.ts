@@ -76,7 +76,8 @@ function printable(name: string): string {
 
 function decodeCp437(bytes: Uint8Array): string {
   let text = '';
-  for (const byte of bytes) text += byte < 0x80 ? String.fromCharCode(byte) : CP437_HIGH[byte - 0x80];
+  for (const byte of bytes)
+    text += byte < 0x80 ? String.fromCharCode(byte) : CP437_HIGH.charAt(byte - 0x80);
   return text;
 }
 
@@ -111,8 +112,13 @@ function findExtraField(extra: Uint8Array, id: number): Uint8Array | undefined {
   return undefined;
 }
 
-async function readExact(reader: RandomAccessReader, offset: number, length: number): Promise<Uint8Array> {
-  if (offset < 0 || offset + length > reader.size) throw malformed('a record points outside the file');
+async function readExact(
+  reader: RandomAccessReader,
+  offset: number,
+  length: number,
+): Promise<Uint8Array> {
+  if (offset < 0 || offset + length > reader.size)
+    throw malformed('a record points outside the file');
   const bytes = await reader.read(offset, length);
   if (bytes.byteLength !== length) throw malformed('the file ended unexpectedly');
   return bytes;
@@ -126,7 +132,9 @@ interface CentralDirectoryLocation {
   end: number;
 }
 
-async function locateCentralDirectory(reader: RandomAccessReader): Promise<CentralDirectoryLocation> {
+async function locateCentralDirectory(
+  reader: RandomAccessReader,
+): Promise<CentralDirectoryLocation> {
   if (reader.size < EOCD_SIZE) throw malformed('the file is too small to be a ZIP archive');
   const tailLength = Math.min(reader.size, EOCD_SIZE + MAX_COMMENT_LENGTH);
   const tailStart = reader.size - tailLength;
@@ -218,8 +226,10 @@ export async function openZipArchive(
 
   let cursor = 0;
   for (let index = 0; index < location.entries; index++) {
-    if (cursor + CENTRAL_HEADER_SIZE > central.byteLength) throw malformed('the central directory is truncated');
-    if (data.getUint32(cursor, true) !== CENTRAL_SIGNATURE) throw malformed('a central directory record is invalid');
+    if (cursor + CENTRAL_HEADER_SIZE > central.byteLength)
+      throw malformed('the central directory is truncated');
+    if (data.getUint32(cursor, true) !== CENTRAL_SIGNATURE)
+      throw malformed('a central directory record is invalid');
 
     const madeBy = data.getUint16(cursor + 4, true);
     const flags = data.getUint16(cursor + 8, true);
@@ -288,10 +298,18 @@ export async function openZipArchive(
       continue;
     }
 
-    const entry: ZipEntry = { method, crc32: checksum, compressedSize, size, localHeaderOffset, boundary: location.offset };
+    const entry: ZipEntry = {
+      method,
+      crc32: checksum,
+      compressedSize,
+      size,
+      localHeaderOffset,
+      boundary: location.offset,
+    };
     records.push({ offset: localHeaderOffset, minimumEnd, entry });
 
-    const isSymlink = madeBy >> 8 === UNIX_HOST && ((externalAttributes >>> 16) & FILE_TYPE_MASK) === SYMLINK_TYPE;
+    const isSymlink =
+      madeBy >> 8 === UNIX_HOST && ((externalAttributes >>> 16) & FILE_TYPE_MASK) === SYMLINK_TYPE;
     let kind: TreeEntry<ZipEntry>['kind'] = 'file';
     if (isSymlink) {
       kind = 'symlink';
@@ -304,7 +322,10 @@ export async function openZipArchive(
       issues.push({ code: 'unsupported-compression', path });
     } else if (method === 0 && compressedSize !== size) {
       throw malformed(`the stored entry "${printable(path)}" has inconsistent sizes`);
-    } else if (size > RATIO_CHECK_FLOOR && size / Math.max(compressedSize, 1) > limits.maxCompressionRatio) {
+    } else if (
+      size > RATIO_CHECK_FLOOR &&
+      size / Math.max(compressedSize, 1) > limits.maxCompressionRatio
+    ) {
       kind = 'other';
       issues.push({ code: 'suspicious-compression', path });
     }
@@ -336,9 +357,13 @@ export async function openZipArchive(
 
 async function readEntry(reader: RandomAccessReader, entry: ZipEntry): Promise<Uint8Array> {
   const header = view(await readExact(reader, entry.localHeaderOffset, LOCAL_HEADER_SIZE));
-  if (header.getUint32(0, true) !== LOCAL_SIGNATURE) throw malformed('a local file header is invalid');
+  if (header.getUint32(0, true) !== LOCAL_SIGNATURE)
+    throw malformed('a local file header is invalid');
   const dataStart =
-    entry.localHeaderOffset + LOCAL_HEADER_SIZE + header.getUint16(26, true) + header.getUint16(28, true);
+    entry.localHeaderOffset +
+    LOCAL_HEADER_SIZE +
+    header.getUint16(26, true) +
+    header.getUint16(28, true);
   if (dataStart + entry.compressedSize > entry.boundary) throw unsafe('entries overlap each other');
 
   const compressed = await readExact(reader, dataStart, entry.compressedSize);
@@ -368,7 +393,8 @@ function inflateBounded(compressed: Uint8Array, expectedSize: number): Uint8Arra
       inflater.push(compressed.subarray(offset, end), end === compressed.byteLength);
     }
   } catch (error) {
-    if (error instanceof OutputLimitReached) throw unsafe('an entry expands beyond its declared size');
+    if (error instanceof OutputLimitReached)
+      throw unsafe('an entry expands beyond its declared size');
     throw malformed('an entry could not be decompressed');
   }
   if (written !== expectedSize) throw malformed('an entry is shorter than its declared size');

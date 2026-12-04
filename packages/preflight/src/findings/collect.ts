@@ -25,13 +25,20 @@ import {
 const MAX_LOCATIONS = 20;
 const LARGE_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_PAGES = 300;
-const TEST_PATH = /(^|\/)(test|tests|__tests__|spec|fixtures?|__fixtures__|__mocks__|e2e|examples?)\//i;
+const TEST_PATH =
+  /(^|\/)(test|tests|__tests__|spec|fixtures?|__fixtures__|__mocks__|e2e|examples?)\//i;
 const ENV_FILE = /^\.env(\..+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist|defaults|schema)$/;
 const BACKUP_FILE = /(\.(bak|backup|old|orig|save|swp|swo|tmp)|~)$/i;
 const ARCHIVE_FILE = /\.(zip|tar|tgz|tar\.gz|rar|7z)$/i;
 const DUMP_FILE = /\.(sql|sql\.gz|dump|sqlite3?|db)$/i;
-const DEV_FILES = new Set(['.DS_Store', 'Thumbs.db', 'desktop.ini', '.editorconfig', 'docker-compose.override.yml']);
+const DEV_FILES = new Set([
+  '.DS_Store',
+  'Thumbs.db',
+  'desktop.ini',
+  '.editorconfig',
+  'docker-compose.override.yml',
+]);
 
 interface Draft {
   id: FindingId;
@@ -69,7 +76,9 @@ class FindingSet {
     }
     finding.occurrences++;
     if (draft.location && finding.locations.length < MAX_LOCATIONS) {
-      const duplicate = finding.locations.some((l) => l.path === draft.location?.path && l.line === draft.location.line);
+      const duplicate = finding.locations.some(
+        (l) => l.path === draft.location?.path && l.line === draft.location.line,
+      );
       if (!duplicate) finding.locations.push(draft.location);
     }
   }
@@ -77,11 +86,18 @@ class FindingSet {
   list(): Finding[] {
     const list = [...this.findings.values()];
     for (const finding of list) {
-      finding.params = { ...finding.params, count: finding.occurrences, path: finding.locations[0]?.path ?? '' };
+      finding.params = {
+        ...finding.params,
+        count: finding.occurrences,
+        path: finding.locations[0]?.path ?? '',
+      };
       renderFinding(finding, 'en');
     }
     return list.sort(
-      (a, b) => severityRank(b.severity) - severityRank(a.severity) || a.id.localeCompare(b.id) || (a.app ?? '').localeCompare(b.app ?? ''),
+      (a, b) =>
+        severityRank(b.severity) - severityRank(a.severity) ||
+        a.id.localeCompare(b.id) ||
+        (a.app ?? '').localeCompare(b.app ?? ''),
     );
   }
 }
@@ -107,7 +123,11 @@ function buildScope(context: AnalysisContext, apps: readonly AppReport[]): Scope
   for (const app of apps.filter(isDeployable)) {
     // Node frameworks and servers conventionally serve public/ unchanged (Next.js, Nuxt, express.static).
     const assets = joinPath(app.root, 'public');
-    if (app.server.execution === 'persistent' && app.runtimes.some((r) => r.runtime === 'node') && context.inventory.directories.has(assets)) {
+    if (
+      app.server.execution === 'persistent' &&
+      app.runtimes.some((r) => r.runtime === 'node') &&
+      context.inventory.directories.has(assets)
+    ) {
       publicRoots.push(assets);
     }
     if (app.webRoot === null) continue;
@@ -153,7 +173,9 @@ async function scanFiles(
   set: FindingSet,
   onProgress?: (progress: Progress) => void,
 ): Promise<void> {
-  const files = [...context.inventory.files.values()].filter((file) => !SECRET_SCAN_EXCLUDED.test(file.path));
+  const files = [...context.inventory.files.values()].filter(
+    (file) => !SECRET_SCAN_EXCLUDED.test(file.path),
+  );
   let done = 0;
   for (const file of files) {
     if (done % 100 === 0) {
@@ -179,14 +201,22 @@ async function scanFiles(
 
     for (const pattern of TOKEN_PATTERNS) {
       for (const match of text.matchAll(pattern.pattern)) {
-        const severity: Severity = inTests ? 'low' : exposed && pattern.severity !== 'low' ? 'critical' : pattern.severity;
+        const severity: Severity = inTests
+          ? 'low'
+          : exposed && pattern.severity !== 'low'
+            ? 'critical'
+            : pattern.severity;
         set.add({
           id: 'secret.token',
           app,
           severity,
           certainty: inTests ? 'heuristic' : pattern.certainty,
           params: { kind: pattern.label },
-          location: { path: file.path, line: lineOf(text, match.index), redacted: mask(pattern.prefix, match[0].length) },
+          location: {
+            path: file.path,
+            line: lineOf(text, match.index),
+            redacted: mask(pattern.prefix, match[0].length),
+          },
         });
       }
     }
@@ -198,7 +228,11 @@ async function scanFiles(
         id: 'secret.connection-string',
         app,
         ...(inTests ? { severity: 'low', certainty: 'heuristic' } : {}),
-        location: { path: file.path, line: lineOf(text, match.index), redacted: `${match[1] ?? ''}://****:****@` },
+        location: {
+          path: file.path,
+          line: lineOf(text, match.index),
+          redacted: `${match[1] ?? ''}://****:****@`,
+        },
       });
     }
 
@@ -209,12 +243,18 @@ async function scanFiles(
           app,
           severity: 'high',
           params: { kind: 'npm registry token' },
-          location: { path: file.path, line: lineOf(text, match.index), redacted: '_authToken=****' },
+          location: {
+            path: file.path,
+            line: lineOf(text, match.index),
+            redacted: '_authToken=****',
+          },
         });
       }
     }
 
-    const minified = /\.min\.|[.-][A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) || (text.length > 5000 && !text.slice(0, 5000).includes('\n'));
+    const minified =
+      /\.min\.|[.-][A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) ||
+      (text.length > 5000 && !text.slice(0, 5000).includes('\n'));
     const isEnvFile = ENV_FILE.test(name);
     if (!minified && !isEnvFile && !/\.(md|txt|html?)$/i.test(name)) {
       for (const match of text.matchAll(ASSIGNMENT)) {
@@ -225,7 +265,11 @@ async function scanFiles(
           app,
           ...(inTests ? { severity: 'low' } : {}),
           params: { name: (match[1] ?? '').toLowerCase() },
-          location: { path: file.path, line: lineOf(text, match.index), redacted: `${match[1] ?? ''} = "****"` },
+          location: {
+            path: file.path,
+            line: lineOf(text, match.index),
+            redacted: `${match[1] ?? ''} = "****"`,
+          },
         });
       }
     }
@@ -242,7 +286,11 @@ async function scanFiles(
     }
 
     if (exposed && extensionOf(file.path) === 'php' && /\bphpinfo\s*\(/.test(text)) {
-      set.add({ id: 'exposure.phpinfo', app, location: { path: file.path, line: lineOf(text, text.search(/\bphpinfo\s*\(/)) } });
+      set.add({
+        id: 'exposure.phpinfo',
+        app,
+        location: { path: file.path, line: lineOf(text, text.search(/\bphpinfo\s*\(/)) },
+      });
     }
   }
   onProgress?.({ phase: 'scanning', done: files.length, total: files.length });
@@ -259,8 +307,15 @@ function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): v
       set.add({ id: 'exposure.dev-files', app, location: { path: skipped.path } });
     }
     if (skipped.reason === 'dependencies' && baseName(skipped.path) === 'node_modules') {
-      if (isPublic(scope, skipped.path)) set.add({ id: 'deploy.dependencies-included', app, severity: 'medium', location: { path: skipped.path } });
-      else if (context.source.kind === 'archive') set.add({ id: 'deploy.dependencies-included', app, location: { path: skipped.path } });
+      if (isPublic(scope, skipped.path))
+        set.add({
+          id: 'deploy.dependencies-included',
+          app,
+          severity: 'medium',
+          location: { path: skipped.path },
+        });
+      else if (context.source.kind === 'archive')
+        set.add({ id: 'deploy.dependencies-included', app, location: { path: skipped.path } });
     }
   }
 
@@ -272,42 +327,78 @@ function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): v
     if (exposed) {
       if (DUMP_FILE.test(name)) set.add({ id: 'exposure.database-dump', app, location });
       else if (BACKUP_FILE.test(name)) set.add({ id: 'exposure.backup-file', app, location });
-      else if (ARCHIVE_FILE.test(name)) set.add({ id: 'exposure.backup-file', app, severity: 'medium', certainty: 'heuristic', location });
+      else if (ARCHIVE_FILE.test(name))
+        set.add({
+          id: 'exposure.backup-file',
+          app,
+          severity: 'medium',
+          certainty: 'heuristic',
+          location,
+        });
       else if (/\.log$/i.test(name)) set.add({ id: 'exposure.log-file', app, location });
-      else if (/\.(js|css)\.map$/i.test(name)) set.add({ id: 'exposure.source-map', app, location });
-      else if (DEV_FILES.has(name) || name.startsWith('._')) set.add({ id: 'exposure.dev-files', app, location });
-    } else if (DUMP_FILE.test(name) && !TEST_PATH.test(file.path) && !/\.(sqlite3?|db)$/i.test(name)) {
+      else if (/\.(js|css)\.map$/i.test(name))
+        set.add({ id: 'exposure.source-map', app, location });
+      else if (DEV_FILES.has(name) || name.startsWith('._'))
+        set.add({ id: 'exposure.dev-files', app, location });
+    } else if (
+      DUMP_FILE.test(name) &&
+      !TEST_PATH.test(file.path) &&
+      !/\.(sqlite3?|db)$/i.test(name)
+    ) {
       set.add({ id: 'exposure.database-dump', app, severity: 'medium', location });
     }
-    if (file.size >= LARGE_FILE_BYTES && (exposed || scope.apps.some((a) => a.webRoot === null && isWithin(file.path, a.root)))) {
-      set.add({ id: 'deploy.large-file', app, params: { size: Math.round(file.size / 1024 / 1024) }, location });
+    if (
+      file.size >= LARGE_FILE_BYTES &&
+      (exposed || scope.apps.some((a) => a.webRoot === null && isWithin(file.path, a.root)))
+    ) {
+      set.add({
+        id: 'deploy.large-file',
+        app,
+        params: { size: Math.round(file.size / 1024 / 1024) },
+        location,
+      });
     }
   }
 
   for (const symlink of inventory.symlinks) {
-    set.add({ id: context.source.kind === 'archive' ? 'archive.symlink' : 'source.symlink', app: appOf(scope.apps, symlink), location: { path: symlink } });
+    set.add({
+      id: context.source.kind === 'archive' ? 'archive.symlink' : 'source.symlink',
+      app: appOf(scope.apps, symlink),
+      location: { path: symlink },
+    });
   }
   for (const issue of context.source.issues ?? []) {
     const app = appOf(scope.apps, issue.path);
     const location = { path: issue.path };
-    if (issue.code === 'suspicious-compression') set.add({ id: 'archive.compression-bomb', app, location });
-    else if (issue.code === 'case-collision') set.add({ id: 'archive.case-collision', app, location });
+    if (issue.code === 'suspicious-compression')
+      set.add({ id: 'archive.compression-bomb', app, location });
+    else if (issue.code === 'case-collision')
+      set.add({ id: 'archive.case-collision', app, location });
     else if (issue.code === 'encrypted-entry' || issue.code === 'unsupported-compression') {
       set.add({ id: 'archive.unreadable-entry', app, params: { reason: issue.code }, location });
     }
   }
   for (const [path, reason] of context.unreadable) {
-    if (reason === 'unsafe') set.add({ id: 'archive.compression-bomb', app: appOf(scope.apps, path), location: { path } });
+    if (reason === 'unsafe')
+      set.add({ id: 'archive.compression-bomb', app: appOf(scope.apps, path), location: { path } });
   }
 }
 
-async function checkConfiguration(context: AnalysisContext, scope: Scope, set: FindingSet): Promise<void> {
+async function checkConfiguration(
+  context: AnalysisContext,
+  scope: Scope,
+  set: FindingSet,
+): Promise<void> {
   for (const app of scope.apps) {
     const at = (relative: string): string => joinPath(app.root, relative);
     const primary = app.primary;
 
     if (primary === 'laravel' || primary === 'symfony') {
-      set.add({ id: 'deploy.document-root', app: app.root, params: { webRoot: app.webRoot ?? at('public') } });
+      set.add({
+        id: 'deploy.document-root',
+        app: app.root,
+        params: { webRoot: app.webRoot ?? at('public') },
+      });
       const envText = await context.readText(at('.env'));
       if (envText !== null) {
         const env = readDotenv(envText);
@@ -323,14 +414,21 @@ async function checkConfiguration(context: AnalysisContext, scope: Scope, set: F
           });
         }
         if (primary === 'symfony' && env.get('APP_ENV') === 'dev') {
-          set.add({ id: 'config.debug-enabled', app: app.root, severity: 'low', params: { setting: 'APP_ENV=dev' }, location: { path: at('.env') } });
+          set.add({
+            id: 'config.debug-enabled',
+            app: app.root,
+            severity: 'low',
+            params: { setting: 'APP_ENV=dev' },
+            location: { path: at('.env') },
+          });
         }
       }
     }
 
     if (primary === 'wordpress') {
       const config = await context.readText(at('wp-config.php'));
-      const match = config === null ? null : /define\s*\(\s*['"]WP_DEBUG['"]\s*,\s*true\s*\)/i.exec(config);
+      const match =
+        config === null ? null : /define\s*\(\s*['"]WP_DEBUG['"]\s*,\s*true\s*\)/i.exec(config);
       if (config !== null && match) {
         set.add({
           id: 'config.debug-enabled',
@@ -344,24 +442,47 @@ async function checkConfiguration(context: AnalysisContext, scope: Scope, set: F
     }
 
     if (primary === 'django') {
-      for (const path of [...context.inventory.files.keys()].filter((p) => isWithin(p, app.root) && baseName(p) === 'settings.py')) {
+      for (const path of [...context.inventory.files.keys()].filter(
+        (p) => isWithin(p, app.root) && baseName(p) === 'settings.py',
+      )) {
         const text = (await context.readText(path)) ?? '';
         const match = /^DEBUG\s*=\s*True\b/m.exec(text);
-        if (match) set.add({ id: 'config.debug-enabled', app: app.root, severity: 'medium', params: { setting: 'DEBUG = True' }, location: { path, line: lineOf(text, match.index) } });
+        if (match)
+          set.add({
+            id: 'config.debug-enabled',
+            app: app.root,
+            severity: 'medium',
+            params: { setting: 'DEBUG = True' },
+            location: { path, line: lineOf(text, match.index) },
+          });
       }
     }
 
     if (primary === 'flask') {
-      for (const path of [...context.inventory.files.keys()].filter((p) => isWithin(p, app.root) && p.endsWith('.py')).slice(0, 200)) {
+      for (const path of [...context.inventory.files.keys()]
+        .filter((p) => isWithin(p, app.root) && p.endsWith('.py'))
+        .slice(0, 200)) {
         const text = (await context.readText(path)) ?? '';
         const match = /\.run\([^)]*debug\s*=\s*True/.exec(text);
-        if (match) set.add({ id: 'config.debug-enabled', app: app.root, severity: 'low', params: { setting: 'app.run(debug=True)' }, location: { path, line: lineOf(text, match.index) } });
+        if (match)
+          set.add({
+            id: 'config.debug-enabled',
+            app: app.root,
+            severity: 'low',
+            params: { setting: 'app.run(debug=True)' },
+            location: { path, line: lineOf(text, match.index) },
+          });
       }
     }
 
     for (const variable of app.environment.variables) {
       if (variable.public && isLeakyPublicVariable(variable.name)) {
-        set.add({ id: 'secret.public-variable', app: app.root, params: { name: variable.name }, location: { path: variable.sources[0] ?? app.root } });
+        set.add({
+          id: 'secret.public-variable',
+          app: app.root,
+          params: { name: variable.name },
+          location: { path: variable.sources[0] ?? app.root },
+        });
       }
     }
 
@@ -370,7 +491,10 @@ async function checkConfiguration(context: AnalysisContext, scope: Scope, set: F
       set.add({
         id: 'deploy.provider-config',
         app: app.root,
-        params: { provider: provider.provider, files: provider.evidence.map((e) => e.detail ?? e.path).join(', ') },
+        params: {
+          provider: provider.provider,
+          files: provider.evidence.map((e) => e.detail ?? e.path).join(', '),
+        },
         location: { path: provider.evidence[0]?.path ?? app.root },
       });
     }
@@ -378,11 +502,19 @@ async function checkConfiguration(context: AnalysisContext, scope: Scope, set: F
     if (!isDeployable(app)) continue;
     if (app.static.blockers.length > 0 && app.server.execution === 'none') {
       for (const blocker of app.static.blockers) {
-        set.add({ id: 'deploy.static-export-conflict', app: app.root, location: { path: blocker.evidence?.[0]?.path ?? app.root } });
+        set.add({
+          id: 'deploy.static-export-conflict',
+          app: app.root,
+          location: { path: blocker.evidence?.[0]?.path ?? app.root },
+        });
       }
     }
     if (app.static.status === 'after-build' && !app.build.artifact) {
-      set.add({ id: 'deploy.build-required', app: app.root, params: { command: app.build.command ?? '-', output: app.build.outputDir ?? '-' } });
+      set.add({
+        id: 'deploy.build-required',
+        app: app.root,
+        params: { command: app.build.command ?? '-', output: app.build.outputDir ?? '-' },
+      });
     }
     if (app.routing.spaFallback === 'required') {
       set.add({ id: 'deploy.spa-fallback', app: app.root });
@@ -391,18 +523,34 @@ async function checkConfiguration(context: AnalysisContext, scope: Scope, set: F
   }
 }
 
-async function checkEntryPoints(context: AnalysisContext, app: AppReport, set: FindingSet): Promise<void> {
+async function checkEntryPoints(
+  context: AnalysisContext,
+  app: AppReport,
+  set: FindingSet,
+): Promise<void> {
   const at = (relative: string): string => joinPath(app.root, relative);
-  if (app.role === 'static-site' && !context.inventory.firstFile(app.root, ['index.html', 'index.htm'])) {
+  if (
+    app.role === 'static-site' &&
+    !context.inventory.firstFile(app.root, ['index.html', 'index.htm'])
+  ) {
     set.add({ id: 'deploy.missing-entry', app: app.root, params: { entry: 'index.html' } });
   }
-  if ((app.primary === 'laravel' || app.primary === 'symfony') && !context.inventory.hasFile(at('public/index.php'))) {
+  if (
+    (app.primary === 'laravel' || app.primary === 'symfony') &&
+    !context.inventory.hasFile(at('public/index.php'))
+  ) {
     set.add({ id: 'deploy.missing-entry', app: app.root, params: { entry: 'public/index.php' } });
   }
   if (app.server.execution === 'persistent' && app.build.required !== true) {
     const packageJson = await context.readJson(at('package.json'));
-    const main = typeof packageJson === 'object' && packageJson !== null ? (packageJson as { main?: unknown }).main : undefined;
-    const start = typeof packageJson === 'object' && packageJson !== null ? (packageJson as { scripts?: { start?: unknown } }).scripts?.start : undefined;
+    const main =
+      typeof packageJson === 'object' && packageJson !== null
+        ? (packageJson as { main?: unknown }).main
+        : undefined;
+    const start =
+      typeof packageJson === 'object' && packageJson !== null
+        ? (packageJson as { scripts?: { start?: unknown } }).scripts?.start
+        : undefined;
     const candidates: string[] = [];
     if (typeof main === 'string') candidates.push(main);
     if (typeof start === 'string') {
@@ -411,13 +559,27 @@ async function checkEntryPoints(context: AnalysisContext, app: AppReport, set: F
     }
     for (const candidate of candidates) {
       const path = at(candidate.replace(/^\.\//, ''));
-      const exists = context.inventory.hasFile(path) || ['.js', '.mjs', '.cjs', '/index.js'].some((suffix) => context.inventory.hasFile(path + suffix));
-      if (!exists) set.add({ id: 'deploy.missing-entry', app: app.root, params: { entry: candidate }, location: { path: at('package.json') } });
+      const exists =
+        context.inventory.hasFile(path) ||
+        ['.js', '.mjs', '.cjs', '/index.js'].some((suffix) =>
+          context.inventory.hasFile(path + suffix),
+        );
+      if (!exists)
+        set.add({
+          id: 'deploy.missing-entry',
+          app: app.root,
+          params: { entry: candidate },
+          location: { path: at('package.json') },
+        });
     }
   }
 }
 
-async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: FindingSet): Promise<void> {
+async function checkStaticOutputs(
+  context: AnalysisContext,
+  scope: Scope,
+  set: FindingSet,
+): Promise<void> {
   const lowerIndex = new Map<string, string>();
   for (const path of context.inventory.files.keys()) lowerIndex.set(path.toLowerCase(), path);
 
@@ -426,19 +588,38 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
     const pages = files.filter((f) => /\.html?$/i.test(f.path)).slice(0, MAX_PAGES);
     const stylesheets = files.filter((f) => /\.css$/i.test(f.path)).slice(0, MAX_PAGES);
     const scripts = files.filter((f) => /\.m?js$/i.test(f.path)).slice(0, MAX_PAGES);
-    const missing: Record<'title' | 'description' | 'lang' | 'viewport', string[]> = { title: [], description: [], lang: [], viewport: [] };
+    const missing: Record<'title' | 'description' | 'lang' | 'viewport', string[]> = {
+      title: [],
+      description: [],
+      lang: [],
+      viewport: [],
+    };
 
     const checkReference = (from: string, value: string, line: number): void => {
       if (!isLocalReference(value)) return;
       const target = resolveReference(from, referencePath(value), root);
       if (target === null || target === '') return;
-      if (context.inventory.hasFile(target) || context.inventory.hasFile(joinPath(target, 'index.html'))) return;
+      if (
+        context.inventory.hasFile(target) ||
+        context.inventory.hasFile(joinPath(target, 'index.html'))
+      )
+        return;
       if (context.inventory.hasDirectory(target)) return;
       const caseVariant = lowerIndex.get(target.toLowerCase());
       if (caseVariant) {
-        set.add({ id: 'deploy.case-mismatch', app: app.root, params: { reference: value, actual: caseVariant }, location: { path: from, line } });
+        set.add({
+          id: 'deploy.case-mismatch',
+          app: app.root,
+          params: { reference: value, actual: caseVariant },
+          location: { path: from, line },
+        });
       } else if (isWithin(target, root)) {
-        set.add({ id: 'deploy.broken-reference', app: app.root, params: { reference: value }, location: { path: from, line } });
+        set.add({
+          id: 'deploy.broken-reference',
+          app: app.root,
+          params: { reference: value },
+          location: { path: from, line },
+        });
       }
     };
 
@@ -453,17 +634,24 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
         if (!facts.lang) missing.lang.push(page.path);
         if (!facts.viewport) missing.viewport.push(page.path);
       }
-      if (facts.noindex) set.add({ id: 'seo.noindex', app: app.root, location: { path: page.path } });
+      if (facts.noindex)
+        set.add({ id: 'seo.noindex', app: app.root, location: { path: page.path } });
       for (const insecure of facts.insecure.slice(0, 5)) {
-        set.add({ id: 'deploy.mixed-content', app: app.root, location: { path: page.path, line: insecure.line } });
+        set.add({
+          id: 'deploy.mixed-content',
+          app: app.root,
+          location: { path: page.path, line: insecure.line },
+        });
       }
-      if (!facts.hasBase) for (const asset of facts.assets) checkReference(page.path, asset.value, asset.line);
+      if (!facts.hasBase)
+        for (const asset of facts.assets) checkReference(page.path, asset.value, asset.line);
       scanLocalhost(html, page.path, app.root, set);
     }
     for (const stylesheet of stylesheets) {
       const css = await context.readText(stylesheet.path);
       if (css === null) continue;
-      for (const reference of readStylesheet(css)) checkReference(stylesheet.path, reference.value, reference.line);
+      for (const reference of readStylesheet(css))
+        checkReference(stylesheet.path, reference.value, reference.line);
     }
     for (const script of scripts) {
       const js = await context.readText(script.path);
@@ -478,7 +666,13 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
       ['seo.missing-viewport', missing.viewport],
     ];
     for (const [id, paths] of seo) {
-      for (const path of paths) set.add({ id, app: app.root, params: { missing: paths.length, pages: pageCount }, location: { path } });
+      for (const path of paths)
+        set.add({
+          id,
+          app: app.root,
+          params: { missing: paths.length, pages: pageCount },
+          location: { path },
+        });
     }
     const hasRobots = context.inventory.hasFile(joinPath(root, 'robots.txt'));
     const hasSitemap = files.some((f) => /sitemap[^/]*\.xml$/i.test(f.path));
@@ -486,7 +680,11 @@ async function checkStaticOutputs(context: AnalysisContext, scope: Scope, set: F
       set.add({
         id: 'seo.missing-robots-sitemap',
         app: app.root,
-        params: { missing: [!hasRobots ? 'robots.txt' : '', !hasSitemap ? 'sitemap.xml' : ''].filter(Boolean).join(', ') },
+        params: {
+          missing: [!hasRobots ? 'robots.txt' : '', !hasSitemap ? 'sitemap.xml' : '']
+            .filter(Boolean)
+            .join(', '),
+        },
       });
     }
   }
@@ -497,27 +695,59 @@ const LOCALHOST_URL = /\bhttps?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+
 function scanLocalhost(text: string, path: string, app: string, set: FindingSet): void {
   let count = 0;
   for (const match of text.matchAll(LOCALHOST_URL)) {
-    set.add({ id: 'deploy.localhost-url', app, params: { url: match[0] }, location: { path, line: lineOf(text, match.index) } });
+    set.add({
+      id: 'deploy.localhost-url',
+      app,
+      params: { url: match[0] },
+      location: { path, line: lineOf(text, match.index) },
+    });
     if (++count >= 3) break;
   }
 }
 
-async function checkServers(context: AnalysisContext, scope: Scope, set: FindingSet): Promise<void> {
+async function checkServers(
+  context: AnalysisContext,
+  scope: Scope,
+  set: FindingSet,
+): Promise<void> {
   for (const app of scope.apps) {
     if (app.server.execution !== 'persistent' || app.container?.dockerfile) continue;
     const sources = [...context.inventory.files.keys()]
-      .filter((path) => isWithin(path, app.root) && /\.(m?[jt]s|py|go)$/.test(path) && !/(^|\/)(node_modules|dist|build|test|tests)\//.test(path))
+      .filter(
+        (path) =>
+          isWithin(path, app.root) &&
+          /\.(m?[jt]s|py|go)$/.test(path) &&
+          !/(^|\/)(node_modules|dist|build|test|tests)\//.test(path),
+      )
       .slice(0, 300);
     let usesPortVariable = false;
     let fixed: { path: string; line: number; port: string } | null = null;
     for (const path of sources) {
       const text = (await context.readText(path)) ?? '';
-      if (/process\.env\.PORT|process\.env\[['"]PORT['"]\]|environ(?:\.get)?[[(]\s*['"]PORT|getenv\(\s*['"]PORT|Getenv\("PORT"\)/.test(text)) usesPortVariable = true;
-      const match = /\.listen\(\s*(\d{2,5})\s*[,)]|\.run\([^)]*port\s*=\s*(\d{2,5})|ListenAndServe\(\s*"[^"]*:(\d{2,5})"/.exec(text);
-      if (match && !fixed) fixed = { path, line: lineOf(text, match.index), port: match[1] ?? match[2] ?? match[3] ?? '' };
+      if (
+        /process\.env\.PORT|process\.env\[['"]PORT['"]\]|environ(?:\.get)?[[(]\s*['"]PORT|getenv\(\s*['"]PORT|Getenv\("PORT"\)/.test(
+          text,
+        )
+      )
+        usesPortVariable = true;
+      const match =
+        /\.listen\(\s*(\d{2,5})\s*[,)]|\.run\([^)]*port\s*=\s*(\d{2,5})|ListenAndServe\(\s*"[^"]*:(\d{2,5})"/.exec(
+          text,
+        );
+      if (match && !fixed)
+        fixed = {
+          path,
+          line: lineOf(text, match.index),
+          port: match[1] ?? match[2] ?? match[3] ?? '',
+        };
     }
     if (fixed && !usesPortVariable) {
-      set.add({ id: 'deploy.fixed-port', app: app.root, params: { port: fixed.port }, location: { path: fixed.path, line: fixed.line } });
+      set.add({
+        id: 'deploy.fixed-port',
+        app: app.root,
+        params: { port: fixed.port },
+        location: { path: fixed.path, line: fixed.line },
+      });
     }
   }
 }

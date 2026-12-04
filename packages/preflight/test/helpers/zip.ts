@@ -27,7 +27,10 @@ export function craftZip(entries: readonly CraftedEntry[]): Uint8Array {
   const centrals: Uint8Array[] = [];
   let offset = 0;
   const prepared = entries.map((entry) => {
-    const raw = typeof entry.data === 'string' ? encoder.encode(entry.data) : (entry.data ?? new Uint8Array());
+    const raw =
+      typeof entry.data === 'string'
+        ? encoder.encode(entry.data)
+        : (entry.data ?? new Uint8Array());
     const method = entry.method ?? 8;
     const body = method === 8 ? deflateSync(raw) : raw;
     return { entry, raw, method, body, name: encoder.encode(entry.name) };

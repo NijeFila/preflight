@@ -17,7 +17,10 @@ export function createMemorySource(
   for (const [rawPath, content] of Object.entries(files)) {
     const normalized = normalizeEntryPath(rawPath);
     if (!normalized.ok || normalized.directory) {
-      throw new PreflightError('options-invalid', `"${rawPath}" is not a valid relative file path.`);
+      throw new PreflightError(
+        'options-invalid',
+        `"${rawPath}" is not a valid relative file path.`,
+      );
     }
     const bytes = typeof content === 'string' ? encoder.encode(content) : content;
     entries.push({ path: normalized.path, kind: 'file', size: bytes.byteLength, handle: bytes });

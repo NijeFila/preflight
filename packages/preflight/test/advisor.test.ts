@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { nextQuestion, pruneAnswers, QUESTIONS, recommendHosting, relevantQuestions, type Answers, type QuestionId } from '../src/advisor/advisor.js';
+import {
+  nextQuestion,
+  pruneAnswers,
+  QUESTIONS,
+  recommendHosting,
+  relevantQuestions,
+  type Answers,
+  type QuestionId,
+} from '../src/advisor/advisor.js';
 import { CATEGORY_ORDER } from '../src/compat/builtin.js';
 import { en } from '../src/i18n/en.js';
 import { messageIn } from '../src/i18n/messages.js';
@@ -23,7 +31,16 @@ function seeded(seed: number): () => number {
 
 describe('hosting advisor', () => {
   it('suggests shared hosting for a WordPress blog', () => {
-    const result = recommendHosting({ purpose: 'blog', platform: 'wordpress', sites: 'one', storage: '1-10', email: 'yes', traffic: 'small', experience: 'none', location: 'none' });
+    const result = recommendHosting({
+      purpose: 'blog',
+      platform: 'wordpress',
+      sites: 'one',
+      storage: '1-10',
+      email: 'yes',
+      traffic: 'small',
+      experience: 'none',
+      location: 'none',
+    });
     expect(result.category).toBe('shared');
     expect(result.confidence).toBe('clear');
     expect(result.reasons.length).toBeGreaterThan(0);
@@ -34,9 +51,16 @@ describe('hosting advisor', () => {
   });
 
   it('suggests a matching runtime for a web application', () => {
-    expect(recommendHosting({ purpose: 'webapp', stack: 'node', backend: 'yes', database: 'yes' }).category).toBe('node');
-    expect(recommendHosting({ purpose: 'webapp', stack: 'python', backend: 'yes' }).category).toBe('python');
-    expect(recommendHosting({ purpose: 'webapp', stack: 'containers', backend: 'yes' }).category).toBe('container');
+    expect(
+      recommendHosting({ purpose: 'webapp', stack: 'node', backend: 'yes', database: 'yes' })
+        .category,
+    ).toBe('node');
+    expect(recommendHosting({ purpose: 'webapp', stack: 'python', backend: 'yes' }).category).toBe(
+      'python',
+    );
+    expect(
+      recommendHosting({ purpose: 'webapp', stack: 'containers', backend: 'yes' }).category,
+    ).toBe('container');
   });
 
   it('sends people with an existing project to the analysis', () => {
@@ -47,10 +71,19 @@ describe('hosting advisor', () => {
   });
 
   it('keeps answers, estimates and unknowns apart', () => {
-    const result = recommendHosting({ purpose: 'store', platform: 'wordpress', storeSize: 'small', storage: '10-50', traffic: 'unknown', email: 'unknown' });
+    const result = recommendHosting({
+      purpose: 'store',
+      platform: 'wordpress',
+      storeSize: 'small',
+      storage: '10-50',
+      traffic: 'unknown',
+      email: 'unknown',
+    });
     expect(result.requirements.known.length).toBeGreaterThan(0);
     expect(result.requirements.estimates.length).toBeGreaterThan(0);
-    expect(result.requirements.unknowns.map((u) => u.code)).toEqual(expect.arrayContaining(['advisor.unknown.traffic', 'advisor.unknown.email']));
+    expect(result.requirements.unknowns.map((u) => u.code)).toEqual(
+      expect.arrayContaining(['advisor.unknown.traffic', 'advisor.unknown.email']),
+    );
   });
 
   it('does not pretend to know when every answer is "I don\'t know"', () => {
@@ -76,12 +109,21 @@ describe('hosting advisor', () => {
   it('holds its rules on many answer paths', () => {
     const random = seeded(7);
     for (let run = 0; run < 400; run++) {
-      const answers = answerAll((_, options) => options[Math.floor(random() * options.length)] ?? 'unknown');
+      const answers = answerAll(
+        (_, options) => options[Math.floor(random() * options.length)] ?? 'unknown',
+      );
       const result = recommendHosting(answers);
       expect(result).toEqual(recommendHosting(answers));
       if (result.category) expect(CATEGORY_ORDER).toContain(result.category);
       expect(result.alternatives.map((a) => a.category)).not.toContain(result.category);
-      const all = [...result.reasons, ...result.requirements.known, ...result.requirements.estimates, ...result.requirements.unknowns, ...result.nextSteps, ...result.alternatives.map((a) => a.reason)];
+      const all = [
+        ...result.reasons,
+        ...result.requirements.known,
+        ...result.requirements.estimates,
+        ...result.requirements.unknowns,
+        ...result.nextSteps,
+        ...result.alternatives.map((a) => a.reason),
+      ];
       for (const explanation of all) {
         expect(messageIn(explanation, 'sr')).not.toMatch(/\{[\w-]+\}/);
         // The advisor names categories and requirements; it does not invent server sizes.

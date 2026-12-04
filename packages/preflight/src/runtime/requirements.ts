@@ -1,5 +1,11 @@
 import { explain } from '../i18n/messages.js';
-import type { Certainty, Requirement, RuntimeName, RuntimeVersion, Service } from '../report/types.js';
+import type {
+  Certainty,
+  Requirement,
+  RuntimeName,
+  RuntimeVersion,
+  Service,
+} from '../report/types.js';
 import type { Inspection } from './inspection.js';
 
 export interface DeployableSize {
@@ -9,7 +15,10 @@ export interface DeployableSize {
   path: string;
 }
 
-function versionFor(versions: readonly RuntimeVersion[], runtime: RuntimeName): RuntimeVersion | undefined {
+function versionFor(
+  versions: readonly RuntimeVersion[],
+  runtime: RuntimeName,
+): RuntimeVersion | undefined {
   return versions.find((v) => v.runtime === runtime);
 }
 
@@ -23,7 +32,10 @@ function buildRuntimeOf(inspection: Inspection): RuntimeName | null {
   return null;
 }
 
-function serverRuntime(versions: readonly RuntimeVersion[], language: RuntimeName | null): RuntimeName | null {
+function serverRuntime(
+  versions: readonly RuntimeVersion[],
+  language: RuntimeName | null,
+): RuntimeName | null {
   if (language) return language;
   const first = versions.find((v) => v.runtime !== 'hugo' && v.runtime !== 'ruby');
   return first?.runtime ?? null;
@@ -64,7 +76,10 @@ export function deriveRequirements(
       phase: 'build',
       ...(runtime ? { runtime } : {}),
       ...(version?.range ? { range: version.range } : {}),
-      reason: explain('requirement.build-step', { command: inspection.build.command ?? '-', runtime: runtime ?? '-' }),
+      reason: explain('requirement.build-step', {
+        command: inspection.build.command ?? '-',
+        runtime: runtime ?? '-',
+      }),
       alternatives: [],
     });
   }
@@ -72,7 +87,8 @@ export function deriveRequirements(
   if (server.execution === 'persistent') {
     const runtime = serverRuntime(versions, serverLanguage);
     const version = runtime ? versionFor(versions, runtime) : undefined;
-    const avoidable = inspection.static.status === 'after-changes' && inspection.static.blockers.length === 0;
+    const avoidable =
+      inspection.static.status === 'after-changes' && inspection.static.blockers.length === 0;
     requirements.push({
       id: `persistent-process${runtime ? `:${runtime}` : ''}`,
       kind: 'persistent-process',
@@ -112,7 +128,8 @@ export function deriveRequirements(
   }
 
   for (const service of services) {
-    if (service.kind !== 'database' && !(service.kind === 'cache' && service.engine === 'redis')) continue;
+    if (service.kind !== 'database' && !(service.kind === 'cache' && service.engine === 'redis'))
+      continue;
     if (requirements.some((r) => r.id === `database:${service.engine}`)) continue;
     requirements.push({
       id: `database:${service.engine}`,
@@ -139,7 +156,16 @@ export function deriveRequirements(
       kind,
       certainty: direct ? 'confirmed' : 'likely',
       phase: 'runtime',
-      reason: explain(`requirement.${kind}`, { detail: evidence.map((e) => e.detail ?? e.path).slice(0, 3).join(', ') }, evidence),
+      reason: explain(
+        `requirement.${kind}`,
+        {
+          detail: evidence
+            .map((e) => e.detail ?? e.path)
+            .slice(0, 3)
+            .join(', '),
+        },
+        evidence,
+      ),
       alternatives: [],
     });
   }
@@ -155,13 +181,20 @@ export function deriveRequirements(
     });
   }
 
-  if (inspection.routing.spaFallback === 'required' || inspection.routing.spaFallback === 'configured') {
+  if (
+    inspection.routing.spaFallback === 'required' ||
+    inspection.routing.spaFallback === 'configured'
+  ) {
     requirements.push({
       id: 'spa-fallback',
       kind: 'spa-fallback',
       certainty: 'likely',
       phase: 'runtime',
-      reason: explain(inspection.routing.spaFallback === 'configured' ? 'requirement.spa-fallback-configured' : 'requirement.spa-fallback'),
+      reason: explain(
+        inspection.routing.spaFallback === 'configured'
+          ? 'requirement.spa-fallback-configured'
+          : 'requirement.spa-fallback',
+      ),
       alternatives: [],
     });
   }

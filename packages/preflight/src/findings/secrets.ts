@@ -15,22 +15,114 @@ export interface SecretPattern {
 }
 
 export const TOKEN_PATTERNS: readonly SecretPattern[] = [
-  { id: 'aws-access-key', label: 'AWS access key ID', pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g, prefix: 'AKIA', certainty: 'confirmed', severity: 'high' },
-  { id: 'github-token', label: 'GitHub token', pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b/g, prefix: 'gh', certainty: 'confirmed', severity: 'high' },
-  { id: 'github-pat', label: 'GitHub fine-grained token', pattern: /\bgithub_pat_[A-Za-z0-9_]{60,}\b/g, prefix: 'github_pat_', certainty: 'confirmed', severity: 'high' },
-  { id: 'gitlab-token', label: 'GitLab token', pattern: /\bglpat-[A-Za-z0-9_-]{20,}\b/g, prefix: 'glpat-', certainty: 'confirmed', severity: 'high' },
-  { id: 'slack-token', label: 'Slack token', pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, prefix: 'xox', certainty: 'confirmed', severity: 'high' },
-  { id: 'slack-webhook', label: 'Slack webhook URL', pattern: /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+/g, prefix: 'https://hooks.slack.com/services/', certainty: 'confirmed', severity: 'medium' },
-  { id: 'stripe-live-key', label: 'Stripe live secret key', pattern: /\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b/g, prefix: 'sk_live_', certainty: 'confirmed', severity: 'critical' },
-  { id: 'stripe-test-key', label: 'Stripe test secret key', pattern: /\b(?:sk|rk)_test_[A-Za-z0-9]{20,}\b/g, prefix: 'sk_test_', certainty: 'confirmed', severity: 'low' },
-  { id: 'openai-key', label: 'OpenAI API key', pattern: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}\b/g, prefix: 'sk-', certainty: 'confirmed', severity: 'high' },
-  { id: 'anthropic-key', label: 'Anthropic API key', pattern: /\bsk-ant-[a-z]+\d{2}-[A-Za-z0-9_-]{80,}\b/g, prefix: 'sk-ant-', certainty: 'confirmed', severity: 'high' },
-  { id: 'npm-token', label: 'npm access token', pattern: /\bnpm_[A-Za-z0-9]{36}\b/g, prefix: 'npm_', certainty: 'confirmed', severity: 'high' },
-  { id: 'sendgrid-key', label: 'SendGrid API key', pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g, prefix: 'SG.', certainty: 'confirmed', severity: 'high' },
-  { id: 'google-api-key', label: 'Google API key', pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g, prefix: 'AIza', certainty: 'heuristic', severity: 'medium' },
+  {
+    id: 'aws-access-key',
+    label: 'AWS access key ID',
+    pattern: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
+    prefix: 'AKIA',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'github-token',
+    label: 'GitHub token',
+    pattern: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36}\b/g,
+    prefix: 'gh',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'github-pat',
+    label: 'GitHub fine-grained token',
+    pattern: /\bgithub_pat_[A-Za-z0-9_]{60,}\b/g,
+    prefix: 'github_pat_',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'gitlab-token',
+    label: 'GitLab token',
+    pattern: /\bglpat-[A-Za-z0-9_-]{20,}\b/g,
+    prefix: 'glpat-',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'slack-token',
+    label: 'Slack token',
+    pattern: /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g,
+    prefix: 'xox',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'slack-webhook',
+    label: 'Slack webhook URL',
+    pattern: /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]+\/B[A-Z0-9]+\/[A-Za-z0-9]+/g,
+    prefix: 'https://hooks.slack.com/services/',
+    certainty: 'confirmed',
+    severity: 'medium',
+  },
+  {
+    id: 'stripe-live-key',
+    label: 'Stripe live secret key',
+    pattern: /\b(?:sk|rk)_live_[A-Za-z0-9]{20,}\b/g,
+    prefix: 'sk_live_',
+    certainty: 'confirmed',
+    severity: 'critical',
+  },
+  {
+    id: 'stripe-test-key',
+    label: 'Stripe test secret key',
+    pattern: /\b(?:sk|rk)_test_[A-Za-z0-9]{20,}\b/g,
+    prefix: 'sk_test_',
+    certainty: 'confirmed',
+    severity: 'low',
+  },
+  {
+    id: 'openai-key',
+    label: 'OpenAI API key',
+    pattern: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}\b/g,
+    prefix: 'sk-',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'anthropic-key',
+    label: 'Anthropic API key',
+    pattern: /\bsk-ant-[a-z]+\d{2}-[A-Za-z0-9_-]{80,}\b/g,
+    prefix: 'sk-ant-',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'npm-token',
+    label: 'npm access token',
+    pattern: /\bnpm_[A-Za-z0-9]{36}\b/g,
+    prefix: 'npm_',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'sendgrid-key',
+    label: 'SendGrid API key',
+    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g,
+    prefix: 'SG.',
+    certainty: 'confirmed',
+    severity: 'high',
+  },
+  {
+    id: 'google-api-key',
+    label: 'Google API key',
+    pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g,
+    prefix: 'AIza',
+    certainty: 'heuristic',
+    severity: 'medium',
+  },
 ];
 
-export const PRIVATE_KEY = /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/g;
+export const PRIVATE_KEY =
+  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/g;
 export const CONNECTION_STRING =
   /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/([^:\s/@'"`]+):([^@\s'"`]+)@/g;
 export const ASSIGNMENT =
@@ -65,7 +157,10 @@ const PUBLIC_BY_DESIGN = /(PUBLISHABLE|PUBLIC_KEY|ANON_KEY|SITE_KEY|_PUBLIC_TOKE
 /** Names of variables whose value looks like a credential, from a dotenv-style file. */
 export function secretLikeVariables(env: ReadonlyMap<string, string>): string[] {
   return [...env.entries()]
-    .filter(([name, value]) => SECRET_NAME.test(name) && !PUBLIC_BY_DESIGN.test(name) && !isPlaceholder(value))
+    .filter(
+      ([name, value]) =>
+        SECRET_NAME.test(name) && !PUBLIC_BY_DESIGN.test(name) && !isPlaceholder(value),
+    )
     .map(([name]) => name);
 }
 
@@ -75,4 +170,5 @@ export function isLeakyPublicVariable(name: string): boolean {
 }
 
 /** Files that hold hashes and checksums that would only produce noise. */
-export const SECRET_SCAN_EXCLUDED = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|go\.sum|Gemfile\.lock)$/;
+export const SECRET_SCAN_EXCLUDED =
+  /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|go\.sum|Gemfile\.lock)$/;

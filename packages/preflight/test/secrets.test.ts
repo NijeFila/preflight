@@ -13,22 +13,33 @@ import { fixtureFiles } from './helpers/fixtures.js';
  * Credentials are assembled at run time from harmless parts, so the repository never holds a
  * string that looks like a real key. The random tail makes every run different.
  */
-function randomChars(length: number, alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'): string {
+function randomChars(
+  length: number,
+  alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',
+): string {
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   return [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
 }
 
 const SECRETS = {
   stripe: ['sk', 'live', randomChars(28)].join('_'),
-  aws: `${'AK'}${'IA'}${randomChars(16, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567')}`,
-  github: `${'gh'}p_${randomChars(36)}`,
+  aws: ['AK', 'IA', randomChars(16, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567')].join(''),
+  github: ['gh', 'p_', randomChars(36)].join(''),
   dbPassword: `pw${randomChars(18)}`,
   assignment: `v${randomChars(23)}`,
   jwt: `jwt${randomChars(29)}`,
 };
-const PRIVATE_KEY = [`-----BEGIN ${'RSA'} PRIVATE KEY-----`, randomChars(64), `-----END ${'RSA'} PRIVATE KEY-----`].join('\n');
+const KEY_LABEL = ['RSA', 'PRIVATE', 'KEY'].join(' ');
+const PRIVATE_KEY = [
+  `-----BEGIN ${KEY_LABEL}-----`,
+  randomChars(64),
+  `-----END ${KEY_LABEL}-----`,
+].join('\n');
 
-async function projectWithSecrets(): Promise<{ report: Report; files: Record<string, Uint8Array | string> }> {
+async function projectWithSecrets(): Promise<{
+  report: Report;
+  files: Record<string, Uint8Array | string>;
+}> {
   const files: Record<string, Uint8Array | string> = {
     ...(await fixtureFiles('secrets')),
     '.env': `STRIPE_KEY=${SECRETS.stripe}\nJWT_SECRET=${SECRETS.jwt}\nDATABASE_URL=postgres://app:${SECRETS.dbPassword}@db.internal:5432/app\n`,
@@ -44,21 +55,37 @@ function expectNoSecret(text: string, where: string): void {
   for (const [name, value] of Object.entries(SECRETS)) {
     expect(text.includes(value), `${name} leaked into ${where}`).toBe(false);
   }
-  expect(text.includes(PRIVATE_KEY.split('\n')[1] ?? ''), `private key body leaked into ${where}`).toBe(false);
+  expect(
+    text.includes(PRIVATE_KEY.split('\n')[1] ?? ''),
+    `private key body leaked into ${where}`,
+  ).toBe(false);
 }
 
 describe('secret detection', () => {
   it('finds each kind of credential', async () => {
     const { report } = await projectWithSecrets();
     const ids = report.findings.map((f) => f.id);
-    expect(ids).toEqual(expect.arrayContaining(['secret.token', 'secret.private-key', 'secret.assignment', 'secret.env-file']));
-    const token = report.findings.filter((f) => f.id === 'secret.token').flatMap((f) => f.locations);
-    expect(token.map((l) => l.path)).toEqual(expect.arrayContaining(['src/config.js', 'public/app.js']));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'secret.token',
+        'secret.private-key',
+        'secret.assignment',
+        'secret.env-file',
+      ]),
+    );
+    const token = report.findings
+      .filter((f) => f.id === 'secret.token')
+      .flatMap((f) => f.locations);
+    expect(token.map((l) => l.path)).toEqual(
+      expect.arrayContaining(['src/config.js', 'public/app.js']),
+    );
   });
 
   it('marks credentials in public files as more severe', async () => {
     const { report } = await projectWithSecrets();
-    const publicToken = report.findings.find((f) => f.id === 'secret.token' && f.locations.some((l) => l.path === 'public/app.js'));
+    const publicToken = report.findings.find(
+      (f) => f.id === 'secret.token' && f.locations.some((l) => l.path === 'public/app.js'),
+    );
     expect(publicToken?.severity).toBe('critical');
   });
 
@@ -70,10 +97,13 @@ describe('secret detection', () => {
 
   it('shows only a masked prefix', async () => {
     const { report } = await projectWithSecrets();
-    const redacted = report.findings.flatMap((f) => f.locations).flatMap((l) => (l.redacted ? [l.redacted] : []));
+    const redacted = report.findings
+      .flatMap((f) => f.locations)
+      .flatMap((l) => (l.redacted ? [l.redacted] : []));
     expect(redacted.length).toBeGreaterThan(0);
     // A private key is shown by its header line only, which is not secret.
-    for (const value of redacted) expect(value).toMatch(/\*{4,}|^-----BEGIN [A-Z ]*PRIVATE KEY-----$/);
+    for (const value of redacted)
+      expect(value).toMatch(/\*{4,}|^-----BEGIN [A-Z ]*PRIVATE KEY-----$/);
   });
 
   it('never puts a secret value into reports, renderings or AI instructions', async () => {
@@ -89,7 +119,10 @@ describe('secret detection', () => {
       for (const locale of ['en', 'sr'] as const) {
         const available = promptTemplates(report, { locale }).find((t) => t.id === template);
         if (!available?.available) continue;
-        expectNoSecret(generatePrompt(report, { template, locale }).text, `prompt ${template}/${locale}`);
+        expectNoSecret(
+          generatePrompt(report, { template, locale }).text,
+          `prompt ${template}/${locale}`,
+        );
         checked++;
       }
     }
@@ -108,9 +141,17 @@ describe('secret detection', () => {
     const plan = await planPackage(source, report);
     expect(plan.blocked).toBeNull();
     const excluded = Object.fromEntries(plan.excluded.map((e) => [e.path, e]));
-    expect(excluded['.env.production']).toMatchObject({ reason: 'environment-file', optional: false });
-    expect(excluded['assets/config.js']).toMatchObject({ reason: 'secret-finding', optional: false });
-    const forced = await planPackage(source, report, { include: ['.env.production', 'assets/config.js'] });
+    expect(excluded['.env.production']).toMatchObject({
+      reason: 'environment-file',
+      optional: false,
+    });
+    expect(excluded['assets/config.js']).toMatchObject({
+      reason: 'secret-finding',
+      optional: false,
+    });
+    const forced = await planPackage(source, report, {
+      include: ['.env.production', 'assets/config.js'],
+    });
     expect(forced.files.map((f) => f.path)).not.toContain('.env.production');
     expect(forced.files.map((f) => f.path)).not.toContain('assets/config.js');
     const built = await buildPackage(source, plan, report);

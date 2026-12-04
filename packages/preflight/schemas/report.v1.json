@@ -7,24 +7,14 @@
     "params": {
       "type": "object",
       "additionalProperties": {
-        "type": [
-          "string",
-          "number"
-        ]
+        "type": ["string", "number"]
       }
     },
     "evidence": {
       "type": "object",
       "properties": {
         "kind": {
-          "enum": [
-            "dependency",
-            "file",
-            "directory",
-            "script",
-            "content",
-            "setting"
-          ]
+          "enum": ["dependency", "file", "directory", "script", "content", "setting"]
         },
         "path": {
           "type": "string"
@@ -34,10 +24,7 @@
           "description": "Short technical detail. Never a secret value."
         }
       },
-      "required": [
-        "kind",
-        "path"
-      ],
+      "required": ["kind", "path"],
       "additionalProperties": false
     },
     "explanation": {
@@ -60,11 +47,7 @@
           }
         }
       },
-      "required": [
-        "code",
-        "params",
-        "message"
-      ],
+      "required": ["code", "params", "message"],
       "additionalProperties": false,
       "description": "A localized statement with the code and parameters it was rendered from."
     },
@@ -91,11 +74,7 @@
           ]
         },
         "confidence": {
-          "enum": [
-            "high",
-            "medium",
-            "low"
-          ]
+          "enum": ["high", "medium", "low"]
         },
         "version": {
           "anyOf": [
@@ -114,14 +93,7 @@
           }
         }
       },
-      "required": [
-        "id",
-        "name",
-        "role",
-        "confidence",
-        "version",
-        "evidence"
-      ],
+      "required": ["id", "name", "role", "confidence", "version", "evidence"],
       "additionalProperties": false
     },
     "requirement": {
@@ -150,18 +122,11 @@
           ]
         },
         "certainty": {
-          "enum": [
-            "confirmed",
-            "likely",
-            "possible"
-          ],
+          "enum": ["confirmed", "likely", "possible"],
           "description": "How sure the engine is: observed directly, inferred from conventions, or only hinted at."
         },
         "phase": {
-          "enum": [
-            "build",
-            "runtime"
-          ]
+          "enum": ["build", "runtime"]
         },
         "runtime": {
           "type": "string",
@@ -190,14 +155,7 @@
           }
         }
       },
-      "required": [
-        "id",
-        "kind",
-        "certainty",
-        "phase",
-        "reason",
-        "alternatives"
-      ],
+      "required": ["id", "kind", "certainty", "phase", "reason", "alternatives"],
       "additionalProperties": false
     },
     "app": {
@@ -218,14 +176,7 @@
           ]
         },
         "role": {
-          "enum": [
-            "application",
-            "library",
-            "workspace",
-            "build-output",
-            "static-site",
-            "unknown"
-          ]
+          "enum": ["application", "library", "workspace", "build-output", "static-site", "unknown"]
         },
         "frameworks": {
           "type": "array",
@@ -263,11 +214,7 @@
                 "$ref": "#/$defs/explanation"
               }
             },
-            "required": [
-              "role",
-              "candidates",
-              "explanation"
-            ],
+            "required": ["role", "candidates", "explanation"],
             "additionalProperties": false
           }
         },
@@ -301,21 +248,13 @@
                 ]
               },
               "phase": {
-                "enum": [
-                  "build",
-                  "runtime"
-                ]
+                "enum": ["build", "runtime"]
               },
               "source": {
                 "type": "string"
               }
             },
-            "required": [
-              "runtime",
-              "range",
-              "phase",
-              "source"
-            ],
+            "required": ["runtime", "range", "phase", "source"],
             "additionalProperties": false
           }
         },
@@ -383,13 +322,7 @@
                       ]
                     }
                   },
-                  "required": [
-                    "path",
-                    "files",
-                    "bytes",
-                    "hasIndexHtml",
-                    "generator"
-                  ],
+                  "required": ["path", "files", "bytes", "hasIndexHtml", "generator"],
                   "additionalProperties": false
                 },
                 {
@@ -398,31 +331,17 @@
               ]
             }
           },
-          "required": [
-            "required",
-            "command",
-            "outputDir",
-            "artifact"
-          ],
+          "required": ["required", "command", "outputDir", "artifact"],
           "additionalProperties": false
         },
         "server": {
           "type": "object",
           "properties": {
             "execution": {
-              "enum": [
-                "none",
-                "per-request",
-                "persistent",
-                "unknown"
-              ]
+              "enum": ["none", "per-request", "persistent", "unknown"]
             },
             "certainty": {
-              "enum": [
-                "confirmed",
-                "likely",
-                "possible"
-              ],
+              "enum": ["confirmed", "likely", "possible"],
               "description": "How sure the engine is: observed directly, inferred from conventions, or only hinted at."
             },
             "startCommand": {
@@ -442,25 +361,14 @@
               }
             }
           },
-          "required": [
-            "execution",
-            "certainty",
-            "startCommand",
-            "reasons"
-          ],
+          "required": ["execution", "certainty", "startCommand", "reasons"],
           "additionalProperties": false
         },
         "static": {
           "type": "object",
           "properties": {
             "status": {
-              "enum": [
-                "ready",
-                "after-build",
-                "after-changes",
-                "not-possible",
-                "unknown"
-              ]
+              "enum": ["ready", "after-build", "after-changes", "not-possible", "unknown"]
             },
             "changes": {
               "type": "array",
@@ -475,23 +383,14 @@
               }
             }
           },
-          "required": [
-            "status",
-            "changes",
-            "blockers"
-          ],
+          "required": ["status", "changes", "blockers"],
           "additionalProperties": false
         },
         "routing": {
           "type": "object",
           "properties": {
             "spaFallback": {
-              "enum": [
-                "required",
-                "configured",
-                "not-required",
-                "unknown"
-              ]
+              "enum": ["required", "configured", "not-required", "unknown"]
             },
             "serverRoutes": {
               "type": "array",
@@ -516,18 +415,12 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "kind",
-                  "path"
-                ],
+                "required": ["kind", "path"],
                 "additionalProperties": false
               }
             }
           },
-          "required": [
-            "spaFallback",
-            "serverRoutes"
-          ],
+          "required": ["spaFallback", "serverRoutes"],
           "additionalProperties": false
         },
         "services": {
@@ -550,11 +443,7 @@
                 "type": "string"
               },
               "certainty": {
-                "enum": [
-                  "confirmed",
-                  "likely",
-                  "possible"
-                ],
+                "enum": ["confirmed", "likely", "possible"],
                 "description": "How sure the engine is: observed directly, inferred from conventions, or only hinted at."
               },
               "evidence": {
@@ -564,12 +453,7 @@
                 }
               }
             },
-            "required": [
-              "kind",
-              "engine",
-              "certainty",
-              "evidence"
-            ],
+            "required": ["kind", "engine", "certainty", "evidence"],
             "additionalProperties": false
           }
         },
@@ -594,11 +478,7 @@
                     }
                   }
                 },
-                "required": [
-                  "name",
-                  "public",
-                  "sources"
-                ],
+                "required": ["name", "public", "sources"],
                 "additionalProperties": false
               }
             },
@@ -606,10 +486,7 @@
               "type": "boolean"
             }
           },
-          "required": [
-            "variables",
-            "truncated"
-          ],
+          "required": ["variables", "truncated"],
           "additionalProperties": false,
           "description": "Variable names only; values are never read into the report."
         },
@@ -635,11 +512,7 @@
               }
             }
           },
-          "required": [
-            "websockets",
-            "workers",
-            "scheduledTasks"
-          ],
+          "required": ["websockets", "workers", "scheduledTasks"],
           "additionalProperties": false
         },
         "container": {
@@ -680,12 +553,7 @@
                   }
                 }
               },
-              "required": [
-                "dockerfile",
-                "compose",
-                "baseImages",
-                "services"
-              ],
+              "required": ["dockerfile", "compose", "baseImages", "services"],
               "additionalProperties": false
             },
             {
@@ -712,11 +580,7 @@
                 "$ref": "#/$defs/explanation"
               }
             },
-            "required": [
-              "provider",
-              "evidence",
-              "explanation"
-            ],
+            "required": ["provider", "evidence", "explanation"],
             "additionalProperties": false
           }
         },
@@ -775,27 +639,13 @@
           "pattern": "^[a-z]+\\.[a-z0-9-]+$"
         },
         "severity": {
-          "enum": [
-            "critical",
-            "high",
-            "medium",
-            "low",
-            "info"
-          ]
+          "enum": ["critical", "high", "medium", "low", "info"]
         },
         "certainty": {
-          "enum": [
-            "confirmed",
-            "heuristic"
-          ]
+          "enum": ["confirmed", "heuristic"]
         },
         "category": {
-          "enum": [
-            "security",
-            "deployment",
-            "seo",
-            "project"
-          ]
+          "enum": ["security", "deployment", "seo", "project"]
         },
         "app": {
           "anyOf": [
@@ -824,9 +674,7 @@
                 "description": "Masked form of a detected secret. Never the value itself."
               }
             },
-            "required": [
-              "path"
-            ],
+            "required": ["path"],
             "additionalProperties": false
           },
           "maxItems": 20
@@ -889,11 +737,7 @@
               ]
             }
           },
-          "required": [
-            "id",
-            "name",
-            "category"
-          ],
+          "required": ["id", "name", "category"],
           "additionalProperties": false
         },
         "verdict": {
@@ -916,13 +760,7 @@
                 "type": "string"
               },
               "status": {
-                "enum": [
-                  "met",
-                  "unmet",
-                  "change-required",
-                  "verify",
-                  "unknown"
-                ]
+                "enum": ["met", "unmet", "change-required", "verify", "unknown"]
               },
               "reason": {
                 "$ref": "#/$defs/explanation"
@@ -934,23 +772,12 @@
                 }
               }
             },
-            "required": [
-              "requirement",
-              "status",
-              "reason",
-              "changes"
-            ],
+            "required": ["requirement", "status", "reason", "changes"],
             "additionalProperties": false
           }
         }
       },
-      "required": [
-        "app",
-        "profile",
-        "verdict",
-        "summary",
-        "checks"
-      ],
+      "required": ["app", "profile", "verdict", "summary", "checks"],
       "additionalProperties": false
     },
     "recommendation": {
@@ -996,13 +823,7 @@
           "$ref": "#/$defs/explanation"
         }
       },
-      "required": [
-        "app",
-        "category",
-        "verdict",
-        "alternatives",
-        "explanation"
-      ],
+      "required": ["app", "category", "verdict", "alternatives", "explanation"],
       "additionalProperties": false
     }
   },
@@ -1021,17 +842,11 @@
           "type": "string"
         }
       },
-      "required": [
-        "name",
-        "version"
-      ],
+      "required": ["name", "version"],
       "additionalProperties": false
     },
     "locale": {
-      "enum": [
-        "en",
-        "sr"
-      ]
+      "enum": ["en", "sr"]
     },
     "generatedAt": {
       "type": "string",
@@ -1041,21 +856,13 @@
       "type": "object",
       "properties": {
         "kind": {
-          "enum": [
-            "directory",
-            "archive",
-            "files",
-            "memory"
-          ]
+          "enum": ["directory", "archive", "files", "memory"]
         },
         "name": {
           "type": "string"
         }
       },
-      "required": [
-        "kind",
-        "name"
-      ],
+      "required": ["kind", "name"],
       "additionalProperties": false
     },
     "inventory": {
@@ -1084,10 +891,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "path",
-              "reason"
-            ],
+            "required": ["path", "reason"],
             "additionalProperties": false
           }
         },
@@ -1097,11 +901,7 @@
             "type": "object",
             "properties": {
               "reason": {
-                "enum": [
-                  "max-files",
-                  "max-total-bytes",
-                  "max-depth"
-                ]
+                "enum": ["max-files", "max-total-bytes", "max-depth"]
               },
               "files": {
                 "type": "integer",
@@ -1112,36 +912,19 @@
                 "minimum": 0
               }
             },
-            "required": [
-              "reason",
-              "files",
-              "bytes"
-            ],
+            "required": ["reason", "files", "bytes"],
             "additionalProperties": false
           }
         }
       },
-      "required": [
-        "files",
-        "bytes",
-        "complete",
-        "skippedDirectories",
-        "omissions"
-      ],
+      "required": ["files", "bytes", "complete", "skippedDirectories", "omissions"],
       "additionalProperties": false
     },
     "project": {
       "type": "object",
       "properties": {
         "kind": {
-          "enum": [
-            "single",
-            "monorepo",
-            "multiple",
-            "build-output",
-            "empty",
-            "unrecognized"
-          ]
+          "enum": ["single", "monorepo", "multiple", "build-output", "empty", "unrecognized"]
         },
         "monorepo": {
           "anyOf": [
@@ -1165,10 +948,7 @@
                   }
                 }
               },
-              "required": [
-                "tool",
-                "workspaces"
-              ],
+              "required": ["tool", "workspaces"],
               "additionalProperties": false
             },
             {
@@ -1177,10 +957,7 @@
           ]
         }
       },
-      "required": [
-        "kind",
-        "monorepo"
-      ],
+      "required": ["kind", "monorepo"],
       "additionalProperties": false
     },
     "apps": {
@@ -1219,13 +996,7 @@
         "highestSeverity": {
           "anyOf": [
             {
-              "enum": [
-                "critical",
-                "high",
-                "medium",
-                "low",
-                "info"
-              ]
+              "enum": ["critical", "high", "medium", "low", "info"]
             },
             {
               "type": "null"
@@ -1256,13 +1027,7 @@
               "minimum": 0
             }
           },
-          "required": [
-            "critical",
-            "high",
-            "medium",
-            "low",
-            "info"
-          ],
+          "required": ["critical", "high", "medium", "low", "info"],
           "additionalProperties": false
         },
         "deployableApps": {
@@ -1270,11 +1035,7 @@
           "minimum": 0
         }
       },
-      "required": [
-        "highestSeverity",
-        "findings",
-        "deployableApps"
-      ],
+      "required": ["highestSeverity", "findings", "deployableApps"],
       "additionalProperties": false
     }
   },

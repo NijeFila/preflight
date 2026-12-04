@@ -95,12 +95,20 @@ export function hasFramework(detection: Detection, id: FrameworkId): boolean {
   return detection.frameworks.some((f) => f.id === id);
 }
 
-export function hasRuntimeDependency(manifests: ManifestFacts, ecosystem: Ecosystem, name: string): boolean {
+export function hasRuntimeDependency(
+  manifests: ManifestFacts,
+  ecosystem: Ecosystem,
+  name: string,
+): boolean {
   const found = getDependency(manifests, ecosystem, name);
   return found !== undefined && !found.dev;
 }
 
-export function hasAnyDependency(manifests: ManifestFacts, ecosystem: Ecosystem, names: readonly string[]): string | undefined {
+export function hasAnyDependency(
+  manifests: ManifestFacts,
+  ecosystem: Ecosystem,
+  names: readonly string[],
+): string | undefined {
   return names.find((name) => getDependency(manifests, ecosystem, name) !== undefined);
 }
 

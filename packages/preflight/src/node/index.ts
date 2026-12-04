@@ -8,10 +8,12 @@ import type { EntryKind, ProjectSource, SourceEntry } from '../source/source.js'
 
 // Refuse to follow a symbolic link that replaced a file between listing and reading. Windows has
 // no O_NOFOLLOW; there the listing's lstat is the only guard.
-const READ_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
+const READ_FLAGS = constants.O_RDONLY | ((constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0);
 
 function notFound(path: string, cause: unknown): PreflightError {
-  return new PreflightError('input-not-found', `"${path}" does not exist or cannot be opened.`, { cause });
+  return new PreflightError('input-not-found', `"${path}" does not exist or cannot be opened.`, {
+    cause,
+  });
 }
 
 /**
@@ -21,7 +23,8 @@ function notFound(path: string, cause: unknown): PreflightError {
 export async function openDirectory(path: string): Promise<ProjectSource> {
   const root = resolve(path);
   try {
-    if (!(await stat(root)).isDirectory()) throw new PreflightError('input-unreadable', `"${path}" is not a directory.`);
+    if (!(await stat(root)).isDirectory())
+      throw new PreflightError('input-unreadable', `"${path}" is not a directory.`);
   } catch (error) {
     if (error instanceof PreflightError) throw error;
     throw notFound(path, error);
@@ -32,7 +35,10 @@ export async function openDirectory(path: string): Promise<ProjectSource> {
     const target = relativePath === '' ? root : join(root, ...relativePath.split('/'));
     const back = relative(root, target);
     if (back.startsWith('..') || back.includes(`${sep}..${sep}`)) {
-      throw new PreflightError('input-unreadable', `"${relativePath}" is outside the project directory.`);
+      throw new PreflightError(
+        'input-unreadable',
+        `"${relativePath}" is outside the project directory.`,
+      );
     }
     return target;
   };
@@ -102,10 +108,16 @@ async function fileReader(path: string): Promise<RandomAccessReader> {
 }
 
 /** A ZIP archive on disk, read in place without extracting it. */
-export async function openArchive(path: string, options: { limits?: Partial<Limits> } = {}): Promise<ProjectSource> {
+export async function openArchive(
+  path: string,
+  options: { limits?: Partial<Limits> } = {},
+): Promise<ProjectSource> {
   const reader = await fileReader(path);
   try {
-    return await openZipArchive(reader, { name: basename(path), ...(options.limits ? { limits: options.limits } : {}) });
+    return await openZipArchive(reader, {
+      name: basename(path),
+      ...(options.limits ? { limits: options.limits } : {}),
+    });
   } catch (error) {
     await reader.close?.();
     throw error;
@@ -113,7 +125,10 @@ export async function openArchive(path: string, options: { limits?: Partial<Limi
 }
 
 /** Opens a directory or a `.zip` file, whichever `path` is. */
-export async function openPath(path: string, options: { limits?: Partial<Limits> } = {}): Promise<ProjectSource> {
+export async function openPath(
+  path: string,
+  options: { limits?: Partial<Limits> } = {},
+): Promise<ProjectSource> {
   let info;
   try {
     info = await stat(path);

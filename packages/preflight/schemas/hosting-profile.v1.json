@@ -28,16 +28,7 @@
       "maxLength": 2000
     },
     "category": {
-      "enum": [
-        "static",
-        "shared",
-        "php",
-        "node",
-        "python",
-        "container",
-        "managed",
-        "vps"
-      ]
+      "enum": ["static", "shared", "php", "node", "python", "container", "managed", "vps"]
     },
     "static": {
       "type": "object",
@@ -46,17 +37,10 @@
           "type": "boolean"
         },
         "spaFallback": {
-          "enum": [
-            "automatic",
-            "configurable",
-            "htaccess",
-            "unsupported"
-          ]
+          "enum": ["automatic", "configurable", "htaccess", "unsupported"]
         }
       },
-      "required": [
-        "supported"
-      ],
+      "required": ["supported"],
       "additionalProperties": false
     },
     "runtimes": {
@@ -78,9 +62,7 @@
               "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
             }
           },
-          "required": [
-            "supported"
-          ],
+          "required": ["supported"],
           "additionalProperties": false
         },
         "php": {
@@ -108,9 +90,7 @@
               "description": "Extensions available. When present the list is taken as complete."
             }
           },
-          "required": [
-            "supported"
-          ],
+          "required": ["supported"],
           "additionalProperties": false
         },
         "python": {
@@ -129,9 +109,7 @@
               "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
             }
           },
-          "required": [
-            "supported"
-          ],
+          "required": ["supported"],
           "additionalProperties": false
         },
         "go": {
@@ -150,9 +128,7 @@
               "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
             }
           },
-          "required": [
-            "supported"
-          ],
+          "required": ["supported"],
           "additionalProperties": false
         },
         "rust": {
@@ -171,9 +147,7 @@
               "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
             }
           },
-          "required": [
-            "supported"
-          ],
+          "required": ["supported"],
           "additionalProperties": false
         },
         "ruby": {
@@ -192,9 +166,7 @@
               "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
             }
           },
-          "required": [
-            "supported"
-          ],
+          "required": ["supported"],
           "additionalProperties": false
         }
       },
@@ -230,9 +202,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "supported"
-      ],
+      "required": ["supported"],
       "additionalProperties": false
     },
     "databases": {
@@ -263,9 +233,7 @@
                 "maxItems": 50
               }
             },
-            "required": [
-              "engine"
-            ],
+            "required": ["engine"],
             "additionalProperties": false
           },
           "maxItems": 20
@@ -275,9 +243,7 @@
           "description": "Databases hosted elsewhere can be used."
         }
       },
-      "required": [
-        "engines"
-      ],
+      "required": ["engines"],
       "additionalProperties": false
     },
     "access": {
@@ -305,16 +271,7 @@
         "methods": {
           "type": "array",
           "items": {
-            "enum": [
-              "upload",
-              "ftp",
-              "sftp",
-              "ssh",
-              "git",
-              "zip",
-              "container-image",
-              "api"
-            ]
+            "enum": ["upload", "ftp", "sftp", "ssh", "git", "zip", "container-image", "api"]
           },
           "maxItems": 10
         },
@@ -380,9 +337,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "included"
-      ],
+      "required": ["included"],
       "additionalProperties": false
     },
     "notes": {
@@ -395,11 +350,7 @@
       "maxItems": 50
     }
   },
-  "required": [
-    "schemaVersion",
-    "id",
-    "name"
-  ],
+  "required": ["schemaVersion", "id", "name"],
   "patternProperties": {
     "^x-": {}
   },

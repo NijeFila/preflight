@@ -1,0 +1,56 @@
+name: Preflight check
+description: Check a web project's hosting requirements and deployment readiness. Runs on the runner; nothing is uploaded.
+author: NIJEFILA
+branding:
+  icon: check-square
+  color: yellow
+
+inputs:
+  path:
+    description: Project folder or ZIP archive to check, relative to the workspace.
+    default: .
+  target:
+    description: Built-in hosting category to check against (static, shared, php, node, python, container, managed, vps).
+    default: ''
+  profile:
+    description: Hosting profile JSON file to check against, relative to the workspace. Use either target or profile.
+    default: ''
+  app:
+    description: Only this application, as a folder relative to path (for monorepos).
+    default: ''
+  fail-on:
+    description: Fail when a finding has this severity or higher (critical, high, medium, low, info or none).
+    default: high
+  fail-on-verdict:
+    description: Fail when compatibility is this bad or worse (incompatible, insufficient-information, compatible-with-changes or none).
+    default: incompatible
+  language:
+    description: Language of the messages (en or sr).
+    default: en
+  annotations:
+    description: Add findings as annotations on the changed files.
+    default: 'true'
+  summary:
+    description: Write a summary to the job page.
+    default: 'true'
+  report-path:
+    description: Write the full JSON report to this file, relative to the workspace.
+    default: ''
+
+outputs:
+  passed:
+    description: true when no failure threshold was reached.
+  highest-severity:
+    description: Highest finding severity, or none.
+  findings:
+    description: Number of findings.
+  verdict:
+    description: Compatibility verdict for the first application, when a target or profile was given.
+  recommended-category:
+    description: Simplest built-in hosting category that fits the first deployable application.
+  report-path:
+    description: Path of the JSON report, when report-path was set.
+
+runs:
+  using: node24
+  main: action/dist/index.js

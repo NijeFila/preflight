@@ -67,7 +67,10 @@ function isRelevant(id: QuestionId, answers: Answers): boolean {
 
 /** Questions that apply given the answers so far, in the order they should be asked. */
 export function relevantQuestions(answers: Answers): AdvisorQuestion[] {
-  return ORDER.filter((id) => isRelevant(id, answers)).map((id) => ({ id, options: QUESTIONS[id] }));
+  return ORDER.filter((id) => isRelevant(id, answers)).map((id) => ({
+    id,
+    options: QUESTIONS[id],
+  }));
 }
 
 /** The first relevant question without an answer, or null when the questionnaire is complete. */
@@ -78,7 +81,9 @@ export function nextQuestion(answers: Answers): AdvisorQuestion | null {
 /** Drops answers to questions that are no longer relevant, e.g. after an earlier answer changed. */
 export function pruneAnswers(answers: Answers): Answers {
   const relevant = new Set(relevantQuestions(answers).map((q) => q.id));
-  return Object.fromEntries(Object.entries(answers).filter(([id]) => relevant.has(id as QuestionId))) as Answers;
+  return Object.fromEntries(
+    Object.entries(answers).filter(([id]) => (relevant as Set<string>).has(id)),
+  );
 }
 
 export interface Recommendation {
@@ -114,7 +119,8 @@ class Builder {
   }
 
   alternative(category: HostingCategory, reason: MessageKey): void {
-    if (category === this.category || this.alternatives.some((a) => a.category === category)) return;
+    if (category === this.category || this.alternatives.some((a) => a.category === category))
+      return;
     this.alternatives.push({ category, reason: explain(reason) });
   }
 
@@ -149,7 +155,10 @@ export function recommendHosting(input: Answers): Recommendation {
   const background = backend === 'yes';
   const administers = experience === 'admin';
   const heavy =
-    answers.traffic === 'large' || answers.storeSize === 'large' || answers.storage === 'over-50' || answers.sites === 'many';
+    answers.traffic === 'large' ||
+    answers.storeSize === 'large' ||
+    answers.storage === 'over-50' ||
+    answers.sites === 'many';
 
   if (staticSite && !needsDatabase && !background) {
     r.choose('static', 'advisor.reason.static');
@@ -160,8 +169,14 @@ export function recommendHosting(input: Answers): Recommendation {
     if (answers.email === 'yes') r.alternative('shared', 'advisor.alt.shared-email');
   } else if (wordpress || (purpose === 'store' && platform === 'unknown')) {
     if (heavy) {
-      r.choose(administers ? 'vps' : 'managed', administers ? 'advisor.reason.wordpress-heavy-admin' : 'advisor.reason.wordpress-heavy');
-      r.alternative(administers ? 'managed' : 'vps', administers ? 'advisor.alt.managed' : 'advisor.alt.vps-admin');
+      r.choose(
+        administers ? 'vps' : 'managed',
+        administers ? 'advisor.reason.wordpress-heavy-admin' : 'advisor.reason.wordpress-heavy',
+      );
+      r.alternative(
+        administers ? 'managed' : 'vps',
+        administers ? 'advisor.alt.managed' : 'advisor.alt.vps-admin',
+      );
       r.alternative('shared', 'advisor.alt.shared-start');
     } else {
       r.choose('shared', wordpress ? 'advisor.reason.wordpress' : 'advisor.reason.store');
@@ -171,18 +186,30 @@ export function recommendHosting(input: Answers): Recommendation {
   } else if (stack === 'php') {
     r.choose('php', background ? 'advisor.reason.php-background' : 'advisor.reason.php');
     if (!background && !heavy) r.alternative('shared', 'advisor.alt.shared-simple-php');
-    r.alternative(administers ? 'vps' : 'managed', administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed');
+    r.alternative(
+      administers ? 'vps' : 'managed',
+      administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed',
+    );
   } else if (stack === 'node') {
     r.choose('node', 'advisor.reason.node');
     r.alternative('container', 'advisor.alt.container');
-    r.alternative(administers ? 'vps' : 'managed', administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed');
+    r.alternative(
+      administers ? 'vps' : 'managed',
+      administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed',
+    );
   } else if (stack === 'python') {
     r.choose('python', 'advisor.reason.python');
     r.alternative('container', 'advisor.alt.container');
-    r.alternative(administers ? 'vps' : 'managed', administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed');
+    r.alternative(
+      administers ? 'vps' : 'managed',
+      administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed',
+    );
   } else if (stack === 'containers') {
     r.choose('container', 'advisor.reason.container');
-    r.alternative(administers ? 'vps' : 'managed', administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed');
+    r.alternative(
+      administers ? 'vps' : 'managed',
+      administers ? 'advisor.alt.vps-admin' : 'advisor.alt.managed',
+    );
   } else if (staticSite) {
     // A front-end that still needs stored data or background work has a back end somewhere else.
     r.choose('static', 'advisor.reason.static-with-backend');
@@ -208,17 +235,28 @@ export function recommendHosting(input: Answers): Recommendation {
 
   collectRequirements(answers, r, needsDatabase);
 
-  if (r.category !== null) r.nextSteps.push(explain('advisor.step.compare', { category: r.category }));
-  if (r.category !== null && r.category !== 'static') r.nextSteps.push(explain('advisor.step.check-project'));
+  if (r.category !== null)
+    r.nextSteps.push(explain('advisor.step.compare', { category: r.category }));
+  if (r.category !== null && r.category !== 'static')
+    r.nextSteps.push(explain('advisor.step.check-project'));
   return r.build();
 }
 
 function collectRequirements(answers: Answers, r: Builder, needsDatabase: boolean): void {
-  const unknown = (id: 'database' | 'backend' | 'sites' | 'storage' | 'email' | 'traffic' | 'location'): void => {
+  const unknown = (
+    id: 'database' | 'backend' | 'sites' | 'storage' | 'email' | 'traffic' | 'location',
+  ): void => {
     r.unknowns.push(explain(`advisor.unknown.${id}`));
   };
 
-  if (needsDatabase) r.known.push(explain(answers.platform === 'wordpress' ? 'advisor.known.database-mysql' : 'advisor.known.database'));
+  if (needsDatabase)
+    r.known.push(
+      explain(
+        answers.platform === 'wordpress'
+          ? 'advisor.known.database-mysql'
+          : 'advisor.known.database',
+      ),
+    );
   else if (answers.database === 'unknown' && answers.platform !== 'wordpress') unknown('database');
 
   if (answers.backend === 'yes') r.known.push(explain('advisor.known.background'));
@@ -238,7 +276,12 @@ function collectRequirements(answers: Answers, r: Builder, needsDatabase: boolea
       unknown('sites');
   }
 
-  const storage: Record<string, [number, number | null]> = { 'under-1': [0, 1], '1-10': [1, 10], '10-50': [10, 50], 'over-50': [50, null] };
+  const storage: Record<string, [number, number | null]> = {
+    'under-1': [0, 1],
+    '1-10': [1, 10],
+    '10-50': [10, 50],
+    'over-50': [50, null],
+  };
   const range = answers.storage ? storage[answers.storage] : undefined;
   if (range) {
     r.estimates.push(
@@ -250,7 +293,8 @@ function collectRequirements(answers: Answers, r: Builder, needsDatabase: boolea
 
   if (answers.email === 'yes') {
     r.known.push(explain('advisor.known.email'));
-    if (r.category !== null && !['shared', 'managed'].includes(r.category)) r.nextSteps.push(explain('advisor.step.email-service'));
+    if (r.category !== null && !['shared', 'managed'].includes(r.category))
+      r.nextSteps.push(explain('advisor.step.email-service'));
   } else if (answers.email === 'unknown') unknown('email');
 
   if (answers.traffic && answers.traffic !== 'unknown') {
@@ -264,5 +308,6 @@ function collectRequirements(answers: Answers, r: Builder, needsDatabase: boolea
   else if (answers.location === 'eu') r.known.push(explain('advisor.known.location-eu'));
   else if (answers.location === 'unknown') unknown('location');
 
-  if (answers.experience === 'none' || answers.experience === 'unknown') r.known.push(explain('advisor.known.no-administration'));
+  if (answers.experience === 'none' || answers.experience === 'unknown')
+    r.known.push(explain('advisor.known.no-administration'));
 }

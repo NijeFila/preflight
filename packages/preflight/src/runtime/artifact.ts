@@ -17,7 +17,10 @@ const GENERATOR_META: readonly [RegExp, FrameworkId][] = [
  * Describes a directory of deployable files and guesses which tool produced it from the file
  * layout and generator markers. Returns null when the directory holds no files.
  */
-export async function describeArtifact(context: AnalysisContext, directory: string): Promise<Artifact | null> {
+export async function describeArtifact(
+  context: AnalysisContext,
+  directory: string,
+): Promise<Artifact | null> {
   let files = 0;
   let bytes = 0;
   const names: string[] = [];
@@ -57,7 +60,8 @@ async function guessGenerator(
     if (/<app-root[\s>]|\bng-version=/.test(index)) return 'angular';
   }
   if (names.some((name) => /^assets\/index-[A-Za-z0-9_-]{8,}\.js$/.test(name))) return 'vite';
-  if (names.some((name) => /^static\/js\/main\.[a-f0-9]{8,}\.js$/.test(name))) return 'create-react-app';
+  if (names.some((name) => /^static\/js\/main\.[a-f0-9]{8,}\.js$/.test(name)))
+    return 'create-react-app';
   if (names.some((name) => /^js\/chunk-vendors\.[a-f0-9]{8,}\.js$/.test(name))) return 'vue-cli';
   if (names.some((name) => /^main-[A-Z0-9]{8,}\.js$/.test(name))) return 'angular';
   return null;
@@ -66,7 +70,9 @@ async function guessGenerator(
 /** True when a directory looks like generated output: hashed asset names or a known generator. */
 export function looksBuilt(artifact: Artifact | null, inventoryNames: readonly string[]): boolean {
   if (!artifact) return false;
-  return artifact.generator !== null || inventoryNames.some((name) => HASHED_ASSET.test(baseName(name)));
+  return (
+    artifact.generator !== null || inventoryNames.some((name) => HASHED_ASSET.test(baseName(name)))
+  );
 }
 
 export function fileNamesUnder(context: AnalysisContext, directory: string, cap = 2000): string[] {

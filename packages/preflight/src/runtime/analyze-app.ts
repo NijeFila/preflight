@@ -3,7 +3,13 @@ import { AppFiles } from '../detect/app-files.js';
 import { detectFrameworks, type Detection } from '../detect/detect.js';
 import { explain } from '../i18n/messages.js';
 import { readManifests, type ManifestFacts } from '../manifests/manifests.js';
-import type { AppReport, AppRole, DetectedFramework, FrameworkId, RuntimeName } from '../report/types.js';
+import type {
+  AppReport,
+  AppRole,
+  DetectedFramework,
+  FrameworkId,
+  RuntimeName,
+} from '../report/types.js';
 import { joinPath } from '../source/paths.js';
 import {
   inspectAngular,
@@ -19,7 +25,13 @@ import {
 } from './frontend.js';
 import { newInspection, type Inspection, type InspectorInput } from './inspection.js';
 import { inspectNext } from './nextjs.js';
-import { inspectLaravel, inspectPlainPhp, inspectSymfony, inspectWordPress, readWordPressVersion } from './php.js';
+import {
+  inspectLaravel,
+  inspectPlainPhp,
+  inspectSymfony,
+  inspectWordPress,
+  readWordPressVersion,
+} from './php.js';
 import { deriveRequirements, type DeployableSize } from './requirements.js';
 import {
   backgroundFromProcfile,
@@ -28,14 +40,33 @@ import {
   inspectNodeServer,
   inspectPython,
 } from './servers.js';
-import { detectBackgroundDependencies, detectEnvironment, detectProviders, detectServices } from './services.js';
+import {
+  detectBackgroundDependencies,
+  detectEnvironment,
+  detectProviders,
+  detectServices,
+} from './services.js';
 import { collectRuntimeVersions } from './versions.js';
 
-const NODE_SERVERS = new Set<FrameworkId>(['express', 'fastify', 'koa', 'hono', 'nestjs', 'node-http']);
+const NODE_SERVERS = new Set<FrameworkId>([
+  'express',
+  'fastify',
+  'koa',
+  'hono',
+  'nestjs',
+  'node-http',
+]);
 const PYTHON_APPS = new Set<FrameworkId>(['django', 'flask', 'fastapi', 'python']);
 const GO_SERVERS = new Set<FrameworkId>(['gin', 'echo', 'fiber', 'chi', 'go-http']);
 const RUST_SERVERS = new Set<FrameworkId>(['actix-web', 'axum', 'rocket', 'warp']);
-const SPA_FRAMEWORKS = new Set<FrameworkId>(['react', 'vue', 'svelte', 'vite', 'create-react-app', 'vue-cli']);
+const SPA_FRAMEWORKS = new Set<FrameworkId>([
+  'react',
+  'vue',
+  'svelte',
+  'vite',
+  'create-react-app',
+  'vue-cli',
+]);
 const DEPLOYABLE_ROLES = new Set(['cms', 'meta-framework', 'static-site-generator', 'backend']);
 
 const NPM_LOCKFILES: readonly [string, string][] = [
@@ -56,17 +87,29 @@ const OTHER_LOCKFILES: readonly [string, string][] = [
   ['Gemfile.lock', 'bundler'],
 ];
 
-function npmClient(context: AnalysisContext, manifests: ManifestFacts, directories: readonly string[]): string | null {
-  const declared = manifests.npm?.packageManager ? /^([a-z]+)@/.exec(manifests.npm.packageManager)?.[1] : undefined;
+function npmClient(
+  context: AnalysisContext,
+  manifests: ManifestFacts,
+  directories: readonly string[],
+): string | null {
+  const declared = manifests.npm?.packageManager
+    ? /^([a-z]+)@/.exec(manifests.npm.packageManager)?.[1]
+    : undefined;
   if (declared) return declared;
   for (const directory of directories) {
-    for (const [file, client] of NPM_LOCKFILES) if (context.inventory.hasFile(joinPath(directory, file))) return client;
+    for (const [file, client] of NPM_LOCKFILES)
+      if (context.inventory.hasFile(joinPath(directory, file))) return client;
   }
   return null;
 }
 
-function otherManager(context: AnalysisContext, root: string, manifests: ManifestFacts): string | null {
-  for (const [file, manager] of OTHER_LOCKFILES) if (context.inventory.hasFile(joinPath(root, file))) return manager;
+function otherManager(
+  context: AnalysisContext,
+  root: string,
+  manifests: ManifestFacts,
+): string | null {
+  for (const [file, manager] of OTHER_LOCKFILES)
+    if (context.inventory.hasFile(joinPath(root, file))) return manager;
   if (manifests.php) return 'composer';
   if (manifests.python) return 'pip';
   return null;
@@ -78,7 +121,8 @@ async function inspectByFramework(
   detection: Detection,
 ): Promise<{ language: RuntimeName | null; builtBy: FrameworkId | null }> {
   const primary = detection.primary;
-  const framework = (id: FrameworkId | null): DetectedFramework | undefined => detection.frameworks.find((f) => f.id === id);
+  const framework = (id: FrameworkId | null): DetectedFramework | undefined =>
+    detection.frameworks.find((f) => f.id === id);
   const has = (id: FrameworkId): boolean => detection.frameworks.some((f) => f.id === id);
   let language: RuntimeName | null = null;
   let builtBy: FrameworkId | null = null;
@@ -157,7 +201,8 @@ async function inspectByFramework(
       }
     }
   }
-  if (primary === null && detection.ambiguities.length === 0 && has('docker')) inspectContainerOnly(input, inspection);
+  if (primary === null && detection.ambiguities.length === 0 && has('docker'))
+    inspectContainerOnly(input, inspection);
   return { language, builtBy };
 }
 
@@ -189,16 +234,30 @@ function missingInformation(
   detection: Detection,
   directories: readonly string[],
 ): ReturnType<typeof explain>[] {
-  const missing = manifests.unreadable.map((path) => explain('missing.unreadable-manifest', { path }, [{ kind: 'file', path }]));
+  const missing = manifests.unreadable.map((path) =>
+    explain('missing.unreadable-manifest', { path }, [{ kind: 'file', path }]),
+  );
   const hasAnyManifest =
-    manifests.npm ?? manifests.php ?? manifests.python ?? manifests.go ?? manifests.cargo ?? manifests.ruby ?? manifests.dockerfile;
+    manifests.npm ??
+    manifests.php ??
+    manifests.python ??
+    manifests.go ??
+    manifests.cargo ??
+    manifests.ruby ??
+    manifests.dockerfile;
   if (!hasAnyManifest) {
     const frontendSources = files.source(['jsx', 'tsx', 'vue', 'svelte', 'ts', 'js']).length;
-    if (detection.primary === null && frontendSources > 0) missing.push(explain('missing.package-json', { count: frontendSources }));
+    if (detection.primary === null && frontendSources > 0)
+      missing.push(explain('missing.package-json', { count: frontendSources }));
     else if (detection.primary === null) missing.push(explain('missing.nothing-recognized'));
   }
-  if (manifests.npm && Object.keys(manifests.npm.scripts).length + detection.frameworks.length > 0) {
-    const hasLock = directories.some((directory) => NPM_LOCKFILES.some(([file]) => context.inventory.hasFile(joinPath(directory, file))));
+  if (
+    manifests.npm &&
+    Object.keys(manifests.npm.scripts).length + detection.frameworks.length > 0
+  ) {
+    const hasLock = directories.some((directory) =>
+      NPM_LOCKFILES.some(([file]) => context.inventory.hasFile(joinPath(directory, file))),
+    );
     if (!hasLock) missing.push(explain('missing.lockfile', { file: manifests.npm.file }));
   }
   if (manifests.php && !context.inventory.hasFile(joinPath(root, 'composer.lock'))) {
@@ -220,9 +279,17 @@ export async function analyzeApp(
   const detection = await detectFrameworks(context, manifests, files);
   const directories = monorepoTop !== null && monorepoTop !== root ? [root, monorepoTop] : [root];
   const client = npmClient(context, manifests, directories);
-  const input: InspectorInput = { context, root, manifests, files, detection, run: `${client ?? 'npm'} run` };
+  const input: InspectorInput = {
+    context,
+    root,
+    manifests,
+    files,
+    detection,
+    run: `${client ?? 'npm'} run`,
+  };
   const inspection = newInspection();
-  const hasIndexPage = context.inventory.firstFile(root, ['index.html', 'index.htm', 'index.php']) !== undefined;
+  const hasIndexPage =
+    context.inventory.firstFile(root, ['index.html', 'index.htm', 'index.php']) !== undefined;
 
   const isWorkspaceRoot = monorepoTop === root && nestedRoots.length > 0;
   const preliminaryRole = classify(manifests, detection, null, hasIndexPage, isWorkspaceRoot);
@@ -235,7 +302,9 @@ export async function analyzeApp(
 
   if (role === 'library' || role === 'workspace') {
     inspection.server.execution = 'none';
-    inspection.server.reasons.push(explain(role === 'library' ? 'library.not-deployable' : 'workspace.not-deployable'));
+    inspection.server.reasons.push(
+      explain(role === 'library' ? 'library.not-deployable' : 'workspace.not-deployable'),
+    );
   }
 
   detectBackgroundDependencies(manifests, inspection);
@@ -251,7 +320,12 @@ export async function analyzeApp(
     if (wordpress && framework) {
       framework.version = wordpress.version;
       if (wordpress.php && !runtimes.some((r) => r.runtime === 'php')) {
-        runtimes.push({ runtime: 'php', range: `>=${wordpress.php}`, phase: 'runtime', source: wordpress.path });
+        runtimes.push({
+          runtime: 'php',
+          range: `>=${wordpress.php}`,
+          phase: 'runtime',
+          source: wordpress.path,
+        });
       }
     }
     if (!services.some((s) => s.kind === 'database')) {
@@ -259,16 +333,28 @@ export async function analyzeApp(
         kind: 'database',
         engine: 'mysql',
         certainty: 'confirmed',
-        evidence: [{ kind: 'file', path: wordpress?.path ?? joinPath(root, 'wp-config.php'), detail: `MySQL ${wordpress?.mysql ?? ''}`.trim() }],
+        evidence: [
+          {
+            kind: 'file',
+            path: wordpress?.path ?? joinPath(root, 'wp-config.php'),
+            detail: `MySQL ${wordpress?.mysql ?? ''}`.trim(),
+          },
+        ],
       });
     }
   }
 
   const persistentNode = inspection.server.execution === 'persistent' && language === 'node';
   if (persistentNode && !runtimes.some((r) => r.runtime === 'node')) {
-    runtimes.push({ runtime: 'node', range: null, phase: 'runtime', source: manifests.npm?.file ?? root });
+    runtimes.push({
+      runtime: 'node',
+      range: null,
+      phase: 'runtime',
+      source: manifests.npm?.file ?? root,
+    });
   }
-  if (inspection.buildRuntime === 'hugo') runtimes.push({ runtime: 'hugo', range: null, phase: 'build', source: root });
+  if (inspection.buildRuntime === 'hugo')
+    runtimes.push({ runtime: 'hugo', range: null, phase: 'build', source: root });
   for (const version of runtimes) {
     const buildOnly =
       version.runtime === 'hugo' ||
@@ -293,7 +379,10 @@ export async function analyzeApp(
       ? []
       : deriveRequirements(inspection, runtimes, services, language, size);
 
-  const missing = [...inspection.missing, ...missingInformation(context, root, manifests, files, detection, directories)];
+  const missing = [
+    ...inspection.missing,
+    ...missingInformation(context, root, manifests, files, detection, directories),
+  ];
   const container =
     manifests.dockerfile || manifests.compose
       ? {
@@ -311,7 +400,10 @@ export async function analyzeApp(
     frameworks: detection.frameworks,
     primary: detection.primary,
     ambiguities: detection.ambiguities,
-    packageManager: [otherManager(context, root, manifests), client].filter((m): m is string => m !== null).join(' + ') || null,
+    packageManager:
+      [otherManager(context, root, manifests), client]
+        .filter((m): m is string => m !== null)
+        .join(' + ') || null,
     runtimes,
     build: inspection.build,
     server: inspection.server,

@@ -10,11 +10,16 @@ export type Resolve = (key: string) => string | undefined;
  * and `{id, ref, prefix}` inserts the message `prefix.id`, so a category or provider name is
  * translated once and reused.
  */
-export function formatMessage(template: string, params: Params, locale: Locale, resolve?: Resolve): string {
+export function formatMessage(
+  template: string,
+  params: Params,
+  locale: Locale,
+  resolve?: Resolve,
+): string {
   let output = '';
   let i = 0;
   while (i < template.length) {
-    const char = template[i];
+    const char = template.charAt(i);
     if (char !== '{') {
       output += char;
       i++;
@@ -66,7 +71,8 @@ function formatArgument(body: string, params: Params, locale: Locale, resolve?: 
       rules = new Intl.PluralRules(locale);
       pluralRules.set(locale, rules);
     }
-    const branch = branches.get(`=${count}`) ?? branches.get(rules.select(count)) ?? branches.get('other') ?? '';
+    const branch =
+      branches.get(`=${count}`) ?? branches.get(rules.select(count)) ?? branches.get('other') ?? '';
     return formatMessage(branch, params, locale, resolve).replaceAll('#', String(count));
   }
   if (type === 'select') {

@@ -1,5 +1,10 @@
 import { explain } from '../i18n/messages.js';
-import { dependenciesOf, getDependency, type Ecosystem, type ManifestFacts } from '../manifests/manifests.js';
+import {
+  dependenciesOf,
+  getDependency,
+  type Ecosystem,
+  type ManifestFacts,
+} from '../manifests/manifests.js';
 import { readDotenv, readToml } from '../manifests/text.js';
 import type {
   Certainty,
@@ -11,7 +16,12 @@ import type {
   ServiceKind,
 } from '../report/types.js';
 import { baseName, joinPath } from '../source/paths.js';
-import { JS_SOURCE_EXTENSIONS, relative, type Inspection, type InspectorInput } from './inspection.js';
+import {
+  JS_SOURCE_EXTENSIONS,
+  relative,
+  type Inspection,
+  type InspectorInput,
+} from './inspection.js';
 
 type ServiceSpec = readonly [kind: ServiceKind, engine: string];
 
@@ -168,12 +178,17 @@ class ServiceCollector {
   list(): Service[] {
     // A broker-less Celery entry is only informative when no concrete queue backend was found.
     const all = [...this.services.values()];
-    const hasConcreteQueue = all.some((s) => s.kind === 'cache' || (s.kind === 'queue' && s.engine !== 'broker'));
+    const hasConcreteQueue = all.some(
+      (s) => s.kind === 'cache' || (s.kind === 'queue' && s.engine !== 'broker'),
+    );
     return all.filter((s) => !(s.engine === 'broker' && hasConcreteQueue));
   }
 }
 
-export async function detectServices(input: InspectorInput, inspection: Inspection): Promise<Service[]> {
+export async function detectServices(
+  input: InspectorInput,
+  inspection: Inspection,
+): Promise<Service[]> {
   const { context, manifests } = input;
   const services = new ServiceCollector();
 
@@ -182,7 +197,9 @@ export async function detectServices(input: InspectorInput, inspection: Inspecti
       if (dependency.dev) continue;
       let spec = SERVICE_PACKAGES[ecosystem][dependency.name.toLowerCase()];
       if (spec?.[1] === 'broker') {
-        const broker = dependency.extras?.find((extra) => extra === 'redis' || extra === 'rabbitmq' || extra === 'sqs');
+        const broker = dependency.extras?.find(
+          (extra) => extra === 'redis' || extra === 'rabbitmq' || extra === 'sqs',
+        );
         if (broker) spec = broker === 'redis' ? ['cache', 'redis'] : ['queue', broker];
       }
       if (spec) {
@@ -205,32 +222,53 @@ export async function detectServices(input: InspectorInput, inspection: Inspecti
     const env = readDotenv(text);
     const connection = env.get('DB_CONNECTION');
     const engine = connection ? LARAVEL_CONNECTIONS[connection] : undefined;
-    if (engine) services.add('database', engine, 'confirmed', { kind: 'setting', path, detail: `DB_CONNECTION=${connection}` });
+    if (engine)
+      services.add('database', engine, 'confirmed', {
+        kind: 'setting',
+        path,
+        detail: `DB_CONNECTION=${connection}`,
+      });
     for (const name of ['DATABASE_URL', 'REDIS_URL', 'MONGODB_URI', 'MONGO_URL']) {
       // Only the scheme is read; the rest of a connection string can contain credentials.
       const scheme = /^([a-z+]+):\/\//.exec(env.get(name) ?? '')?.[1];
       const named = scheme ? URL_SCHEMES[scheme] : undefined;
       if (named) {
-        services.add(named === 'redis' ? 'cache' : 'database', named, 'confirmed', { kind: 'setting', path, detail: `${name}=${scheme}://…` });
+        services.add(named === 'redis' ? 'cache' : 'database', named, 'confirmed', {
+          kind: 'setting',
+          path,
+          detail: `${name}=${scheme}://…`,
+        });
       }
     }
     if (env.has('MAIL_MAILER') && env.get('MAIL_MAILER') === 'smtp') {
-      services.add('email', 'smtp', 'possible', { kind: 'setting', path, detail: 'MAIL_MAILER=smtp' });
+      services.add('email', 'smtp', 'possible', {
+        kind: 'setting',
+        path,
+        detail: 'MAIL_MAILER=smtp',
+      });
     }
   }
 
   for (const path of input.files.source(['php']).slice(0, 200)) {
     const text = (await context.readText(path)) ?? '';
     for (const [pattern, engine] of PHP_DATABASE_CODE) {
-      if (pattern.test(text)) services.add('database', engine, 'likely', { kind: 'content', path, detail: engine });
+      if (pattern.test(text))
+        services.add('database', engine, 'likely', { kind: 'content', path, detail: engine });
     }
   }
 
   for (const path of input.files.source(['py']).filter((p) => baseName(p) === 'settings.py')) {
     const text = (await context.readText(path)) ?? '';
-    for (const match of text.matchAll(/['"]ENGINE['"]\s*:\s*['"]django\.db\.backends\.(\w+)['"]/g)) {
+    for (const match of text.matchAll(
+      /['"]ENGINE['"]\s*:\s*['"]django\.db\.backends\.(\w+)['"]/g,
+    )) {
       const engine = DJANGO_ENGINES[match[1] ?? ''];
-      if (engine) services.add('database', engine, 'confirmed', { kind: 'setting', path, detail: `ENGINE=${match[1] ?? ''}` });
+      if (engine)
+        services.add('database', engine, 'confirmed', {
+          kind: 'setting',
+          path,
+          detail: `ENGINE=${match[1] ?? ''}`,
+        });
     }
   }
 
@@ -238,7 +276,12 @@ export async function detectServices(input: InspectorInput, inspection: Inspecti
     for (const service of manifests.compose.services) {
       if (!service.image) continue;
       const spec = COMPOSE_IMAGES.find(([pattern]) => pattern.test(service.image ?? ''))?.[1];
-      if (spec) services.add(spec[0], spec[1], 'likely', { kind: 'setting', path: manifests.compose.file, detail: `${service.name}: ${service.image}` });
+      if (spec)
+        services.add(spec[0], spec[1], 'likely', {
+          kind: 'setting',
+          path: manifests.compose.file,
+          detail: `${service.name}: ${service.image}`,
+        });
     }
   }
 
@@ -252,30 +295,57 @@ export async function detectServices(input: InspectorInput, inspection: Inspecti
 }
 
 async function prismaProvider(input: InspectorInput, services: ServiceCollector): Promise<void> {
-  if (!getDependency(input.manifests, 'npm', '@prisma/client') && !getDependency(input.manifests, 'npm', 'prisma')) return;
-  const path = input.context.inventory.firstFile(input.root, ['prisma/schema.prisma', 'schema.prisma']);
+  if (
+    !getDependency(input.manifests, 'npm', '@prisma/client') &&
+    !getDependency(input.manifests, 'npm', 'prisma')
+  )
+    return;
+  const path = input.context.inventory.firstFile(input.root, [
+    'prisma/schema.prisma',
+    'schema.prisma',
+  ]);
   if (!path) return;
   const text = (await input.context.readText(path)) ?? '';
   const provider = /datasource\s+\w+\s*\{[^}]*provider\s*=\s*"(\w+)"/.exec(text)?.[1];
-  const engine = provider ? (provider === 'postgres' ? 'postgresql' : provider === 'mongodb' ? 'mongodb' : provider) : undefined;
-  if (engine) services.add('database', engine, 'confirmed', { kind: 'setting', path, detail: `provider = "${provider ?? ''}"` });
+  const engine = provider
+    ? provider === 'postgres'
+      ? 'postgresql'
+      : provider === 'mongodb'
+        ? 'mongodb'
+        : provider
+    : undefined;
+  if (engine)
+    services.add('database', engine, 'confirmed', {
+      kind: 'setting',
+      path,
+      detail: `provider = "${provider ?? ''}"`,
+    });
 }
 
-async function cargoDatabaseFeatures(input: InspectorInput, services: ServiceCollector): Promise<void> {
+async function cargoDatabaseFeatures(
+  input: InspectorInput,
+  services: ServiceCollector,
+): Promise<void> {
   const cargo = input.manifests.cargo;
   if (!cargo) return;
   const text = await input.context.readText(cargo.file);
   if (text === null) return;
   const toml = readToml(text);
   for (const crate of ['sqlx', 'diesel', 'sea-orm', 'seaorm']) {
-    const spec = toml.values.get(`dependencies.${crate}`) ?? toml.values.get(`dependencies.${crate}.features`);
+    const spec =
+      toml.values.get(`dependencies.${crate}`) ?? toml.values.get(`dependencies.${crate}.features`);
     if (!spec) continue;
     for (const [feature, engine] of [
       ['postgres', 'postgresql'],
       ['mysql', 'mysql'],
       ['sqlite', 'sqlite'],
     ] as const) {
-      if (spec.includes(feature)) services.add('database', engine, 'likely', { kind: 'dependency', path: cargo.file, detail: `${crate} (${feature})` });
+      if (spec.includes(feature))
+        services.add('database', engine, 'likely', {
+          kind: 'dependency',
+          path: cargo.file,
+          detail: `${crate} (${feature})`,
+        });
     }
   }
 }
@@ -309,19 +379,61 @@ const BACKGROUND_PACKAGES: Readonly<Record<string, keyof Inspection['background'
   'django-celery-beat': 'scheduledTasks',
 };
 
-export function detectBackgroundDependencies(manifests: ManifestFacts, inspection: Inspection): void {
+export function detectBackgroundDependencies(
+  manifests: ManifestFacts,
+  inspection: Inspection,
+): void {
   for (const ecosystem of ['npm', 'pypi'] as const) {
     for (const dependency of dependenciesOf(manifests, ecosystem)) {
-      const slot = BACKGROUND_PACKAGES[dependency.name] ?? BACKGROUND_PACKAGES[dependency.name.toLowerCase()];
+      const slot =
+        BACKGROUND_PACKAGES[dependency.name] ?? BACKGROUND_PACKAGES[dependency.name.toLowerCase()];
       if (!slot || dependency.dev) continue;
-      inspection.background[slot].push({ kind: 'dependency', path: dependency.file, detail: dependency.name });
+      inspection.background[slot].push({
+        kind: 'dependency',
+        path: dependency.file,
+        detail: dependency.name,
+      });
     }
   }
 }
 
-const PUBLIC_PREFIXES = ['NEXT_PUBLIC_', 'VITE_', 'REACT_APP_', 'NUXT_PUBLIC_', 'PUBLIC_', 'GATSBY_', 'VUE_APP_', 'EXPO_PUBLIC_'];
-const IGNORED_VARIABLES = new Set(['NODE_ENV', 'PATH', 'HOME', 'PWD', 'CI', 'TZ', 'MODE', 'DEV', 'PROD', 'SSR', 'BASE_URL', 'TERM', 'SHELL', 'USER', 'LANG']);
-const ENV_FILES = ['.env.example', '.env.sample', '.env.template', '.env.dist', '.env.defaults', '.env', '.env.local', '.env.production'];
+const PUBLIC_PREFIXES = [
+  'NEXT_PUBLIC_',
+  'VITE_',
+  'REACT_APP_',
+  'NUXT_PUBLIC_',
+  'PUBLIC_',
+  'GATSBY_',
+  'VUE_APP_',
+  'EXPO_PUBLIC_',
+];
+const IGNORED_VARIABLES = new Set([
+  'NODE_ENV',
+  'PATH',
+  'HOME',
+  'PWD',
+  'CI',
+  'TZ',
+  'MODE',
+  'DEV',
+  'PROD',
+  'SSR',
+  'BASE_URL',
+  'TERM',
+  'SHELL',
+  'USER',
+  'LANG',
+]);
+const ENV_FILES = [
+  '.env.example',
+  '.env.sample',
+  '.env.template',
+  '.env.dist',
+  '.env.defaults',
+  '.env',
+  '.env.local',
+  '.env.production',
+];
 const ENV_USAGE: readonly RegExp[] = [
   /process\.env\.([A-Z_][A-Z0-9_]*)/g,
   /process\.env\[\s*['"]([A-Z_][A-Z0-9_]*)['"]\s*\]/g,
@@ -338,7 +450,9 @@ const ENV_USAGE: readonly RegExp[] = [
 const MAX_VARIABLES = 100;
 
 /** Names of the environment variables the project reads or documents. Values are never kept. */
-export async function detectEnvironment(input: InspectorInput): Promise<{ variables: EnvironmentVariable[]; truncated: boolean }> {
+export async function detectEnvironment(
+  input: InspectorInput,
+): Promise<{ variables: EnvironmentVariable[]; truncated: boolean }> {
   const found = new Map<string, Set<string>>();
   const note = (name: string, source: string): void => {
     if (IGNORED_VARIABLES.has(name)) return;
@@ -352,7 +466,9 @@ export async function detectEnvironment(input: InspectorInput): Promise<{ variab
     if (text === null) continue;
     for (const name of readDotenv(text).keys()) note(name, path);
   }
-  const sources = input.files.source([...JS_SOURCE_EXTENSIONS, 'vue', 'svelte', 'astro', 'php', 'py', 'go', 'rs', 'rb']).slice(0, 600);
+  const sources = input.files
+    .source([...JS_SOURCE_EXTENSIONS, 'vue', 'svelte', 'astro', 'php', 'py', 'go', 'rs', 'rb'])
+    .slice(0, 600);
   for (const path of sources) {
     const text = await input.context.readText(path);
     if (text === null) continue;
@@ -409,15 +525,23 @@ export async function detectProviders(input: InspectorInput): Promise<ProviderAs
     if (input.context.inventory.hasFile(path)) add(provider, { kind: 'file', path });
   }
   const appYaml = input.context.inventory.firstFile(input.root, ['app.yaml', 'app.yml']);
-  if (appYaml && /^runtime\s*:/m.test((await input.context.readText(appYaml)) ?? '')) add('google-app-engine', { kind: 'file', path: appYaml });
+  if (appYaml && /^runtime\s*:/m.test((await input.context.readText(appYaml)) ?? ''))
+    add('google-app-engine', { kind: 'file', path: appYaml });
   for (const dependency of dependenciesOf(input.manifests, 'npm')) {
     const provider = PROVIDER_PACKAGES.find(([pattern]) => pattern.test(dependency.name))?.[1];
-    if (provider) add(provider, { kind: 'dependency', path: dependency.file, detail: dependency.name });
+    if (provider)
+      add(provider, { kind: 'dependency', path: dependency.file, detail: dependency.name });
   }
-  const workflows = [...input.context.inventory.filesUnder(joinPath(input.root, '.github/workflows'))];
+  const workflows = [
+    ...input.context.inventory.filesUnder(joinPath(input.root, '.github/workflows')),
+  ];
   for (const workflow of workflows) {
     const text = (await input.context.readText(workflow.path)) ?? '';
-    if (/actions\/deploy-pages|peaceiris\/actions-gh-pages|JamesIves\/github-pages-deploy-action/.test(text)) {
+    if (
+      /actions\/deploy-pages|peaceiris\/actions-gh-pages|JamesIves\/github-pages-deploy-action/.test(
+        text,
+      )
+    ) {
       add('github-pages', { kind: 'file', path: workflow.path });
     }
   }

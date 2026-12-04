@@ -58,20 +58,40 @@ describe('compatibility verdicts', () => {
 
   it('finds a PHP version mismatch', async () => {
     const app = appAt(await analyzeFixture('laravel'));
-    const old = profile({ static: { supported: true }, runtimes: { php: { supported: true, versions: ['7.4', '8.1'] } } });
+    const old = profile({
+      static: { supported: true },
+      runtimes: { php: { supported: true, versions: ['7.4', '8.1'] } },
+    });
     const result = evaluateApp(app, old);
     expect(result.verdict).toBe('incompatible');
     expect(result.checks.find((c) => c.requirement === 'runtime:php')?.status).toBe('unmet');
-    const current = profile({ static: { supported: true }, runtimes: { php: { supported: true, versions: ['8.2', '8.3'] } } });
-    expect(evaluateApp(app, current).checks.find((c) => c.requirement === 'runtime:php')?.status).toBe('met');
+    const current = profile({
+      static: { supported: true },
+      runtimes: { php: { supported: true, versions: ['8.2', '8.3'] } },
+    });
+    expect(
+      evaluateApp(app, current).checks.find((c) => c.requirement === 'runtime:php')?.status,
+    ).toBe('met');
   });
 
   it('reports missing PHP extensions only when the profile lists them', async () => {
     const app = appAt(await analyzeFixture('laravel'));
-    const listed = evaluateApp(app, profile({ runtimes: { php: { supported: true, versions: ['8.3'], extensions: ['ctype', 'curl'] } } }));
-    expect(listed.checks.find((c) => c.requirement.startsWith('php-extension'))?.status).toBe('unmet');
-    const unlisted = evaluateApp(app, profile({ runtimes: { php: { supported: true, versions: ['8.3'] } } }));
-    expect(unlisted.checks.find((c) => c.requirement.startsWith('php-extension'))?.status).not.toBe('unmet');
+    const listed = evaluateApp(
+      app,
+      profile({
+        runtimes: { php: { supported: true, versions: ['8.3'], extensions: ['ctype', 'curl'] } },
+      }),
+    );
+    expect(listed.checks.find((c) => c.requirement.startsWith('php-extension'))?.status).toBe(
+      'unmet',
+    );
+    const unlisted = evaluateApp(
+      app,
+      profile({ runtimes: { php: { supported: true, versions: ['8.3'] } } }),
+    );
+    expect(unlisted.checks.find((c) => c.requirement.startsWith('php-extension'))?.status).not.toBe(
+      'unmet',
+    );
   });
 
   it('never calls a project incompatible because of something the profile does not state', async () => {
@@ -98,7 +118,10 @@ describe('compatibility verdicts', () => {
     const app = appAt(await analyzeFixture('node-express'));
     const result = evaluateApp(
       app,
-      profile({ runtimes: { node: { supported: true } }, processes: { persistent: true, websockets: false } }),
+      profile({
+        runtimes: { node: { supported: true } },
+        processes: { persistent: true, websockets: false },
+      }),
     );
     expect(result.checks.find((c) => c.requirement === 'websockets')?.status).toBe('unmet');
     expect(result.verdict).toBe('incompatible');
@@ -107,21 +130,34 @@ describe('compatibility verdicts', () => {
 
 describe('hosting profiles', () => {
   it('accepts every built-in profile', () => {
-    for (const builtin of Object.values(BUILTIN_PROFILES)) expect(validateProfile(builtin).ok).toBe(true);
+    for (const builtin of Object.values(BUILTIN_PROFILES))
+      expect(validateProfile(builtin).ok).toBe(true);
   });
 
   it('rejects unknown keys but allows x- extensions', () => {
     const result = validateProfile({ schemaVersion: 1, id: 'a', name: 'A', price: 5 });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.issues[0]?.path).toBe('profile.price');
-    expect(validateProfile({ schemaVersion: 1, id: 'a', name: 'A', 'x-plan-code': 'S1' }).ok).toBe(true);
+    expect(validateProfile({ schemaVersion: 1, id: 'a', name: 'A', 'x-plan-code': 'S1' }).ok).toBe(
+      true,
+    );
   });
 
   it('names the exact place of each problem', () => {
-    const result = validateProfile({ schemaVersion: 1, id: 'a', name: 'A', runtimes: { php: { supported: 'yes', versions: [8.2] } } });
+    const result = validateProfile({
+      schemaVersion: 1,
+      id: 'a',
+      name: 'A',
+      runtimes: { php: { supported: 'yes', versions: [8.2] } },
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.issues.map((i) => i.path)).toEqual(expect.arrayContaining(['profile.runtimes.php.supported', 'profile.runtimes.php.versions[0]']));
+      expect(result.issues.map((i) => i.path)).toEqual(
+        expect.arrayContaining([
+          'profile.runtimes.php.supported',
+          'profile.runtimes.php.versions[0]',
+        ]),
+      );
     }
   });
 

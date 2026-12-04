@@ -2,7 +2,8 @@ import type { Inventory } from '../inventory/inventory.js';
 import { depthOf, extensionOf, relativeTo } from '../source/paths.js';
 
 /** Directories holding build output or published assets rather than source code. */
-const NON_SOURCE_SEGMENT = /^(dist|build|out|\.output|_site|public|static|storage|bower_components|assets)$/;
+const NON_SOURCE_SEGMENT =
+  /^(dist|build|out|\.output|_site|public|static|storage|bower_components|assets)$/;
 const MAX_SOURCE_FILE_BYTES = 512 * 1024;
 const MAX_FILES_PER_EXTENSION = 400;
 

@@ -1,8 +1,7 @@
 export type PathRejection = 'empty' | 'absolute' | 'traversal' | 'invalid';
 
 export type NormalizedPath =
-  | { ok: true; path: string; directory: boolean }
-  | { ok: false; reason: PathRejection };
+  { ok: true; path: string; directory: boolean } | { ok: false; reason: PathRejection };
 
 const MAX_PATH_LENGTH = 1024;
 const MAX_SEGMENT_LENGTH = 255;
@@ -74,7 +73,11 @@ export function depthOf(path: string): number {
  * directory, or against `webRoot` for root-relative references. Returns null when the reference
  * escapes the web root.
  */
-export function resolveReference(fromFile: string, reference: string, webRoot: string): string | null {
+export function resolveReference(
+  fromFile: string,
+  reference: string,
+  webRoot: string,
+): string | null {
   const base = reference.startsWith('/') ? webRoot : parentOf(fromFile);
   const segments = base === '' ? [] : base.split('/');
   const floor = webRoot === '' ? 0 : webRoot.split('/').length;

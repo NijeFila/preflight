@@ -2,7 +2,7 @@ import { openZipArchive } from '../archive/zip-reader.js';
 import { PreflightError, throwIfAborted } from '../errors.js';
 import type { Limits } from '../limits.js';
 import { normalizeEntryPath } from '../source/paths.js';
-import type { EntryKind, ProjectSource, SourceEntry } from '../source/source.js';
+import type { ProjectSource, SourceEntry } from '../source/source.js';
 import { createTreeSource, type TreeEntry } from '../source/tree.js';
 
 export interface FileWithPath {
@@ -20,7 +20,22 @@ export interface SelectedFiles {
 }
 
 /** Folder names never read in the browser, because they are large and generated. */
-const SKIPPED = new Set(['node_modules', '.git', '.svn', '.hg', 'bower_components', 'vendor', '.next', '.nuxt', '.svelte-kit', '.turbo', '.cache', '__pycache__', '.venv', '__MACOSX']);
+const SKIPPED = new Set([
+  'node_modules',
+  '.git',
+  '.svn',
+  '.hg',
+  'bower_components',
+  'vendor',
+  '.next',
+  '.nuxt',
+  '.svelte-kit',
+  '.turbo',
+  '.cache',
+  '__pycache__',
+  '.venv',
+  '__MACOSX',
+]);
 
 function skippedPrefix(path: string): string | null {
   const segments = path.split('/');
@@ -61,14 +76,19 @@ export function filesFromInput(list: ArrayLike<File>): SelectedFiles {
 }
 
 function readEntries(reader: FileSystemDirectoryReader): Promise<FileSystemEntry[]> {
-  return new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+  return new Promise((resolve, reject) => {
+    reader.readEntries(resolve, reject);
+  });
 }
 
 function entryFile(entry: FileSystemFileEntry): Promise<File> {
-  return new Promise((resolve, reject) => entry.file(resolve, reject));
+  return new Promise((resolve, reject) => {
+    entry.file(resolve, reject);
+  });
 }
 
-export type DropResult = { kind: 'files'; selection: SelectedFiles } | { kind: 'archive'; file: File } | { kind: 'empty' };
+export type DropResult =
+  { kind: 'files'; selection: SelectedFiles } | { kind: 'archive'; file: File } | { kind: 'empty' };
 
 /**
  * Reads what was dropped on the page. Must be called synchronously inside the `drop` event
@@ -89,8 +109,14 @@ export function readDrop(transfer: DataTransfer, signal?: AbortSignal): Promise<
   }
   return (async () => {
     const single = entries.length === 1 ? entries[0] : undefined;
-    if (single?.isFile && /\.zip$/i.test(single.name)) return { kind: 'archive', file: await entryFile(single as FileSystemFileEntry) };
-    if (entries.length === 0 && looseFiles.length === 1 && looseFiles[0] && /\.zip$/i.test(looseFiles[0].name)) {
+    if (single?.isFile && /\.zip$/i.test(single.name))
+      return { kind: 'archive', file: await entryFile(single as FileSystemFileEntry) };
+    if (
+      entries.length === 0 &&
+      looseFiles.length === 1 &&
+      looseFiles[0] &&
+      /\.zip$/i.test(looseFiles[0].name)
+    ) {
       return { kind: 'archive', file: looseFiles[0] };
     }
     const files: FileWithPath[] = [];
@@ -107,7 +133,11 @@ export function readDrop(transfer: DataTransfer, signal?: AbortSignal): Promise<
         return;
       }
       const reader = (entry as FileSystemDirectoryEntry).createReader();
-      for (let batch = await readEntries(reader); batch.length > 0; batch = await readEntries(reader)) {
+      for (
+        let batch = await readEntries(reader);
+        batch.length > 0;
+        batch = await readEntries(reader)
+      ) {
         for (const child of batch) await walk(child, path ? `${path}/${child.name}` : child.name);
       }
     };
@@ -135,17 +165,27 @@ export function sourceFromFiles(selection: SelectedFiles): ProjectSource {
     kind: 'files',
     name: selection.name,
     entries,
-    directories: selection.skipped.map((path) => normalizeEntryPath(path)).flatMap((n) => (n.ok ? [n.path] : [])),
+    directories: selection.skipped
+      .map((path) => normalizeEntryPath(path))
+      .flatMap((n) => (n.ok ? [n.path] : [])),
     read: async (blob, entry) => {
       const bytes = await readBlob(blob);
-      if (bytes.byteLength > entry.size) throw new PreflightError('input-unreadable', `"${entry.path}" changed after it was selected.`);
+      if (bytes.byteLength > entry.size)
+        throw new PreflightError(
+          'input-unreadable',
+          `"${entry.path}" changed after it was selected.`,
+        );
       return bytes;
     },
   });
 }
 
 /** A ZIP file chosen by the person, read in slices without loading the whole archive. */
-export function sourceFromZip(blob: Blob, name: string, options: { limits?: Partial<Limits> } = {}): Promise<ProjectSource> {
+export function sourceFromZip(
+  blob: Blob,
+  name: string,
+  options: { limits?: Partial<Limits> } = {},
+): Promise<ProjectSource> {
   return openZipArchive(
     {
       size: blob.size,
@@ -171,23 +211,20 @@ export function sourceFromDirectoryHandle(root: FileSystemDirectoryHandle): Proj
       const listing: SourceEntry[] = [];
       for await (const child of handle.values()) {
         const path = directory ? `${directory}/${child.name}` : child.name;
-        let kind: EntryKind = 'other';
-        let size = 0;
         if (child.kind === 'directory') {
-          kind = 'directory';
           directories.set(path, child);
+          listing.push({ name: child.name, kind: 'directory', size: 0 });
         } else {
-          kind = 'file';
           files.set(path, child);
-          size = (await child.getFile()).size;
+          listing.push({ name: child.name, kind: 'file', size: (await child.getFile()).size });
         }
-        listing.push({ name: child.name, kind, size });
       }
       return listing;
     },
     async read(path) {
       const handle = files.get(path);
-      if (!handle) throw new PreflightError('input-unreadable', `"${path}" is not a readable file.`);
+      if (!handle)
+        throw new PreflightError('input-unreadable', `"${path}" is not a readable file.`);
       return readBlob(await handle.getFile());
     },
   };
@@ -197,11 +234,15 @@ export function sourceFromDirectoryHandle(root: FileSystemDirectoryHandle): Proj
  * Limits for the current device. Phones and devices reporting little memory get smaller limits,
  * because a browser tab there is closed long before the desktop defaults are reached.
  */
-export function recommendedLimits(environment: Pick<Navigator, 'userAgent'> & { deviceMemory?: number } = globalThis.navigator): Partial<Limits> {
+export function recommendedLimits(
+  environment: Pick<Navigator, 'userAgent'> & { deviceMemory?: number } = globalThis.navigator,
+): Partial<Limits> {
   const MB = 1024 * 1024;
   const memory = environment.deviceMemory;
   const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(environment.userAgent);
-  if (memory !== undefined && memory <= 2) return { maxArchiveBytes: 50 * MB, maxTotalBytes: 150 * MB, maxFiles: 10_000 };
-  if (mobile || (memory !== undefined && memory <= 4)) return { maxArchiveBytes: 100 * MB, maxTotalBytes: 200 * MB, maxFiles: 15_000 };
+  if (memory !== undefined && memory <= 2)
+    return { maxArchiveBytes: 50 * MB, maxTotalBytes: 150 * MB, maxFiles: 10_000 };
+  if (mobile || (memory !== undefined && memory <= 4))
+    return { maxArchiveBytes: 100 * MB, maxTotalBytes: 200 * MB, maxFiles: 15_000 };
   return {};
 }

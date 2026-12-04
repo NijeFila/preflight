@@ -13,13 +13,49 @@ interface Expectation {
 const CASES: Expectation[] = [
   { fixture: 'static-html', primary: 'static-html', execution: 'none', category: 'static' },
   { fixture: 'build-output', primary: 'static-html', execution: 'none', category: 'static' },
-  { fixture: 'react-vite', primary: 'react', execution: 'none', category: 'static', output: 'dist' },
-  { fixture: 'vue-cli-hash', primary: 'vue', execution: 'none', category: 'static', output: 'dist' },
-  { fixture: 'angular', primary: 'angular', execution: 'none', category: 'static', output: 'dist/storefront/browser' },
+  {
+    fixture: 'react-vite',
+    primary: 'react',
+    execution: 'none',
+    category: 'static',
+    output: 'dist',
+  },
+  {
+    fixture: 'vue-cli-hash',
+    primary: 'vue',
+    execution: 'none',
+    category: 'static',
+    output: 'dist',
+  },
+  {
+    fixture: 'angular',
+    primary: 'angular',
+    execution: 'none',
+    category: 'static',
+    output: 'dist/storefront/browser',
+  },
   { fixture: 'astro', primary: 'astro', execution: 'none', category: 'static', output: 'dist' },
-  { fixture: 'sveltekit-static', primary: 'sveltekit', execution: 'none', category: 'static', output: 'build' },
-  { fixture: 'nextjs-static-export', primary: 'nextjs', execution: 'none', category: 'static', output: 'out' },
-  { fixture: 'eleventy', primary: 'eleventy', execution: 'none', category: 'static', output: '_site' },
+  {
+    fixture: 'sveltekit-static',
+    primary: 'sveltekit',
+    execution: 'none',
+    category: 'static',
+    output: 'build',
+  },
+  {
+    fixture: 'nextjs-static-export',
+    primary: 'nextjs',
+    execution: 'none',
+    category: 'static',
+    output: 'out',
+  },
+  {
+    fixture: 'eleventy',
+    primary: 'eleventy',
+    execution: 'none',
+    category: 'static',
+    output: '_site',
+  },
   { fixture: 'hugo', primary: 'hugo', execution: 'none', category: 'static', output: 'public' },
   { fixture: 'jekyll', primary: 'jekyll', execution: 'none', category: 'static', output: '_site' },
   { fixture: 'nextjs-runtime', primary: 'nextjs', execution: 'persistent', category: 'node' },
@@ -88,12 +124,25 @@ describe('framework detection and hosting category', () => {
 describe('runtime and deployment facts', () => {
   it('separates build-time Node from request-time PHP in Laravel', async () => {
     const app = appAt(await analyzeFixture('laravel'));
-    expect(app.runtimes).toContainEqual(expect.objectContaining({ runtime: 'php', phase: 'runtime', range: '^8.2' }));
-    expect(app.runtimes).toContainEqual(expect.objectContaining({ runtime: 'node', phase: 'build' }));
+    expect(app.runtimes).toContainEqual(
+      expect.objectContaining({ runtime: 'php', phase: 'runtime', range: '^8.2' }),
+    );
+    expect(app.runtimes).toContainEqual(
+      expect.objectContaining({ runtime: 'node', phase: 'build' }),
+    );
     expect(app.webRoot).toBe('public');
     const kinds = app.requirements.map((r) => r.kind);
-    expect(kinds).toEqual(expect.arrayContaining(['scheduled-tasks', 'background-workers', 'url-rewrites', 'writable-storage']));
-    expect(app.requirements.filter((r) => r.kind === 'php-extension').map((r) => r.extension)).toContain('mbstring');
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        'scheduled-tasks',
+        'background-workers',
+        'url-rewrites',
+        'writable-storage',
+      ]),
+    );
+    expect(
+      app.requirements.filter((r) => r.kind === 'php-extension').map((r) => r.extension),
+    ).toContain('mbstring');
   });
 
   it('reads the WordPress version and its database', async () => {
@@ -105,7 +154,9 @@ describe('runtime and deployment facts', () => {
   it('lists the server features that block a static Next.js export', async () => {
     const app = appAt(await analyzeFixture('nextjs-runtime'));
     const kinds = new Set(app.routing.serverRoutes.map((r) => r.kind));
-    expect([...kinds]).toEqual(expect.arrayContaining(['route-handler', 'server-action', 'middleware']));
+    expect([...kinds]).toEqual(
+      expect.arrayContaining(['route-handler', 'server-action', 'middleware']),
+    );
     expect(app.static.status).toBe('not-possible');
     expect(app.environment.variables.map((v) => v.name)).toContain('DATABASE_URL');
   });
@@ -115,7 +166,9 @@ describe('runtime and deployment facts', () => {
     const kinds = app.requirements.map((r) => r.kind);
     expect(kinds).toEqual(expect.arrayContaining(['websockets', 'background-workers']));
     expect(app.services.map((s) => s.engine).sort()).toEqual(['postgresql', 'redis']);
-    expect(app.runtimes).toContainEqual(expect.objectContaining({ runtime: 'python', range: '>=3.11' }));
+    expect(app.runtimes).toContainEqual(
+      expect.objectContaining({ runtime: 'python', range: '>=3.11' }),
+    );
   });
 
   it('uses the compiler as the build runtime for Go and Rust', async () => {

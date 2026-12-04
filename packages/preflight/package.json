@@ -39,6 +39,10 @@
       "types": "./dist/browser/index.d.ts",
       "default": "./dist/browser/index.js"
     },
+    "./cli": {
+      "types": "./dist/cli/run.d.ts",
+      "default": "./dist/cli/run.js"
+    },
     "./schemas/*": "./schemas/*",
     "./package.json": "./package.json"
   },

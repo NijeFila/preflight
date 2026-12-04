@@ -14,7 +14,8 @@ import {
   type InspectorInput,
 } from './inspection.js';
 
-const ROUTE_METHOD = /export\s+(?:async\s+)?function\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|export\s+const\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s*=/g;
+const ROUTE_METHOD =
+  /export\s+(?:async\s+)?function\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|export\s+const\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s*=/g;
 const USE_SERVER = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use server['"]/;
 const INLINE_USE_SERVER = /\{\s*['"]use server['"]/;
 const DYNAMIC_API = /from\s+['"]next\/headers['"]/;
@@ -37,17 +38,23 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
   const { context, root } = input;
   const config = await readJsConfig(input, configFiles('next.config'));
   const text = config?.text ?? '';
-  const configEvidence = (detail: string): Evidence[] => (config ? [{ kind: 'setting', path: config.path, detail }] : []);
+  const configEvidence = (detail: string): Evidence[] =>
+    config ? [{ kind: 'setting', path: config.path, detail }] : [];
 
   const outputMatch = /\boutput\s*:\s*(['"])(export|standalone)\1/.exec(text);
   const output = outputMatch?.[2] ?? (/\boutput\s*:/.test(text) ? 'computed' : null);
-  const imagesUnoptimized = /\bunoptimized\s*:\s*true/.test(text) || /\bloader(File)?\s*:/.test(text);
+  const imagesUnoptimized =
+    /\bunoptimized\s*:\s*true/.test(text) || /\bloader(File)?\s*:/.test(text);
   const distDir = /\bdistDir\s*:\s*(['"])([^'"]+)\1/.exec(text)?.[2];
 
   const blockers: ServerRoute[] = [];
   const changes = inspection.static.changes;
-  const appDirs = ['app', 'src/app'].filter((dir) => context.inventory.directories.has(relative(input, dir)));
-  const pagesDirs = ['pages', 'src/pages'].filter((dir) => context.inventory.directories.has(relative(input, dir)));
+  const appDirs = ['app', 'src/app'].filter((dir) =>
+    context.inventory.directories.has(relative(input, dir)),
+  );
+  const pagesDirs = ['pages', 'src/pages'].filter((dir) =>
+    context.inventory.directories.has(relative(input, dir)),
+  );
   const sources = input.files.source(JS_SOURCE_EXTENSIONS);
   const inDirs = (dirs: string[], path: string): boolean =>
     dirs.some((dir) => relativeTo(path, relative(input, dir)) !== null);
@@ -79,7 +86,10 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
         const writes = methods.filter((m) => m !== 'GET' && m !== 'HEAD');
         if (writes.length > 0) {
           blockers.push({ kind: 'route-handler', path, detail: writes.join(', ') });
-        } else if (!FORCE_STATIC.test(textOfFile) && /\brequest\b|\bheaders\(\)|\bcookies\(\)/.test(textOfFile)) {
+        } else if (
+          !FORCE_STATIC.test(textOfFile) &&
+          /\brequest\b|\bheaders\(\)|\bcookies\(\)/.test(textOfFile)
+        ) {
           blockers.push({ kind: 'route-handler', path, detail: 'GET (reads the request)' });
         }
         continue;
@@ -87,7 +97,10 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
       if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile)) {
         blockers.push({ kind: 'server-action', path });
       }
-      if (FORCE_DYNAMIC.test(textOfFile) || (/\b(cookies|headers|draftMode)\s*\(/.test(textOfFile) && DYNAMIC_API.test(textOfFile))) {
+      if (
+        FORCE_DYNAMIC.test(textOfFile) ||
+        (/\b(cookies|headers|draftMode)\s*\(/.test(textOfFile) && DYNAMIC_API.test(textOfFile))
+      ) {
         blockers.push({ kind: 'server-rendered-page', path });
       }
       if (REVALIDATE.test(textOfFile)) blockers.push({ kind: 'incremental-regeneration', path });
@@ -101,7 +114,8 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
         blockers.push({ kind: 'api-route', path });
         continue;
       }
-      if (GET_SERVER_SIDE_PROPS.test(textOfFile)) blockers.push({ kind: 'server-rendered-page', path });
+      if (GET_SERVER_SIDE_PROPS.test(textOfFile))
+        blockers.push({ kind: 'server-rendered-page', path });
       if (/getStaticProps/.test(textOfFile) && REVALIDATE.test(textOfFile)) {
         blockers.push({ kind: 'incremental-regeneration', path });
       }
@@ -114,10 +128,16 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
   if (/\bi18n\s*:\s*\{/.test(text) && config) {
     blockers.push({ kind: 'server-rendered-page', path: config.path, detail: 'i18n routing' });
   }
-  const customServer = hasFramework(input.detection, 'express') || hasFramework(input.detection, 'fastify');
+  const customServer =
+    hasFramework(input.detection, 'express') || hasFramework(input.detection, 'fastify');
   if (customServer) {
     const start = input.manifests.npm?.scripts.start ?? '';
-    if (/^node\s/.test(start)) blockers.push({ kind: 'server-function', path: input.manifests.npm?.file ?? '', detail: `custom server: ${start}` });
+    if (/^node\s/.test(start))
+      blockers.push({
+        kind: 'server-function',
+        path: input.manifests.npm?.file ?? '',
+        detail: `custom server: ${start}`,
+      });
   }
 
   inspection.routing.serverRoutes.push(...blockers);
@@ -126,8 +146,16 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
   inspection.build.command = buildScript(input) ?? 'next build';
 
   for (const segment of dynamicSegmentsWithoutParams) {
-    if (![...dynamicSegmentsWithParams].some((dir) => relativeTo(segment, dir) !== null || relativeTo(dir, segment) !== null)) {
-      changes.push(explain('next.change.generate-static-params', { path: segment }, [{ kind: 'directory', path: segment }]));
+    if (
+      ![...dynamicSegmentsWithParams].some(
+        (dir) => relativeTo(segment, dir) !== null || relativeTo(dir, segment) !== null,
+      )
+    ) {
+      changes.push(
+        explain('next.change.generate-static-params', { path: segment }, [
+          { kind: 'directory', path: segment },
+        ]),
+      );
     }
   }
   if (usesNextImage && !imagesUnoptimized) {
@@ -148,18 +176,36 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
   if (output === 'export') {
     inspection.build.outputDir = relative(input, distDir ?? 'out');
     inspection.build.artifact = await describeArtifact(context, inspection.build.outputDir);
-    setServer(inspection, 'none', 'confirmed', 'next.server.export', {}, configEvidence("output: 'export'"));
-    inspection.static.status = blockers.length > 0 ? 'after-changes' : changes.length > 0 ? 'after-changes' : 'after-build';
+    setServer(
+      inspection,
+      'none',
+      'confirmed',
+      'next.server.export',
+      {},
+      configEvidence("output: 'export'"),
+    );
+    inspection.static.status =
+      blockers.length > 0 ? 'after-changes' : changes.length > 0 ? 'after-changes' : 'after-build';
     inspection.static.blockers.push(...blockerExplanations);
     return;
   }
 
   inspection.build.outputDir = relative(input, distDir ?? '.next');
-  inspection.server.startCommand = input.manifests.npm?.scripts.start !== undefined ? `${input.run} start` : 'next start';
+  inspection.server.startCommand =
+    input.manifests.npm?.scripts.start !== undefined ? `${input.run} start` : 'next start';
   if (output === 'standalone') {
-    setServer(inspection, 'persistent', 'confirmed', 'next.server.standalone', {}, configEvidence("output: 'standalone'"));
+    setServer(
+      inspection,
+      'persistent',
+      'confirmed',
+      'next.server.standalone',
+      {},
+      configEvidence("output: 'standalone'"),
+    );
   } else if (blockers.length > 0) {
-    setServer(inspection, 'persistent', 'confirmed', 'next.server.features', { count: blockers.length });
+    setServer(inspection, 'persistent', 'confirmed', 'next.server.features', {
+      count: blockers.length,
+    });
   } else {
     setServer(inspection, 'persistent', 'likely', 'next.server.default');
   }
@@ -169,7 +215,9 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
     inspection.static.blockers.push(...blockerExplanations);
   } else if (output === 'computed') {
     inspection.static.status = 'unknown';
-    inspection.static.changes.push(explain('next.change.output-computed', {}, configEvidence('output')));
+    inspection.static.changes.push(
+      explain('next.change.output-computed', {}, configEvidence('output')),
+    );
   } else {
     inspection.static.status = 'after-changes';
     changes.unshift(explain('next.change.enable-export', {}, configEvidence('output')));

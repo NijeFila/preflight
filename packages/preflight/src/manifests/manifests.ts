@@ -94,7 +94,11 @@ export interface ManifestFacts {
 
 const key = (ecosystem: Ecosystem, name: string): string => `${ecosystem}:${name}`;
 
-export function getDependency(facts: ManifestFacts, ecosystem: Ecosystem, name: string): Dependency | undefined {
+export function getDependency(
+  facts: ManifestFacts,
+  ecosystem: Ecosystem,
+  name: string,
+): Dependency | undefined {
   return facts.dependencies.get(key(ecosystem, normalizeName(ecosystem, name)));
 }
 
@@ -119,10 +123,18 @@ function stringRecord(value: unknown): Record<string, string> {
   return result;
 }
 
-export const COMPOSE_FILES = ['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'];
+export const COMPOSE_FILES = [
+  'compose.yaml',
+  'compose.yml',
+  'docker-compose.yml',
+  'docker-compose.yaml',
+];
 export const DOCKER_FILES = ['Dockerfile', 'Containerfile', 'dockerfile'];
 
-export async function readManifests(context: AnalysisContext, root: string): Promise<ManifestFacts> {
+export async function readManifests(
+  context: AnalysisContext,
+  root: string,
+): Promise<ManifestFacts> {
   const facts: ManifestFacts = {
     root,
     dependencies: new Map(),
@@ -141,7 +153,13 @@ export async function readManifests(context: AnalysisContext, root: string): Pro
     const existing = facts.dependencies.get(key(ecosystem, normalized));
     // A runtime declaration wins over a development one for the same package.
     if (existing && !existing.dev) return;
-    facts.dependencies.set(key(ecosystem, normalized), { name, version, dev, file, ...(extras?.length ? { extras } : {}) });
+    facts.dependencies.set(key(ecosystem, normalized), {
+      name,
+      version,
+      dev,
+      file,
+      ...(extras?.length ? { extras } : {}),
+    });
   };
   const has = (name: string): boolean => context.inventory.hasFile(joinPath(root, name));
 
@@ -157,9 +175,21 @@ export async function readManifests(context: AnalysisContext, root: string): Pro
   return facts;
 }
 
-type Add = (ecosystem: Ecosystem, name: string, version: string, dev: boolean, file: string, extras?: string[]) => void;
+type Add = (
+  ecosystem: Ecosystem,
+  name: string,
+  version: string,
+  dev: boolean,
+  file: string,
+  extras?: string[],
+) => void;
 
-async function readPackageJson(context: AnalysisContext, root: string, facts: ManifestFacts, add: Add): Promise<void> {
+async function readPackageJson(
+  context: AnalysisContext,
+  root: string,
+  facts: ManifestFacts,
+  add: Add,
+): Promise<void> {
   const file = joinPath(root, 'package.json');
   if (!context.inventory.hasFile(file)) return;
   const json = await context.readJson(file);
@@ -173,7 +203,8 @@ async function readPackageJson(context: AnalysisContext, root: string, facts: Ma
     ['optionalDependencies', false],
     ['devDependencies', true],
   ] as const) {
-    for (const [name, version] of Object.entries(stringRecord(json[field]))) add('npm', name, version, dev, file);
+    for (const [name, version] of Object.entries(stringRecord(json[field])))
+      add('npm', name, version, dev, file);
   }
   const workspaces = Array.isArray(json.workspaces)
     ? json.workspaces
@@ -194,7 +225,12 @@ async function readPackageJson(context: AnalysisContext, root: string, facts: Ma
   };
 }
 
-async function readComposer(context: AnalysisContext, root: string, facts: ManifestFacts, add: Add): Promise<void> {
+async function readComposer(
+  context: AnalysisContext,
+  root: string,
+  facts: ManifestFacts,
+  add: Add,
+): Promise<void> {
   const file = joinPath(root, 'composer.json');
   if (!context.inventory.hasFile(file)) return;
   const json = await context.readJson(file);
@@ -251,7 +287,12 @@ async function readPython(
     }
   }
 
-  for (const name of ['requirements.txt', 'requirements/base.txt', 'requirements/production.txt', 'requirements/prod.txt']) {
+  for (const name of [
+    'requirements.txt',
+    'requirements/base.txt',
+    'requirements/production.txt',
+    'requirements/prod.txt',
+  ]) {
     if (!has(name)) continue;
     const file = joinPath(root, name);
     const text = await context.readText(file);
@@ -325,16 +366,26 @@ function readPoetrySection(
 }
 
 /** `uvicorn[standard]>=0.30` → `{ name: 'uvicorn', version: '>=0.30' }`. */
-export function parseRequirement(line: string): { name: string; version: string; extras: string[] } | null {
+export function parseRequirement(
+  line: string,
+): { name: string; version: string; extras: string[] } | null {
   const trimmed = line.trim();
   if (trimmed === '' || trimmed.startsWith('-') || trimmed.includes('://')) return null;
   const match = /^([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[([^\]]*)\])?\s*([^;]*)/.exec(trimmed);
   if (!match?.[1]) return null;
-  const extras = (match[2] ?? '').split(',').map((extra) => extra.trim().toLowerCase()).filter(Boolean);
+  const extras = (match[2] ?? '')
+    .split(',')
+    .map((extra) => extra.trim().toLowerCase())
+    .filter(Boolean);
   return { name: match[1], version: (match[3] ?? '').trim(), extras };
 }
 
-async function readGoMod(context: AnalysisContext, root: string, facts: ManifestFacts, add: Add): Promise<void> {
+async function readGoMod(
+  context: AnalysisContext,
+  root: string,
+  facts: ManifestFacts,
+  add: Add,
+): Promise<void> {
   const file = joinPath(root, 'go.mod');
   if (!context.inventory.hasFile(file)) return;
   const text = await context.readText(file);
@@ -345,8 +396,10 @@ async function readGoMod(context: AnalysisContext, root: string, facts: Manifest
   const clean = text.replace(/\/\/.*$/gm, '');
   const goVersion = /^go\s+(\d+\.\d+(?:\.\d+)?)\s*$/m.exec(clean)?.[1] ?? null;
   const requireLines: string[] = [];
-  for (const block of clean.matchAll(/^require\s*\(([\s\S]*?)^\)/gm)) requireLines.push(...(block[1] ?? '').split('\n'));
-  for (const single of clean.matchAll(/^require\s+([^\s(]+\s+\S+)\s*$/gm)) requireLines.push(single[1] ?? '');
+  for (const block of clean.matchAll(/^require\s*\(([\s\S]*?)^\)/gm))
+    requireLines.push(...(block[1] ?? '').split('\n'));
+  for (const single of clean.matchAll(/^require\s+([^\s(]+\s+\S+)\s*$/gm))
+    requireLines.push(single[1] ?? '');
   for (const line of requireLines) {
     const match = /^\s*(\S+)\s+(\S+)/.exec(line);
     if (match?.[1] && match[2]) add('go', match[1], match[2], false, file);
@@ -354,7 +407,12 @@ async function readGoMod(context: AnalysisContext, root: string, facts: Manifest
   facts.go = { file, goVersion };
 }
 
-async function readCargo(context: AnalysisContext, root: string, facts: ManifestFacts, add: Add): Promise<void> {
+async function readCargo(
+  context: AnalysisContext,
+  root: string,
+  facts: ManifestFacts,
+  add: Add,
+): Promise<void> {
   const file = joinPath(root, 'Cargo.toml');
   if (!context.inventory.hasFile(file)) return;
   const text = await context.readText(file);
@@ -383,7 +441,12 @@ async function readCargo(context: AnalysisContext, root: string, facts: Manifest
   facts.cargo = { file, rustVersion: unquote(toml.values.get('package.rust-version')) ?? null };
 }
 
-async function readGemfile(context: AnalysisContext, root: string, facts: ManifestFacts, add: Add): Promise<void> {
+async function readGemfile(
+  context: AnalysisContext,
+  root: string,
+  facts: ManifestFacts,
+  add: Add,
+): Promise<void> {
   const file = joinPath(root, 'Gemfile');
   if (!context.inventory.hasFile(file)) return;
   const text = await context.readText(file);
@@ -395,7 +458,11 @@ async function readGemfile(context: AnalysisContext, root: string, facts: Manife
   facts.ruby = { file, version: /^\s*ruby\s+["']([^"']+)["']/m.exec(clean)?.[1] ?? null };
 }
 
-async function readDocker(context: AnalysisContext, root: string, facts: ManifestFacts): Promise<void> {
+async function readDocker(
+  context: AnalysisContext,
+  root: string,
+  facts: ManifestFacts,
+): Promise<void> {
   const dockerfilePath = context.inventory.firstFile(root, DOCKER_FILES);
   if (dockerfilePath) {
     const text = await context.readText(dockerfilePath);

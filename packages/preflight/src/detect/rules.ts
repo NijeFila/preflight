@@ -12,8 +12,20 @@ export type Signal =
   | { type: 'file'; paths: readonly string[]; strength: Strength }
   | { type: 'directory'; paths: readonly string[]; strength: Strength }
   | { type: 'script'; pattern: RegExp; strength: Strength }
-  | { type: 'content'; paths: readonly string[]; pattern: RegExp; label: string; strength: Strength }
-  | { type: 'code'; extensions: readonly string[]; pattern: RegExp; label: string; strength: Strength };
+  | {
+      type: 'content';
+      paths: readonly string[];
+      pattern: RegExp;
+      label: string;
+      strength: Strength;
+    }
+  | {
+      type: 'code';
+      extensions: readonly string[];
+      pattern: RegExp;
+      label: string;
+      strength: Strength;
+    };
 
 export interface FrameworkRule {
   id: FrameworkId;
@@ -26,7 +38,11 @@ export interface FrameworkRule {
   version?: { ecosystem: Ecosystem; name: string };
 }
 
-const dep = (ecosystem: Ecosystem, names: string | string[], strength: Strength = 'strong'): Signal => ({
+const dep = (
+  ecosystem: Ecosystem,
+  names: string | string[],
+  strength: Strength = 'strong',
+): Signal => ({
   type: 'dependency',
   ecosystem,
   names: Array.isArray(names) ? names : [names],
@@ -42,15 +58,29 @@ const dir = (paths: string | string[], strength: Strength = 'supporting'): Signa
   paths: Array.isArray(paths) ? paths : [paths],
   strength,
 });
-const script = (pattern: RegExp, strength: Strength = 'supporting'): Signal => ({ type: 'script', pattern, strength });
-const content = (paths: string | string[], pattern: RegExp, label: string, strength: Strength = 'strong'): Signal => ({
+const script = (pattern: RegExp, strength: Strength = 'supporting'): Signal => ({
+  type: 'script',
+  pattern,
+  strength,
+});
+const content = (
+  paths: string | string[],
+  pattern: RegExp,
+  label: string,
+  strength: Strength = 'strong',
+): Signal => ({
   type: 'content',
   paths: Array.isArray(paths) ? paths : [paths],
   pattern,
   label,
   strength,
 });
-const code = (extensions: string[], pattern: RegExp, label: string, strength: Strength = 'supporting'): Signal => ({
+const code = (
+  extensions: string[],
+  pattern: RegExp,
+  label: string,
+  strength: Strength = 'supporting',
+): Signal => ({
   type: 'code',
   extensions,
   pattern,
@@ -58,7 +88,8 @@ const code = (extensions: string[], pattern: RegExp, label: string, strength: St
   strength,
 });
 
-const configFiles = (base: string, extensions: string[]): string[] => extensions.map((ext) => `${base}.${ext}`);
+const configFiles = (base: string, extensions: string[]): string[] =>
+  extensions.map((ext) => `${base}.${ext}`);
 const JS = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts'];
 const JS_SOURCE = ['js', 'mjs', 'cjs', 'ts', 'mts', 'cts', 'jsx', 'tsx'];
 
@@ -94,7 +125,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     role: 'meta-framework',
     signals: [
       dep('npm', '@sveltejs/kit'),
-      content(configFiles('svelte.config', JS), /@sveltejs\/(kit|adapter-)/, 'svelte.config imports SvelteKit'),
+      content(
+        configFiles('svelte.config', JS),
+        /@sveltejs\/(kit|adapter-)/,
+        'svelte.config imports SvelteKit',
+      ),
       dir('src/routes'),
     ],
     supersedes: ['svelte', 'vite'],
@@ -112,7 +147,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'gatsby',
     name: 'Gatsby',
     role: 'meta-framework',
-    signals: [dep('npm', 'gatsby'), file(configFiles('gatsby-config', JS)), script(/\bgatsby\s+(build|develop)\b/)],
+    signals: [
+      dep('npm', 'gatsby'),
+      file(configFiles('gatsby-config', JS)),
+      script(/\bgatsby\s+(build|develop)\b/),
+    ],
     supersedes: ['react'],
     version: { ecosystem: 'npm', name: 'gatsby' },
   },
@@ -130,7 +169,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     signals: [
       dep('npm', 'react'),
       dep('npm', 'react-dom', 'supporting'),
-      code(['jsx', 'tsx', 'js', 'ts'], /from\s+['"]react['"]|require\(\s*['"]react['"]\s*\)/, 'imports react'),
+      code(
+        ['jsx', 'tsx', 'js', 'ts'],
+        /from\s+['"]react['"]|require\(\s*['"]react['"]\s*\)/,
+        'imports react',
+      ),
     ],
     version: { ecosystem: 'npm', name: 'react' },
   },
@@ -160,7 +203,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'vite',
     name: 'Vite',
     role: 'build-tool',
-    signals: [dep('npm', 'vite'), file(configFiles('vite.config', JS)), script(/(^|[\s&;])vite(\s+build)?(\s|$)/)],
+    signals: [
+      dep('npm', 'vite'),
+      file(configFiles('vite.config', JS)),
+      script(/(^|[\s&;])vite(\s+build)?(\s|$)/),
+    ],
     version: { ecosystem: 'npm', name: 'vite' },
   },
   {
@@ -174,7 +221,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'vue-cli',
     name: 'Vue CLI',
     role: 'build-tool',
-    signals: [dep('npm', '@vue/cli-service'), file('vue.config.js', 'supporting'), script(/\bvue-cli-service\s+build\b/)],
+    signals: [
+      dep('npm', '@vue/cli-service'),
+      file('vue.config.js', 'supporting'),
+      script(/\bvue-cli-service\s+build\b/),
+    ],
     version: { ecosystem: 'npm', name: '@vue/cli-service' },
   },
   {
@@ -193,7 +244,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'jekyll',
     name: 'Jekyll',
     role: 'static-site-generator',
-    signals: [dep('gem', ['jekyll', 'github-pages']), file('_config.yml', 'supporting'), dir(['_posts', '_layouts'])],
+    signals: [
+      dep('gem', ['jekyll', 'github-pages']),
+      file('_config.yml', 'supporting'),
+      dir(['_posts', '_layouts']),
+    ],
     version: { ecosystem: 'gem', name: 'jekyll' },
   },
   {
@@ -202,7 +257,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     role: 'static-site-generator',
     signals: [
       dep('npm', '@11ty/eleventy'),
-      file(['.eleventy.js', '.eleventy.cjs', ...configFiles('eleventy.config', ['js', 'mjs', 'cjs', 'ts'])]),
+      file([
+        '.eleventy.js',
+        '.eleventy.cjs',
+        ...configFiles('eleventy.config', ['js', 'mjs', 'cjs', 'ts']),
+      ]),
       script(/\beleventy\b/),
     ],
     version: { ecosystem: 'npm', name: '@11ty/eleventy' },
@@ -223,7 +282,11 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'laravel',
     name: 'Laravel',
     role: 'backend',
-    signals: [dep('composer', 'laravel/framework'), file('artisan'), file('bootstrap/app.php', 'supporting')],
+    signals: [
+      dep('composer', 'laravel/framework'),
+      file('artisan'),
+      file('bootstrap/app.php', 'supporting'),
+    ],
     supersedes: ['php', 'symfony'],
     version: { ecosystem: 'composer', name: 'laravel/framework' },
   },
@@ -243,13 +306,21 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'php',
     name: 'PHP',
     role: 'language',
-    signals: [file(['index.php', 'public/index.php']), file('composer.json', 'supporting'), code(['php'], /<\?php/, 'PHP source files')],
+    signals: [
+      file(['index.php', 'public/index.php']),
+      file('composer.json', 'supporting'),
+      code(['php'], /<\?php/, 'PHP source files'),
+    ],
   },
   {
     id: 'nestjs',
     name: 'NestJS',
     role: 'backend',
-    signals: [dep('npm', '@nestjs/core'), file('nest-cli.json'), code(JS_SOURCE, /NestFactory\.create/, 'NestFactory bootstrap')],
+    signals: [
+      dep('npm', '@nestjs/core'),
+      file('nest-cli.json'),
+      code(JS_SOURCE, /NestFactory\.create/, 'NestFactory bootstrap'),
+    ],
     supersedes: ['express', 'fastify', 'node-http'],
     version: { ecosystem: 'npm', name: '@nestjs/core' },
   },
@@ -257,7 +328,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'express',
     name: 'Express',
     role: 'backend',
-    signals: [dep('npm', 'express'), code(JS_SOURCE, /\bexpress\s*\(\s*\)/, 'creates an Express app', 'strong')],
+    signals: [
+      dep('npm', 'express'),
+      code(JS_SOURCE, /\bexpress\s*\(\s*\)/, 'creates an Express app', 'strong'),
+    ],
     supersedes: ['node-http'],
     version: { ecosystem: 'npm', name: 'express' },
   },
@@ -265,7 +339,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'fastify',
     name: 'Fastify',
     role: 'backend',
-    signals: [dep('npm', 'fastify'), code(JS_SOURCE, /\b[Ff]astify\s*\(/, 'creates a Fastify server', 'strong')],
+    signals: [
+      dep('npm', 'fastify'),
+      code(JS_SOURCE, /\b[Ff]astify\s*\(/, 'creates a Fastify server', 'strong'),
+    ],
     supersedes: ['node-http'],
     version: { ecosystem: 'npm', name: 'fastify' },
   },
@@ -281,7 +358,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'hono',
     name: 'Hono',
     role: 'backend',
-    signals: [dep('npm', 'hono'), code(JS_SOURCE, /new\s+Hono\s*\(/, 'creates a Hono app', 'strong')],
+    signals: [
+      dep('npm', 'hono'),
+      code(JS_SOURCE, /new\s+Hono\s*\(/, 'creates a Hono app', 'strong'),
+    ],
     supersedes: ['node-http'],
     version: { ecosystem: 'npm', name: 'hono' },
   },
@@ -290,7 +370,12 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     name: 'Node.js HTTP server',
     role: 'backend',
     signals: [
-      code(JS_SOURCE, /\b(?:http|https)\.createServer\s*\(|\bcreateServer\s*\(\s*(?:async\s*)?\(?\s*req/, 'starts an HTTP server', 'strong'),
+      code(
+        JS_SOURCE,
+        /\b(?:http|https)\.createServer\s*\(|\bcreateServer\s*\(\s*(?:async\s*)?\(?\s*req/,
+        'starts an HTTP server',
+        'strong',
+      ),
       script(/^node\s+\S+/),
     ],
   },
@@ -298,7 +383,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'django',
     name: 'Django',
     role: 'backend',
-    signals: [dep('pypi', 'django'), content('manage.py', /DJANGO_SETTINGS_MODULE/, 'manage.py sets DJANGO_SETTINGS_MODULE')],
+    signals: [
+      dep('pypi', 'django'),
+      content('manage.py', /DJANGO_SETTINGS_MODULE/, 'manage.py sets DJANGO_SETTINGS_MODULE'),
+    ],
     supersedes: ['python'],
     version: { ecosystem: 'pypi', name: 'django' },
   },
@@ -306,7 +394,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'flask',
     name: 'Flask',
     role: 'backend',
-    signals: [dep('pypi', 'flask'), code(['py'], /\bFlask\s*\(\s*__name__/, 'creates a Flask app', 'strong')],
+    signals: [
+      dep('pypi', 'flask'),
+      code(['py'], /\bFlask\s*\(\s*__name__/, 'creates a Flask app', 'strong'),
+    ],
     supersedes: ['python'],
     version: { ecosystem: 'pypi', name: 'flask' },
   },
@@ -314,7 +405,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'fastapi',
     name: 'FastAPI',
     role: 'backend',
-    signals: [dep('pypi', 'fastapi'), code(['py'], /\bFastAPI\s*\(/, 'creates a FastAPI app', 'strong')],
+    signals: [
+      dep('pypi', 'fastapi'),
+      code(['py'], /\bFastAPI\s*\(/, 'creates a FastAPI app', 'strong'),
+    ],
     supersedes: ['python'],
     version: { ecosystem: 'pypi', name: 'fastapi' },
   },
@@ -322,41 +416,59 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'python',
     name: 'Python',
     role: 'language',
-    signals: [file(['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py']), code(['py'], /\S/, 'Python source files')],
+    signals: [
+      file(['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py']),
+      code(['py'], /\S/, 'Python source files'),
+    ],
   },
   {
     id: 'gin',
     name: 'Gin',
     role: 'backend',
-    signals: [dep('go', 'github.com/gin-gonic/gin'), code(['go'], /\bgin\.(Default|New)\(\)/, 'creates a Gin router')],
+    signals: [
+      dep('go', 'github.com/gin-gonic/gin'),
+      code(['go'], /\bgin\.(Default|New)\(\)/, 'creates a Gin router'),
+    ],
     supersedes: ['go-http'],
   },
   {
     id: 'echo',
     name: 'Echo',
     role: 'backend',
-    signals: [dep('go', ['github.com/labstack/echo/v4', 'github.com/labstack/echo']), code(['go'], /\becho\.New\(\)/, 'creates an Echo server')],
+    signals: [
+      dep('go', ['github.com/labstack/echo/v4', 'github.com/labstack/echo']),
+      code(['go'], /\becho\.New\(\)/, 'creates an Echo server'),
+    ],
     supersedes: ['go-http'],
   },
   {
     id: 'fiber',
     name: 'Fiber',
     role: 'backend',
-    signals: [dep('go', ['github.com/gofiber/fiber/v2', 'github.com/gofiber/fiber/v3']), code(['go'], /\bfiber\.New\(/, 'creates a Fiber app')],
+    signals: [
+      dep('go', ['github.com/gofiber/fiber/v2', 'github.com/gofiber/fiber/v3']),
+      code(['go'], /\bfiber\.New\(/, 'creates a Fiber app'),
+    ],
     supersedes: ['go-http'],
   },
   {
     id: 'chi',
     name: 'chi',
     role: 'backend',
-    signals: [dep('go', ['github.com/go-chi/chi/v5', 'github.com/go-chi/chi']), code(['go'], /\bchi\.NewRouter\(\)/, 'creates a chi router')],
+    signals: [
+      dep('go', ['github.com/go-chi/chi/v5', 'github.com/go-chi/chi']),
+      code(['go'], /\bchi\.NewRouter\(\)/, 'creates a chi router'),
+    ],
     supersedes: ['go-http'],
   },
   {
     id: 'go-http',
     name: 'Go HTTP server',
     role: 'backend',
-    signals: [code(['go'], /\bListenAndServe(TLS)?\(/, 'calls ListenAndServe', 'strong'), file('go.mod', 'supporting')],
+    signals: [
+      code(['go'], /\bListenAndServe(TLS)?\(/, 'calls ListenAndServe', 'strong'),
+      file('go.mod', 'supporting'),
+    ],
   },
   {
     id: 'actix-web',
@@ -368,13 +480,19 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     id: 'axum',
     name: 'Axum',
     role: 'backend',
-    signals: [dep('cargo', 'axum'), code(['rs'], /axum::serve|Router::new\(\)/, 'builds an Axum router')],
+    signals: [
+      dep('cargo', 'axum'),
+      code(['rs'], /axum::serve|Router::new\(\)/, 'builds an Axum router'),
+    ],
   },
   {
     id: 'rocket',
     name: 'Rocket',
     role: 'backend',
-    signals: [dep('cargo', 'rocket'), code(['rs'], /#\[launch\]|rocket::build\(\)/, 'launches Rocket')],
+    signals: [
+      dep('cargo', 'rocket'),
+      code(['rs'], /#\[launch\]|rocket::build\(\)/, 'launches Rocket'),
+    ],
   },
   {
     id: 'warp',
@@ -388,7 +506,10 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     role: 'container',
     signals: [
       file(['Dockerfile', 'Containerfile', 'dockerfile']),
-      file(['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'], 'supporting'),
+      file(
+        ['compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'],
+        'supporting',
+      ),
     ],
   },
 ];

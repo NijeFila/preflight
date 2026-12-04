@@ -9,8 +9,8 @@ export function stripJsComments(source: string): string {
   let output = '';
   let i = 0;
   while (i < source.length) {
-    const char = source[i];
-    const next = source[i + 1];
+    const char = source.charAt(i);
+    const next = source.charAt(i + 1);
     if (char === '"' || char === "'" || char === '`') {
       const end = findStringEnd(source, i);
       output += source.slice(i, end);
@@ -33,7 +33,7 @@ function findStringEnd(source: string, start: number): number {
   const quote = source[start];
   let i = start + 1;
   while (i < source.length) {
-    const char = source[i];
+    const char = source.charAt(i);
     if (char === '\\') i += 2;
     else if (char === quote) return i + 1;
     else if (char === '\n' && quote !== '`') return i;

@@ -26,7 +26,8 @@ const ASSET_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
   track: ['src'],
   link: ['href'],
 };
-const LINK_ASSET_REL = /\b(stylesheet|icon|apple-touch-icon|manifest|preload|modulepreload|mask-icon)\b/i;
+const LINK_ASSET_REL =
+  /\b(stylesheet|icon|apple-touch-icon|manifest|preload|modulepreload|mask-icon)\b/i;
 
 function attributes(raw: string): Map<string, string> {
   const result = new Map<string, string>();
@@ -94,7 +95,8 @@ export function readPage(html: string): PageFacts {
       const value = attrs.get(name);
       if (value === undefined) continue;
       for (const url of name === 'srcset' ? splitSrcset(value) : [value.trim()]) {
-        if (/^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(url)) facts.insecure.push({ value: url, line });
+        if (/^http:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)/i.test(url))
+          facts.insecure.push({ value: url, line });
         if (isLocalReference(url)) facts.assets.push({ value: url, line });
       }
     }
@@ -107,7 +109,9 @@ export function readStylesheet(css: string): { value: string; line: number }[] {
   const lines = lineStartsOf(css);
   const references: { value: string; line: number }[] = [];
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => ' '.repeat(comment.length));
-  for (const match of clean.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)|@import\s+(['"])([^'"]+)\3/g)) {
+  for (const match of clean.matchAll(
+    /url\(\s*(['"]?)([^'")]+)\1\s*\)|@import\s+(['"])([^'"]+)\3/g,
+  )) {
     const value = (match[2] ?? match[4] ?? '').trim();
     if (isLocalReference(value)) references.push({ value, line: lineAt(match.index, lines) });
   }

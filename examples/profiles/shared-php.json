@@ -11,17 +11,48 @@
       "supported": true,
       "versions": ["8.1", "8.2", "8.3", "8.4"],
       "extensions": [
-        "bcmath", "ctype", "curl", "dom", "exif", "fileinfo", "filter", "gd", "hash", "iconv", "intl",
-        "json", "mbstring", "mysqli", "openssl", "pcre", "pdo", "pdo_mysql", "pdo_sqlite", "session",
-        "simplexml", "sodium", "tokenizer", "xml", "xmlwriter", "zip"
+        "bcmath",
+        "ctype",
+        "curl",
+        "dom",
+        "exif",
+        "fileinfo",
+        "filter",
+        "gd",
+        "hash",
+        "iconv",
+        "intl",
+        "json",
+        "mbstring",
+        "mysqli",
+        "openssl",
+        "pcre",
+        "pdo",
+        "pdo_mysql",
+        "pdo_sqlite",
+        "session",
+        "simplexml",
+        "sodium",
+        "tokenizer",
+        "xml",
+        "xmlwriter",
+        "zip"
       ]
     },
     "node": { "supported": false },
     "python": { "supported": false }
   },
-  "processes": { "persistent": false, "websockets": false, "backgroundWorkers": false, "scheduledTasks": true },
+  "processes": {
+    "persistent": false,
+    "websockets": false,
+    "backgroundWorkers": false,
+    "scheduledTasks": true
+  },
   "containers": { "supported": false },
-  "databases": { "engines": [{ "engine": "mysql", "versions": ["8.0"] }, { "engine": "sqlite" }], "external": true },
+  "databases": {
+    "engines": [{ "engine": "mysql", "versions": ["8.0"] }, { "engine": "sqlite" }],
+    "external": true
+  },
   "access": { "ssh": true, "root": false, "htaccess": true, "serverConfig": false },
   "deployment": { "methods": ["upload", "ftp", "sftp", "zip"], "buildOnServer": false },
   "storage": { "diskMB": 10240, "maxFiles": 250000, "writable": true },

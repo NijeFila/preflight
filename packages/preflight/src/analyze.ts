@@ -39,7 +39,10 @@ export interface AnalyzeOptions {
  * applications and frameworks, derives runtime and hosting requirements, and runs the finding
  * rules.
  */
-export async function analyze(source: ProjectSource, options: AnalyzeOptions = {}): Promise<Report> {
+export async function analyze(
+  source: ProjectSource,
+  options: AnalyzeOptions = {},
+): Promise<Report> {
   const limits = resolveLimits(options.limits);
   const profile = options.profile ? parseProfile(options.profile) : undefined;
   const { signal, onProgress } = options;
@@ -49,7 +52,10 @@ export async function analyze(source: ProjectSource, options: AnalyzeOptions = {
   const context = new AnalysisContext(source, inventory, limits, signal);
   onProgress?.({ phase: 'analyzing', done: 0 });
 
-  const discovery = inventory.files.size > 0 ? await discoverRoots(context) : { roots: [], monorepo: null, truncated: false };
+  const discovery =
+    inventory.files.size > 0
+      ? await discoverRoots(context)
+      : { roots: [], monorepo: null, truncated: false };
   const apps: AppReport[] = [];
   for (const root of discovery.roots) {
     throwIfAborted(signal);
@@ -62,7 +68,8 @@ export async function analyze(source: ProjectSource, options: AnalyzeOptions = {
 
   const counts: Record<Severity, number> = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
   for (const finding of findings) counts[finding.severity]++;
-  const highestSeverity = (['critical', 'high', 'medium', 'low', 'info'] as const).find((s) => counts[s] > 0) ?? null;
+  const highestSeverity =
+    (['critical', 'high', 'medium', 'low', 'info'] as const).find((s) => counts[s] > 0) ?? null;
 
   const report: Report = {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -77,19 +84,30 @@ export async function analyze(source: ProjectSource, options: AnalyzeOptions = {
       skippedDirectories: [...inventory.skipped],
       omissions: [...inventory.omissions],
     },
-    project: { kind: projectKind(inventory, apps, discovery.monorepo !== null), monorepo: discovery.monorepo },
+    project: {
+      kind: projectKind(inventory, apps, discovery.monorepo !== null),
+      monorepo: discovery.monorepo,
+    },
     apps,
     findings,
     compatibility: profile ? evaluateCompatibility({ apps }, profile) : [],
     recommendations: recommendCategories({ apps }),
     limitations: limitations(context, discovery.truncated),
-    summary: { highestSeverity, findings: counts, deployableApps: apps.filter(isDeployable).length },
+    summary: {
+      highestSeverity,
+      findings: counts,
+      deployableApps: apps.filter(isDeployable).length,
+    },
   };
   if (options.locale && options.locale !== 'en') localizeReport(report, options.locale);
   return report;
 }
 
-function projectKind(inventory: Inventory, apps: readonly AppReport[], monorepo: boolean): ProjectKind {
+function projectKind(
+  inventory: Inventory,
+  apps: readonly AppReport[],
+  monorepo: boolean,
+): ProjectKind {
   if (inventory.files.size === 0) return 'empty';
   const known = apps.filter((app) => app.role !== 'unknown');
   if (known.length === 0) return 'unrecognized';
@@ -100,17 +118,29 @@ function projectKind(inventory: Inventory, apps: readonly AppReport[], monorepo:
 }
 
 function limitations(context: AnalysisContext, rootsTruncated: boolean): Explanation[] {
-  const list: Explanation[] = [explain('limitation.static-analysis'), explain('limitation.no-guarantee')];
+  const list: Explanation[] = [
+    explain('limitation.static-analysis'),
+    explain('limitation.no-guarantee'),
+  ];
   for (const omission of context.inventory.omissions) {
-    list.push(explain(`limitation.${omission.reason}`, { files: omission.files, bytes: omission.bytes }));
+    list.push(
+      explain(`limitation.${omission.reason}`, { files: omission.files, bytes: omission.bytes }),
+    );
   }
   const unreadable = { 'too-large': 0, binary: 0, unreadable: 0, unsafe: 0 };
   for (const reason of context.unreadable.values()) unreadable[reason]++;
   if (unreadable['too-large'] > 0) {
-    list.push(explain('limitation.text-too-large', { count: unreadable['too-large'], limit: context.limits.maxTextFileBytes }));
+    list.push(
+      explain('limitation.text-too-large', {
+        count: unreadable['too-large'],
+        limit: context.limits.maxTextFileBytes,
+      }),
+    );
   }
-  if (unreadable.unreadable > 0) list.push(explain('limitation.unreadable', { count: unreadable.unreadable }));
-  if (unreadable.unsafe > 0) list.push(explain('limitation.unsafe-entries', { count: unreadable.unsafe }));
+  if (unreadable.unreadable > 0)
+    list.push(explain('limitation.unreadable', { count: unreadable.unreadable }));
+  if (unreadable.unsafe > 0)
+    list.push(explain('limitation.unsafe-entries', { count: unreadable.unsafe }));
   if (rootsTruncated) list.push(explain('limitation.max-roots'));
   return list;
 }

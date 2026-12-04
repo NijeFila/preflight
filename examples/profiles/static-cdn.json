@@ -6,8 +6,17 @@
   "description": "Serves uploaded files from a CDN, with a setting that answers unknown paths with index.html. The values are an illustration, not a real offer.",
   "category": "static",
   "static": { "supported": true, "spaFallback": "configurable" },
-  "runtimes": { "node": { "supported": false }, "php": { "supported": false }, "python": { "supported": false } },
-  "processes": { "persistent": false, "websockets": false, "backgroundWorkers": false, "scheduledTasks": false },
+  "runtimes": {
+    "node": { "supported": false },
+    "php": { "supported": false },
+    "python": { "supported": false }
+  },
+  "processes": {
+    "persistent": false,
+    "websockets": false,
+    "backgroundWorkers": false,
+    "scheduledTasks": false
+  },
   "containers": { "supported": false },
   "databases": { "engines": [], "external": false },
   "deployment": { "methods": ["upload", "zip", "git"], "buildOnServer": false },

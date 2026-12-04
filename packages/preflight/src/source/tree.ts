@@ -17,7 +17,7 @@ export interface TreeSourceOptions<Handle> {
   /** Extra directories that have no files, such as empty folders inside an archive. */
   directories?: Iterable<string>;
   read(handle: Handle, entry: TreeEntry<Handle>): Promise<Uint8Array>;
-  close?(): Promise<void>;
+  close?: () => Promise<void>;
   issues?: readonly SourceIssue[];
 }
 

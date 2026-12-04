@@ -28,7 +28,9 @@ export function writeZip(files: readonly ZipInput[]): Uint8Array {
   for (const file of sorted) {
     const name = encoder.encode(file.path);
     const checksum = crc32(file.content);
-    const deflated = STORE_EXTENSIONS.test(file.path) ? null : deflateSync(file.content, { level: 6 });
+    const deflated = STORE_EXTENSIONS.test(file.path)
+      ? null
+      : deflateSync(file.content, { level: 6 });
     const useDeflate = deflated !== null && deflated.byteLength < file.content.byteLength;
     const data = useDeflate ? deflated : file.content;
     const method = useDeflate ? 8 : 0;

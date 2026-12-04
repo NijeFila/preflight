@@ -51,7 +51,8 @@ function argumentsOf(template: string, found: Arguments = new Map()): Arguments 
 
 function sampleParams(args: Arguments): Params {
   const params: Record<string, string | number> = {};
-  for (const [name, { type }] of args) params[name] = type === 'plural' || type === 'size' ? 3 : type === 'select' ? 'other' : 'x';
+  for (const [name, { type }] of args)
+    params[name] = type === 'plural' || type === 'size' ? 3 : type === 'select' ? 'other' : 'x';
   return params;
 }
 
@@ -75,7 +76,9 @@ describe('message catalogs', () => {
 
   it('give Serbian plurals a "few" form wherever they have a "one" form', () => {
     const missing = keys.filter((key) =>
-      [...argumentsOf(sr[key]).values()].some((arg) => arg.type === 'plural' && arg.branches.has('one') && !arg.branches.has('few')),
+      [...argumentsOf(sr[key]).values()].some(
+        (arg) => arg.type === 'plural' && arg.branches.has('one') && !arg.branches.has('few'),
+      ),
     );
     expect(missing).toEqual([]);
   });
@@ -93,12 +96,15 @@ describe('message catalogs', () => {
   it('write Serbian in the Latin script and the ekavian standard', () => {
     const text = Object.values(sr).join('\n');
     expect(text).not.toMatch(/[Ѐ-ӿ]/);
-    expect(text).not.toMatch(/\b(prije|poslije|vrijeme|mjesto|uvijek|gdje|cijen\w*|svijet\w*|rješ\w*|riješ\w*|bilješ\w*|primjer\w*|mjesec\w*|vrijednost\w*)\b/i);
+    expect(text).not.toMatch(
+      /\b(prije|poslije|vrijeme|mjesto|uvijek|gdje|cijen\w*|svijet\w*|rješ\w*|riješ\w*|bilješ\w*|primjer\w*|mjesec\w*|vrijednost\w*)\b/i,
+    );
   });
 
   it('have a title, detail and fix for every finding rule', () => {
     for (const id of Object.keys(FINDING_RULES)) {
-      for (const part of ['title', 'detail', 'fix']) expect(keys).toContain(`finding.${id}.${part}`);
+      for (const part of ['title', 'detail', 'fix'])
+        expect(keys).toContain(`finding.${id}.${part}`);
     }
   });
 
@@ -128,7 +134,9 @@ describe('report localization', () => {
     const serbian = localizeReport(structuredClone(english), 'sr');
     expect(serbian.locale).toBe('sr');
     expect(serbian.findings[0]?.title).not.toBe(english.findings[0]?.title);
-    expect(serbian.apps[0]?.server.reasons[0]?.message).not.toBe(english.apps[0]?.server.reasons[0]?.message);
+    expect(serbian.apps[0]?.server.reasons[0]?.message).not.toBe(
+      english.apps[0]?.server.reasons[0]?.message,
+    );
     const back = localizeReport(structuredClone(serbian), 'en');
     expect(JSON.stringify(back)).toBe(JSON.stringify(english));
   });
@@ -136,7 +144,9 @@ describe('report localization', () => {
 
 describe('version', () => {
   it('matches package.json', () => {
-    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    };
     expect(VERSION).toBe(pkg.version);
   });
 });
