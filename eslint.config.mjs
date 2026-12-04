@@ -11,6 +11,7 @@ export default tseslint.config(
       'test-results/**',
       'playwright-report/**',
       'apps/web/e2e/.cache/**',
+      '**/*.d.mts',
     ],
   },
   js.configs.recommended,
@@ -41,6 +42,9 @@ export default tseslint.config(
   {
     files: ['**/*.mjs', '**/*.js'],
     ...tseslint.configs.disableTypeChecked,
+    languageOptions: {
+      globals: { URL: 'readonly', console: 'readonly', process: 'readonly' },
+    },
   },
   {
     files: ['**/test/**/*.ts', '**/e2e/**/*.ts'],
