@@ -22,7 +22,7 @@ The interface and all messages are available in English and Serbian.
 
 ### In the browser
 
-Build and open the web app (`pnpm --filter @nijefila/preflight-web build`, then serve `apps/web/dist`), or open the hosted copy at <https://nijefila.github.io/preflight/>. Analysis runs in a Web Worker on your device. The page has no backend, sets no cookies and has no analytics; its content security policy blocks network requests.
+Build the engine with `pnpm --filter @nijefila/preflight build`, then the web app with `pnpm --filter @nijefila/preflight-web build`, and serve `apps/web/dist`. You can also open the hosted copy at <https://nijefila.github.io/preflight/>. Analysis runs in a Web Worker on your device. The page has no backend, sets no cookies and has no analytics; its content security policy blocks network requests.
 
 ### In a terminal
 

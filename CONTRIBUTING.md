@@ -13,7 +13,8 @@ You need Node.js 22 or newer and pnpm 9.
 ```sh
 pnpm install
 pnpm test        # unit and integration tests
-pnpm test:e2e    # browser tests; needs `pnpm exec playwright install chromium` once
+pnpm --filter @nijefila/preflight-web exec playwright install chromium
+pnpm test:e2e    # builds the engine and runs the browser tests
 pnpm check       # everything CI runs, except the browser tests
 ```
 

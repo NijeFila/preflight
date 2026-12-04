@@ -1,4 +1,5 @@
 import preact from '@preact/preset-vite';
+import { readFile } from 'node:fs/promises';
 import { defineConfig, type Plugin } from 'vite';
 
 // The dev server injects CSS through <style> elements, which the page's Content-Security-Policy
@@ -10,9 +11,24 @@ const removeCspInDev: Plugin = {
     html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\s*/, ''),
 };
 
+const distributionNotices: Plugin = {
+  name: 'preflight:distribution-notices',
+  apply: 'build',
+  async generateBundle() {
+    const notices = await Promise.all(
+      ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md'].map(async (fileName) => ({
+        type: 'asset' as const,
+        fileName,
+        source: await readFile(new URL(`../../${fileName}`, import.meta.url), 'utf8'),
+      })),
+    );
+    for (const notice of notices) this.emitFile(notice);
+  },
+};
+
 export default defineConfig({
   base: './',
-  plugins: [preact(), removeCspInDev],
+  plugins: [preact(), removeCspInDev, distributionNotices],
   worker: { format: 'es' },
   build: {
     outDir: 'dist',
