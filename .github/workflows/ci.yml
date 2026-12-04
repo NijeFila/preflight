@@ -29,6 +29,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The action and the web app import the engine's built types.
+      - run: pnpm --filter @nijefila/preflight build
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
