@@ -1,0 +1,1297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/NijeFila/preflight/v1/packages/preflight/schemas/report.v1.json",
+  "title": "Preflight report, schema version 1",
+  "description": "Output of a Preflight analysis. Additive changes (new optional fields, new codes, rule ids, framework ids) keep schemaVersion 1; use the schema from the same package version as the tool that wrote the report, or ignore unknown properties.",
+  "$defs": {
+    "params": {
+      "type": "object",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number"
+        ]
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "dependency",
+            "file",
+            "directory",
+            "script",
+            "content",
+            "setting"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string",
+          "description": "Short technical detail. Never a secret value."
+        }
+      },
+      "required": [
+        "kind",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "explanation": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Stable message code; together with params it can be rendered in any supported language."
+        },
+        "params": {
+          "$ref": "#/$defs/params"
+        },
+        "message": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      },
+      "required": [
+        "code",
+        "params",
+        "message"
+      ],
+      "additionalProperties": false,
+      "description": "A localized statement with the code and parameters it was rendered from."
+    },
+    "framework": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "cms",
+            "meta-framework",
+            "static-site-generator",
+            "backend",
+            "frontend",
+            "build-tool",
+            "language",
+            "container"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ]
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "role",
+        "confidence",
+        "version",
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "requirement": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "static-files",
+            "build-step",
+            "runtime",
+            "persistent-process",
+            "database",
+            "php-extension",
+            "websockets",
+            "background-workers",
+            "scheduled-tasks",
+            "container",
+            "spa-fallback",
+            "url-rewrites",
+            "writable-storage",
+            "disk-space",
+            "file-count"
+          ]
+        },
+        "certainty": {
+          "enum": [
+            "confirmed",
+            "likely",
+            "possible"
+          ],
+          "description": "How sure the engine is: observed directly, inferred from conventions, or only hinted at."
+        },
+        "phase": {
+          "enum": [
+            "build",
+            "runtime"
+          ]
+        },
+        "runtime": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9.-]*$"
+        },
+        "range": {
+          "type": "string"
+        },
+        "engine": {
+          "type": "string"
+        },
+        "extension": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0
+        },
+        "reason": {
+          "$ref": "#/$defs/explanation"
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/explanation"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "certainty",
+        "phase",
+        "reason",
+        "alternatives"
+      ],
+      "additionalProperties": false
+    },
+    "app": {
+      "type": "object",
+      "properties": {
+        "root": {
+          "type": "string",
+          "description": "Folder of the application relative to the analysed root; '' is the root."
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "role": {
+          "enum": [
+            "application",
+            "library",
+            "workspace",
+            "build-output",
+            "static-site",
+            "unknown"
+          ]
+        },
+        "frameworks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/framework"
+          }
+        },
+        "primary": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ambiguities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "role": {
+                "type": "string"
+              },
+              "candidates": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                }
+              },
+              "explanation": {
+                "$ref": "#/$defs/explanation"
+              }
+            },
+            "required": [
+              "role",
+              "candidates",
+              "explanation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "packageManager": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runtimes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "runtime": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9.-]*$"
+              },
+              "range": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "phase": {
+                "enum": [
+                  "build",
+                  "runtime"
+                ]
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "runtime",
+              "range",
+              "phase",
+              "source"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "build": {
+          "type": "object",
+          "properties": {
+            "required": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "command": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "outputDir": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "artifact": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "files": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "hasIndexHtml": {
+                      "type": "boolean"
+                    },
+                    "generator": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9.-]*$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "files",
+                    "bytes",
+                    "hasIndexHtml",
+                    "generator"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "required",
+            "command",
+            "outputDir",
+            "artifact"
+          ],
+          "additionalProperties": false
+        },
+        "server": {
+          "type": "object",
+          "properties": {
+            "execution": {
+              "enum": [
+                "none",
+                "per-request",
+                "persistent",
+                "unknown"
+              ]
+            },
+            "certainty": {
+              "enum": [
+                "confirmed",
+                "likely",
+                "possible"
+              ],
+              "description": "How sure the engine is: observed directly, inferred from conventions, or only hinted at."
+            },
+            "startCommand": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/explanation"
+              }
+            }
+          },
+          "required": [
+            "execution",
+            "certainty",
+            "startCommand",
+            "reasons"
+          ],
+          "additionalProperties": false
+        },
+        "static": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "enum": [
+                "ready",
+                "after-build",
+                "after-changes",
+                "not-possible",
+                "unknown"
+              ]
+            },
+            "changes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/explanation"
+              }
+            },
+            "blockers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/explanation"
+              }
+            }
+          },
+          "required": [
+            "status",
+            "changes",
+            "blockers"
+          ],
+          "additionalProperties": false
+        },
+        "routing": {
+          "type": "object",
+          "properties": {
+            "spaFallback": {
+              "enum": [
+                "required",
+                "configured",
+                "not-required",
+                "unknown"
+              ]
+            },
+            "serverRoutes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "api-route",
+                      "route-handler",
+                      "server-action",
+                      "middleware",
+                      "server-rendered-page",
+                      "server-function",
+                      "incremental-regeneration"
+                    ]
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "detail": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "spaFallback",
+            "serverRoutes"
+          ],
+          "additionalProperties": false
+        },
+        "services": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "database",
+                  "cache",
+                  "queue",
+                  "search",
+                  "email",
+                  "object-storage",
+                  "backend-platform"
+                ]
+              },
+              "engine": {
+                "type": "string"
+              },
+              "certainty": {
+                "enum": [
+                  "confirmed",
+                  "likely",
+                  "possible"
+                ],
+                "description": "How sure the engine is: observed directly, inferred from conventions, or only hinted at."
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/evidence"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "engine",
+              "certainty",
+              "evidence"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "environment": {
+          "type": "object",
+          "properties": {
+            "variables": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "public": {
+                    "type": "boolean"
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "public",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "variables",
+            "truncated"
+          ],
+          "additionalProperties": false,
+          "description": "Variable names only; values are never read into the report."
+        },
+        "background": {
+          "type": "object",
+          "properties": {
+            "websockets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/evidence"
+              }
+            },
+            "workers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/evidence"
+              }
+            },
+            "scheduledTasks": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/evidence"
+              }
+            }
+          },
+          "required": [
+            "websockets",
+            "workers",
+            "scheduledTasks"
+          ],
+          "additionalProperties": false
+        },
+        "container": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "dockerfile": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "compose": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "baseImages": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "services": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "dockerfile",
+                "compose",
+                "baseImages",
+                "services"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9.-]*$"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/evidence"
+                }
+              },
+              "explanation": {
+                "$ref": "#/$defs/explanation"
+              }
+            },
+            "required": [
+              "provider",
+              "evidence",
+              "explanation"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "webRoot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/requirement"
+          }
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/explanation"
+          }
+        }
+      },
+      "required": [
+        "root",
+        "name",
+        "role",
+        "frameworks",
+        "primary",
+        "ambiguities",
+        "packageManager",
+        "runtimes",
+        "build",
+        "server",
+        "static",
+        "routing",
+        "services",
+        "environment",
+        "background",
+        "container",
+        "providers",
+        "webRoot",
+        "requirements",
+        "missing"
+      ],
+      "additionalProperties": false
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z]+\\.[a-z0-9-]+$"
+        },
+        "severity": {
+          "enum": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ]
+        },
+        "certainty": {
+          "enum": [
+            "confirmed",
+            "heuristic"
+          ]
+        },
+        "category": {
+          "enum": [
+            "security",
+            "deployment",
+            "seo",
+            "project"
+          ]
+        },
+        "app": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "redacted": {
+                "type": "string",
+                "description": "Masked form of a detected secret. Never the value itself."
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 20
+        },
+        "occurrences": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "params": {
+          "$ref": "#/$defs/params"
+        },
+        "title": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "severity",
+        "certainty",
+        "category",
+        "app",
+        "locations",
+        "occurrences",
+        "params",
+        "title",
+        "detail",
+        "fix"
+      ],
+      "additionalProperties": false
+    },
+    "compatibility": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "profile": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "category": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "category"
+          ],
+          "additionalProperties": false
+        },
+        "verdict": {
+          "enum": [
+            "compatible",
+            "compatible-with-changes",
+            "incompatible",
+            "insufficient-information"
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/explanation"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "requirement": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "met",
+                  "unmet",
+                  "change-required",
+                  "verify",
+                  "unknown"
+                ]
+              },
+              "reason": {
+                "$ref": "#/$defs/explanation"
+              },
+              "changes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/explanation"
+                }
+              }
+            },
+            "required": [
+              "requirement",
+              "status",
+              "reason",
+              "changes"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "app",
+        "profile",
+        "verdict",
+        "summary",
+        "checks"
+      ],
+      "additionalProperties": false
+    },
+    "recommendation": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9.-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "enum": [
+                "compatible",
+                "compatible-with-changes",
+                "incompatible",
+                "insufficient-information"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$"
+          }
+        },
+        "explanation": {
+          "$ref": "#/$defs/explanation"
+        }
+      },
+      "required": [
+        "app",
+        "category",
+        "verdict",
+        "alternatives",
+        "explanation"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "tool": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "const": "preflight"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "locale": {
+      "enum": [
+        "en",
+        "sr"
+      ]
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "directory",
+            "archive",
+            "files",
+            "memory"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "inventory": {
+      "type": "object",
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "skippedDirectories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "omissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "reason": {
+                "enum": [
+                  "max-files",
+                  "max-total-bytes",
+                  "max-depth"
+                ]
+              },
+              "files": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "reason",
+              "files",
+              "bytes"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "files",
+        "bytes",
+        "complete",
+        "skippedDirectories",
+        "omissions"
+      ],
+      "additionalProperties": false
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "single",
+            "monorepo",
+            "multiple",
+            "build-output",
+            "empty",
+            "unrecognized"
+          ]
+        },
+        "monorepo": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "workspaces": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "tool",
+                "workspaces"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "monorepo"
+      ],
+      "additionalProperties": false
+    },
+    "apps": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/app"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "compatibility": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/compatibility"
+      }
+    },
+    "recommendations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/recommendation"
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/explanation"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "highestSeverity": {
+          "anyOf": [
+            {
+              "enum": [
+                "critical",
+                "high",
+                "medium",
+                "low",
+                "info"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "findings": {
+          "type": "object",
+          "properties": {
+            "critical": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "high": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "medium": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "low": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "info": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "critical",
+            "high",
+            "medium",
+            "low",
+            "info"
+          ],
+          "additionalProperties": false
+        },
+        "deployableApps": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "highestSeverity",
+        "findings",
+        "deployableApps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "tool",
+    "locale",
+    "generatedAt",
+    "source",
+    "inventory",
+    "project",
+    "apps",
+    "findings",
+    "compatibility",
+    "recommendations",
+    "limitations",
+    "summary"
+  ],
+  "additionalProperties": false
+}

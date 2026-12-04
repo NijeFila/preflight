@@ -105,6 +105,11 @@ function buildScope(context: AnalysisContext, apps: readonly AppReport[]): Scope
   const publicRoots: string[] = [];
   const staticOutputs: Scope['staticOutputs'] = [];
   for (const app of apps.filter(isDeployable)) {
+    // Node frameworks and servers conventionally serve public/ unchanged (Next.js, Nuxt, express.static).
+    const assets = joinPath(app.root, 'public');
+    if (app.server.execution === 'persistent' && app.runtimes.some((r) => r.runtime === 'node') && context.inventory.directories.has(assets)) {
+      publicRoots.push(assets);
+    }
     if (app.webRoot === null) continue;
     const exists = app.webRoot === app.root || context.inventory.directories.has(app.webRoot);
     if (!exists) continue;

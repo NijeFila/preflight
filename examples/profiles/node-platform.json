@@ -1,0 +1,21 @@
+{
+  "$schema": "https://raw.githubusercontent.com/NijeFila/preflight/v1/packages/preflight/schemas/hosting-profile.v1.json",
+  "schemaVersion": 1,
+  "id": "example-node-platform",
+  "name": "Example Node.js platform",
+  "description": "A managed platform that builds from Git and runs one long-lived Node.js process per app. The values are an illustration, not a real offer.",
+  "category": "node",
+  "static": { "supported": true, "spaFallback": "configurable" },
+  "runtimes": {
+    "node": { "supported": true, "versions": ["20", "22", "24"] },
+    "php": { "supported": false },
+    "python": { "supported": false }
+  },
+  "processes": { "persistent": true, "websockets": true, "backgroundWorkers": true, "scheduledTasks": true },
+  "containers": { "supported": false },
+  "databases": { "engines": [], "external": true },
+  "access": { "ssh": false, "root": false, "htaccess": false, "serverConfig": false },
+  "deployment": { "methods": ["git", "api"], "buildOnServer": true },
+  "resources": { "memoryMB": 1024, "cpus": 1 },
+  "email": { "included": false }
+}

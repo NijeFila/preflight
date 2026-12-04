@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "example-partial",
+  "name": "A plan described only in part",
+  "description": "Only what is known is listed. Everything else is reported as unknown instead of being guessed.",
+  "runtimes": { "php": { "supported": true, "versions": ["8.3"] } },
+  "databases": { "engines": [{ "engine": "mariadb" }] }
+}

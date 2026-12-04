@@ -22,7 +22,8 @@ export { BUILTIN_PROFILES, CATEGORY_ORDER, builtinProfile } from './compat/built
 export { evaluateApp, evaluateCompatibility, recommendCategories, isDeployable } from './compat/evaluate.js';
 export { FINDING_RULES, type FindingId, type FindingRule } from './findings/rules.js';
 export { localizeReport } from './report/localize.js';
-export { translate, isLocale, LOCALES, type MessageKey } from './i18n/messages.js';
+export { translate, messageIn, isLocale, LOCALES, type MessageKey } from './i18n/messages.js';
+export { formatBytes } from './i18n/format.js';
 export { VERSION } from './version.js';
 export * from './report/types.js';
 export {

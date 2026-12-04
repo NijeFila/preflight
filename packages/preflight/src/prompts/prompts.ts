@@ -79,7 +79,7 @@ function applicability(template: PromptTemplateId, app: AppReport, report: Repor
     case 'security-fixes':
       return security ? null : 'prompt.na.security-fixes';
     case 'ci-workflow':
-      return app.build.command || app.server.execution !== 'unknown' ? null : 'prompt.na.ci-workflow';
+      return app.build.command || app.server.startCommand ? null : 'prompt.na.ci-workflow';
   }
 }
 

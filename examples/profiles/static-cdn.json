@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/NijeFila/preflight/v1/packages/preflight/schemas/hosting-profile.v1.json",
+  "schemaVersion": 1,
+  "id": "example-static-cdn",
+  "name": "Example static site host",
+  "description": "Serves uploaded files from a CDN, with a setting that answers unknown paths with index.html. The values are an illustration, not a real offer.",
+  "category": "static",
+  "static": { "supported": true, "spaFallback": "configurable" },
+  "runtimes": { "node": { "supported": false }, "php": { "supported": false }, "python": { "supported": false } },
+  "processes": { "persistent": false, "websockets": false, "backgroundWorkers": false, "scheduledTasks": false },
+  "containers": { "supported": false },
+  "databases": { "engines": [], "external": false },
+  "deployment": { "methods": ["upload", "zip", "git"], "buildOnServer": false },
+  "storage": { "maxFiles": 20000, "maxFileMB": 25 },
+  "email": { "included": false }
+}

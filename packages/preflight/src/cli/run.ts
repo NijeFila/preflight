@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { relative, resolve, isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../analyze.js';
 import { BUILTIN_PROFILES } from '../compat/builtin.js';
@@ -94,7 +94,7 @@ async function readJsonFile(path: string, what: string): Promise<unknown> {
 }
 
 async function loadConfig(explicit: string | undefined, projectPath: string): Promise<Config> {
-  const path = explicit ?? join(projectPath, 'preflight.json');
+  const path = explicit ?? resolve(projectPath, 'preflight.json');
   let value: unknown;
   try {
     value = await readJsonFile(path, 'configuration file');
@@ -110,6 +110,14 @@ async function loadConfig(explicit: string | undefined, projectPath: string): Pr
     throw new PreflightError('options-invalid', 'Configuration "ignore" must be a list of { "id": "...", "path": "..." } objects.');
   }
   return config;
+}
+
+/** A path from the project's own configuration file may not point outside the project. */
+function insideProject(projectPath: string, path: string): string {
+  const full = resolve(projectPath, path);
+  const rel = relative(projectPath, full);
+  if (rel.startsWith('..') || isAbsolute(rel)) throw new PreflightError('options-invalid', `The profile in preflight.json must be inside the project: "${path}".`);
+  return full;
 }
 
 async function resolveProfile(target: string | undefined, profilePath: string | undefined): Promise<HostingProfile | undefined> {
@@ -204,12 +212,15 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       io.stderr(`Unknown command "${command}".\n\n${HELP}`);
       return EXIT.usage;
     }
-    const projectPath = join(io.cwd, rest[0] ?? '.');
-    const config = await loadConfig(values.config === undefined ? undefined : join(io.cwd, values.config), projectPath);
+    const projectPath = resolve(io.cwd, rest[0] ?? '.');
+    const config = await loadConfig(values.config === undefined ? undefined : resolve(io.cwd, values.config), projectPath);
     const lang = values.lang ?? config.lang ?? 'en';
     if (!isLocale(lang)) throw new PreflightError('options-invalid', '--lang must be "en" or "sr".');
     const locale: Locale = lang;
-    const profile = await resolveProfile(values.target ?? config.target, values.profile ? join(io.cwd, values.profile) : config.profile ? join(projectPath, config.profile) : undefined);
+    const profile = await resolveProfile(
+      values.target ?? config.target,
+      values.profile ? resolve(io.cwd, values.profile) : config.profile ? insideProject(projectPath, config.profile) : undefined,
+    );
     const maxFiles = positiveInteger(values['max-files'], '--max-files');
     const maxSize = positiveInteger(values['max-size'], '--max-size');
     const limits: Partial<Limits> = {
@@ -248,7 +259,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return EXIT.failed;
       }
       const built = await buildPackage(source, plan, report, { locale });
-      const output = join(io.cwd, values.output ?? built.manifest.archive.name);
+      const output = resolve(io.cwd, values.output ?? built.manifest.archive.name);
       await writeFile(output, built.zip);
       await writeFile(output.replace(/\.zip$/i, '') + '.manifest.json', `${JSON.stringify(built.manifest, null, 2)}\n`);
       io.stdout(`${output}\n  ${plan.files.length} files, ${plan.excluded.length} excluded\n  sha256 ${built.sha256}\n`);
@@ -298,7 +309,7 @@ async function checkCommand(
     default:
       throw new PreflightError('options-invalid', '--format must be text, json, markdown or html.');
   }
-  if (values.output) await writeFile(join(io.cwd, values.output), output);
+  if (values.output) await writeFile(resolve(io.cwd, values.output), output);
   else io.stdout(output);
 
   const reason = thresholdReached(report, failOn as Severity | 'none', failOnVerdict as VerdictThreshold);
@@ -322,7 +333,7 @@ async function profilesCommand(args: readonly string[], io: Io): Promise<number>
     return EXIT.ok;
   }
   if (action === 'validate' && target) {
-    const result = validateProfile(await readJsonFile(join(io.cwd, target), 'hosting profile'));
+    const result = validateProfile(await readJsonFile(resolve(io.cwd, target), 'hosting profile'));
     if (result.ok) {
       io.stdout(`${target}: valid hosting profile "${result.profile.id}"\n`);
       return EXIT.ok;

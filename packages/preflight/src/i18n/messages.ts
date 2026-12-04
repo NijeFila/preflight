@@ -34,3 +34,8 @@ export function explain(key: MessageKey, params: Params = {}, evidence?: Evidenc
 export function relocalize(explanation: Explanation, locale: Locale): void {
   if (hasMessage(explanation.code)) explanation.message = translate(locale, explanation.code, explanation.params);
 }
+
+/** The message of an explanation in another language, without changing the explanation. */
+export function messageIn(explanation: Explanation, locale: Locale): string {
+  return hasMessage(explanation.code) ? translate(locale, explanation.code, explanation.params) : explanation.message;
+}

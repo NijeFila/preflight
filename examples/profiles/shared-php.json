@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/NijeFila/preflight/v1/packages/preflight/schemas/hosting-profile.v1.json",
+  "schemaVersion": 1,
+  "id": "example-shared-php",
+  "name": "Example shared PHP hosting",
+  "description": "A typical shared hosting plan with Apache, several PHP versions and MySQL. The values are an illustration, not a real offer.",
+  "category": "shared",
+  "static": { "supported": true, "spaFallback": "htaccess" },
+  "runtimes": {
+    "php": {
+      "supported": true,
+      "versions": ["8.1", "8.2", "8.3", "8.4"],
+      "extensions": [
+        "bcmath", "ctype", "curl", "dom", "exif", "fileinfo", "filter", "gd", "hash", "iconv", "intl",
+        "json", "mbstring", "mysqli", "openssl", "pcre", "pdo", "pdo_mysql", "pdo_sqlite", "session",
+        "simplexml", "sodium", "tokenizer", "xml", "xmlwriter", "zip"
+      ]
+    },
+    "node": { "supported": false },
+    "python": { "supported": false }
+  },
+  "processes": { "persistent": false, "websockets": false, "backgroundWorkers": false, "scheduledTasks": true },
+  "containers": { "supported": false },
+  "databases": { "engines": [{ "engine": "mysql", "versions": ["8.0"] }, { "engine": "sqlite" }], "external": true },
+  "access": { "ssh": true, "root": false, "htaccess": true, "serverConfig": false },
+  "deployment": { "methods": ["upload", "ftp", "sftp", "zip"], "buildOnServer": false },
+  "storage": { "diskMB": 10240, "maxFiles": 250000, "writable": true },
+  "email": { "included": true },
+  "x-plan-code": "example-s1"
+}

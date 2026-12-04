@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/NijeFila/preflight/v1/packages/preflight/schemas/hosting-profile.v1.json",
+  "title": "Preflight hosting profile, schema version 1",
+  "description": "What a hosting product offers. Every section is optional: a missing section means \"not stated\" and is reported as unknown, never as unsupported. Keys starting with \"x-\" are reserved for the profile author and ignored.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 500
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 120
+    },
+    "description": {
+      "type": "string",
+      "pattern": "\\S",
+      "maxLength": 2000
+    },
+    "category": {
+      "enum": [
+        "static",
+        "shared",
+        "php",
+        "node",
+        "python",
+        "container",
+        "managed",
+        "vps"
+      ]
+    },
+    "static": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "spaFallback": {
+          "enum": [
+            "automatic",
+            "configurable",
+            "htaccess",
+            "unsupported"
+          ]
+        }
+      },
+      "required": [
+        "supported"
+      ],
+      "additionalProperties": false
+    },
+    "runtimes": {
+      "type": "object",
+      "properties": {
+        "node": {
+          "type": "object",
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$"
+              },
+              "maxItems": 50,
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+            }
+          },
+          "required": [
+            "supported"
+          ],
+          "additionalProperties": false
+        },
+        "php": {
+          "type": "object",
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$"
+              },
+              "maxItems": 50,
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+            },
+            "extensions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]+$"
+              },
+              "maxItems": 300,
+              "description": "Extensions available. When present the list is taken as complete."
+            }
+          },
+          "required": [
+            "supported"
+          ],
+          "additionalProperties": false
+        },
+        "python": {
+          "type": "object",
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$"
+              },
+              "maxItems": 50,
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+            }
+          },
+          "required": [
+            "supported"
+          ],
+          "additionalProperties": false
+        },
+        "go": {
+          "type": "object",
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$"
+              },
+              "maxItems": 50,
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+            }
+          },
+          "required": [
+            "supported"
+          ],
+          "additionalProperties": false
+        },
+        "rust": {
+          "type": "object",
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$"
+              },
+              "maxItems": 50,
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+            }
+          },
+          "required": [
+            "supported"
+          ],
+          "additionalProperties": false
+        },
+        "ruby": {
+          "type": "object",
+          "properties": {
+            "supported": {
+              "type": "boolean"
+            },
+            "versions": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^\\d+(\\.\\d+){0,2}$"
+              },
+              "maxItems": 50,
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+            }
+          },
+          "required": [
+            "supported"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "processes": {
+      "type": "object",
+      "properties": {
+        "persistent": {
+          "type": "boolean"
+        },
+        "websockets": {
+          "type": "boolean"
+        },
+        "backgroundWorkers": {
+          "type": "boolean"
+        },
+        "scheduledTasks": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "containers": {
+      "type": "object",
+      "properties": {
+        "supported": {
+          "type": "boolean"
+        },
+        "compose": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "supported"
+      ],
+      "additionalProperties": false
+    },
+    "databases": {
+      "type": "object",
+      "properties": {
+        "engines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "engine": {
+                "enum": [
+                  "mysql",
+                  "mariadb",
+                  "postgresql",
+                  "sqlite",
+                  "mongodb",
+                  "redis",
+                  "sqlserver"
+                ]
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d+(\\.\\d+){0,2}$"
+                },
+                "maxItems": 50
+              }
+            },
+            "required": [
+              "engine"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 20
+        },
+        "external": {
+          "type": "boolean",
+          "description": "Databases hosted elsewhere can be used."
+        }
+      },
+      "required": [
+        "engines"
+      ],
+      "additionalProperties": false
+    },
+    "access": {
+      "type": "object",
+      "properties": {
+        "ssh": {
+          "type": "boolean"
+        },
+        "root": {
+          "type": "boolean"
+        },
+        "htaccess": {
+          "type": "boolean"
+        },
+        "serverConfig": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "deployment": {
+      "type": "object",
+      "properties": {
+        "methods": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "upload",
+              "ftp",
+              "sftp",
+              "ssh",
+              "git",
+              "zip",
+              "container-image",
+              "api"
+            ]
+          },
+          "maxItems": 10
+        },
+        "buildOnServer": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "storage": {
+      "type": "object",
+      "properties": {
+        "diskMB": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "maxFiles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxFileMB": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "writable": {
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "memoryMB": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "cpus": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "domains": {
+      "type": "object",
+      "properties": {
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "email": {
+      "type": "object",
+      "properties": {
+        "included": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "included"
+      ],
+      "additionalProperties": false
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S",
+        "maxLength": 500
+      },
+      "maxItems": 50
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "name"
+  ],
+  "patternProperties": {
+    "^x-": {}
+  },
+  "additionalProperties": false
+}

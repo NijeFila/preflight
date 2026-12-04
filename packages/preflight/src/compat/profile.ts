@@ -78,6 +78,9 @@ const text = (max = 2000): Validator => (value, path, issues) => {
 const positive: Validator = (value, path, issues) => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) issues.push({ path, message: 'must be a positive number' });
 };
+const positiveInteger: Validator = (value, path, issues) => {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) issues.push({ path, message: 'must be a positive whole number' });
+};
 const oneOf = (values: readonly string[]): Validator => (value, path, issues) => {
   if (typeof value !== 'string' || !values.includes(value)) issues.push({ path, message: `must be one of: ${values.join(', ')}` });
 };
@@ -147,9 +150,9 @@ const profileValidator = object(
     ),
     access: object({ ssh: boolean, root: boolean, htaccess: boolean, serverConfig: boolean }),
     deployment: object({ methods: arrayOf(oneOf(DEPLOYMENT_METHODS), 10), buildOnServer: boolean }),
-    storage: object({ diskMB: positive, maxFiles: positive, maxFileMB: positive, writable: boolean }),
+    storage: object({ diskMB: positive, maxFiles: positiveInteger, maxFileMB: positive, writable: boolean }),
     resources: object({ memoryMB: positive, cpus: positive }),
-    domains: object({ max: positive }),
+    domains: object({ max: positiveInteger }),
     email: object({ included: boolean }, ['included']),
     notes: arrayOf(text(500), 50),
   },
