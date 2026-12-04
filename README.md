@@ -29,7 +29,7 @@ Build the engine with `pnpm --filter @nijefila/preflight build`, then the web ap
 Node.js 22 or newer is required. Until the package is on npm, install it from the release:
 
 ```sh
-npm install --global https://github.com/NijeFila/preflight/releases/download/v1.0.0/nijefila-preflight-1.0.0.tgz
+npm install --global https://github.com/NijeFila/preflight/releases/download/v1.0.1/nijefila-preflight-1.0.1.tgz
 ```
 
 ```sh

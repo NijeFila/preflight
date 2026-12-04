@@ -26,7 +26,7 @@ jobs:
           fail-on: high
 ```
 
-`@v1` follows the latest 1.x release. To guarantee the exact code you reviewed, pin the full commit SHA of a release instead, for example `NijeFila/preflight@<commit-sha> # v1.0.0`.
+`@v1` follows the latest 1.x release. To guarantee the exact code you reviewed, pin the full commit SHA of a release instead, for example `NijeFila/preflight@<commit-sha> # v1.0.1`.
 
 ## Inputs
 

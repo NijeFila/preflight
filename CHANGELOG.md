@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
 ### Changed
 
 - Keep analysis phases visible for small projects, with completion feedback and immediate cancellation. The analysis engine runs at full speed.
@@ -37,5 +39,6 @@ First public release.
 - GitHub Action with annotations, job summary and outputs.
 - Web app with folder, ZIP and build-folder input.
 
-[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/NijeFila/preflight/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/NijeFila/preflight/releases/tag/v1.0.0

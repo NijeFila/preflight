@@ -1,6 +1,6 @@
 {
   "name": "@nijefila/preflight",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local, rule-based analysis of web projects: framework detection, hosting requirements, compatibility and deployment readiness.",
   "keywords": [
     "deployment",
