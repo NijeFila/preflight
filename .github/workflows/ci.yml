@@ -77,19 +77,21 @@ jobs:
         with:
           path: fixtures/static-html
           target: static
-      - name: Server app fails against static hosting
-        id: expected-failure
-        continue-on-error: true
+      - name: Server app is reported as incompatible with static hosting
+        id: incompatible
         uses: ./
         with:
           path: fixtures/nextjs-runtime
           target: static
+          fail-on-verdict: none
           annotations: 'false'
           summary: 'false'
-      - name: Check the expected failure
+      - name: Check the outputs
         env:
-          OUTCOME: ${{ steps.expected-failure.outcome }}
-          VERDICT: ${{ steps.expected-failure.outputs.verdict }}
+          PASSED: ${{ steps.incompatible.outputs.passed }}
+          VERDICT: ${{ steps.incompatible.outputs.verdict }}
+          CATEGORY: ${{ steps.incompatible.outputs.recommended-category }}
         run: |
-          test "$OUTCOME" = failure
+          test "$PASSED" = true
           test "$VERDICT" = incompatible
+          test "$CATEGORY" = node
