@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Keep analysis phases visible for small projects, with completion feedback and immediate cancellation. The analysis engine runs at full speed.
+- Render deployment file lists when opened to reduce work for large projects.
+
+### Fixed
+
+- Exclude detected credentials from deployment packages independently of shortened or ignored report findings.
+- Honor Python and Composer runtime version exclusions and keep unrelated findings visible when applying scoped ignores.
+- Analyze prototype-named folders and valid filenames beginning with `..`; check browser file sizes before reading changed files.
+- Apply explicit CLI and Action hosting options over configured defaults and reject invalid configuration types.
+- Clean up worker requests and abort listeners, and preserve phase changes and final scan counts.
+- Include the selected hosting check in saved reports, match manifest archive names to downloads, and update cached manifests when the language changes.
+- Include license notices in distributed artifacts, fix browser test setup, and retain CI failure traces.
+
 ## [1.0.0] - 2026-12-04
 
 First public release.
@@ -20,4 +37,5 @@ First public release.
 - GitHub Action with annotations, job summary and outputs.
 - Web app with folder, ZIP and build-folder input.
 
+[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.0.0...HEAD
 [1.0.0]: https://github.com/NijeFila/preflight/releases/tag/v1.0.0
