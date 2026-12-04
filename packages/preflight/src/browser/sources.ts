@@ -202,6 +202,7 @@ export function sourceFromZip(
 export function sourceFromDirectoryHandle(root: FileSystemDirectoryHandle): ProjectSource {
   const directories = new Map<string, FileSystemDirectoryHandle>([['', root]]);
   const files = new Map<string, FileSystemFileHandle>();
+  const sizes = new Map<string, number>();
   return {
     kind: 'directory',
     name: root.name,
@@ -216,7 +217,9 @@ export function sourceFromDirectoryHandle(root: FileSystemDirectoryHandle): Proj
           listing.push({ name: child.name, kind: 'directory', size: 0 });
         } else {
           files.set(path, child);
-          listing.push({ name: child.name, kind: 'file', size: (await child.getFile()).size });
+          const size = (await child.getFile()).size;
+          sizes.set(path, size);
+          listing.push({ name: child.name, kind: 'file', size });
         }
       }
       return listing;
@@ -225,7 +228,10 @@ export function sourceFromDirectoryHandle(root: FileSystemDirectoryHandle): Proj
       const handle = files.get(path);
       if (!handle)
         throw new PreflightError('input-unreadable', `"${path}" is not a readable file.`);
-      return readBlob(await handle.getFile());
+      const file = await handle.getFile();
+      if (file.size > (sizes.get(path) ?? 0))
+        throw new PreflightError('input-unreadable', `"${path}" changed after it was listed.`);
+      return readBlob(file);
     },
   };
 }

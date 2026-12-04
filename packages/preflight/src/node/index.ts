@@ -1,6 +1,6 @@
 import { constants } from 'node:fs';
 import { lstat, open, readdir, stat } from 'node:fs/promises';
-import { basename, join, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { openZipArchive, type RandomAccessReader } from '../archive/zip-reader.js';
 import { PreflightError } from '../errors.js';
 import type { Limits } from '../limits.js';
@@ -34,7 +34,7 @@ export async function openDirectory(path: string): Promise<ProjectSource> {
   const absolute = (relativePath: string): string => {
     const target = relativePath === '' ? root : join(root, ...relativePath.split('/'));
     const back = relative(root, target);
-    if (back.startsWith('..') || back.includes(`${sep}..${sep}`)) {
+    if (back === '..' || back.startsWith(`..${sep}`) || isAbsolute(back)) {
       throw new PreflightError(
         'input-unreadable',
         `"${relativePath}" is outside the project directory.`,

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,13 +18,13 @@ afterAll(async () => {
   await rm(temp, { recursive: true, force: true });
 });
 
-async function action(inputs: Record<string, string>) {
+async function action(inputs: Record<string, string>, workspace = REPO) {
   const output = join(temp, `output-${Math.random().toString(36).slice(2)}`);
   const summary = join(temp, `summary-${Math.random().toString(36).slice(2)}`);
   await writeFile(output, '');
   await writeFile(summary, '');
   const env: Record<string, string> = {
-    GITHUB_WORKSPACE: REPO,
+    GITHUB_WORKSPACE: workspace,
     GITHUB_OUTPUT: output,
     GITHUB_STEP_SUMMARY: summary,
   };
@@ -98,6 +98,36 @@ describe('GitHub Action', () => {
     expect((await action({ path: 'fixtures/static-html', 'fail-on': 'loud' })).code).toBe(2);
     expect((await action({ path: 'fixtures/static-html', language: 'de' })).code).toBe(2);
     expect((await action({ path: 'fixtures/static-html', annotations: 'maybe' })).code).toBe(2);
+  });
+
+  it('lets explicit hosting inputs override the project configuration', async () => {
+    const project = join(REPO, 'test-results', 'action-hosting-config');
+    await mkdir(project, { recursive: true });
+    await writeFile(
+      join(project, 'index.html'),
+      '<html lang="en"><head><title>Site</title></head><body>Site</body></html>',
+    );
+    await writeFile(join(project, 'preflight.json'), JSON.stringify({ target: 'static' }));
+    const custom = await action({
+      path: 'test-results/action-hosting-config',
+      profile: 'examples/profiles/shared-php.json',
+    });
+    expect(custom.code).toBe(0);
+    expect(custom.summary).toContain('Example shared PHP hosting');
+
+    await writeFile(join(project, 'preflight.json'), JSON.stringify({ profile: 'missing.json' }));
+    const builtin = await action({ path: 'test-results/action-hosting-config', target: 'static' });
+    expect(builtin.code).toBe(0);
+    expect(builtin.outputs.verdict).toBe('compatible');
+  });
+
+  it('accepts workspace folder names beginning with two dots', async () => {
+    const workspace = join(REPO, 'test-results');
+    const project = join(workspace, '..action-project');
+    await mkdir(project, { recursive: true });
+    await writeFile(join(project, 'index.html'), '<title>Site</title>');
+    const result = await action({ path: '..action-project', 'fail-on': 'none' }, workspace);
+    expect(result.code).toBe(0);
   });
 
   it('keeps project text from starting new workflow commands', async () => {

@@ -33,6 +33,7 @@ export interface WorkerPackageOptions {
   app?: string;
   include?: string[];
   locale?: Locale;
+  name?: string;
 }
 
 type Request =
@@ -88,12 +89,19 @@ export function serveAnalysisWorker(
                   )
                 : sourceFromDirectoryHandle(request.input.handle);
           let last = 0;
+          let lastPhase: Progress['phase'] | undefined;
           const result = await analyze(opened, {
             ...request.options,
             onProgress: (progress) => {
               const now = Date.now();
-              if (now - last < PROGRESS_INTERVAL_MS && progress.phase !== 'finishing') return;
+              if (
+                progress.phase === lastPhase &&
+                now - last < PROGRESS_INTERVAL_MS &&
+                (progress.total === undefined || progress.done < progress.total)
+              )
+                return;
               last = now;
+              lastPhase = progress.phase;
               scope.postMessage({ type: 'progress', id: request.id, progress });
             },
           });
@@ -112,12 +120,10 @@ export function serveAnalysisWorker(
           scope.postMessage({ type: 'plan', id: request.id, plan });
           return;
         }
-        const built = await buildPackage(
-          source,
-          plan,
-          report,
-          request.options.locale ? { locale: request.options.locale } : {},
-        );
+        const built = await buildPackage(source, plan, report, {
+          ...(request.options.locale ? { locale: request.options.locale } : {}),
+          ...(request.options.name ? { name: request.options.name } : {}),
+        });
         scope.postMessage({ type: 'built', id: request.id, result: built }, [
           built.zip.buffer as ArrayBuffer,
         ]);
@@ -190,17 +196,29 @@ export class AnalysisClient {
       return Promise.reject(new PreflightError('aborted', 'The analysis was cancelled.'));
     const worker = this.ensureWorker();
     return new Promise<Response>((resolve, reject) => {
-      this.pending.set(request.id, { resolve, reject, ...(onProgress ? { onProgress } : {}) });
-      signal?.addEventListener(
-        'abort',
-        () => {
-          this.pending.delete(request.id);
-          this.reset();
-          reject(new PreflightError('aborted', 'The analysis was cancelled.'));
+      const onAbort = (): void => this.reset();
+      const cleanup = (): void => {
+        this.pending.delete(request.id);
+        signal?.removeEventListener('abort', onAbort);
+      };
+      const fail = (error: Error): void => {
+        cleanup();
+        reject(error);
+      };
+      this.pending.set(request.id, {
+        resolve: (response) => {
+          cleanup();
+          resolve(response);
         },
-        { once: true },
-      );
-      worker.postMessage(request);
+        reject: fail,
+        ...(onProgress ? { onProgress } : {}),
+      });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        worker.postMessage(request);
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 

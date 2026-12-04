@@ -1,7 +1,10 @@
 import { writeZip } from '../archive/zip-writer.js';
 import { isDeployable } from '../compat/evaluate.js';
+import { AnalysisContext } from '../context.js';
 import { PreflightError, throwIfAborted } from '../errors.js';
+import { collectSecretPaths } from '../findings/collect.js';
 import { explain, relocalize, translate } from '../i18n/messages.js';
+import { Inventory } from '../inventory/inventory.js';
 import { resolveLimits, type Limits } from '../limits.js';
 import type { AppReport, Explanation, Locale, Report } from '../report/types.js';
 import { baseName, joinPath, relativeTo } from '../source/paths.js';
@@ -116,9 +119,10 @@ function blockedPlan(app: string, root: string, reason: Explanation): PackagePla
 }
 
 /**
- * Decides what goes into a deployment package for a static application, without reading file
- * contents. Credentials, environment files and version-control data are always left out; other
- * development files are left out by default and can be put back with `include`.
+ * Decides what goes into a deployment package for a static application, checking candidate files
+ * for secrets within the text limits. Credentials, environment files and version-control data
+ * are always left out; other development files are left out by default and can be put back with
+ * `include`.
  */
 export async function planPackage(
   source: ProjectSource,
@@ -154,7 +158,7 @@ export async function planPackage(
       .flatMap((f) => f.locations.map((l) => l.path)),
   );
 
-  const files: PlannedFile[] = [];
+  let files: PlannedFile[] = [];
   const excluded: ExcludedEntry[] = [];
   const queue = [root];
   let totalBytes = 0;
@@ -196,6 +200,27 @@ export async function planPackage(
       }
     }
   }
+  const inventory = new Inventory({
+    files: new Map(
+      files.map((file) => {
+        const path = joinPath(root, file.path);
+        return [path, { path, size: file.size }];
+      }),
+    ),
+    directories: new Set([root]),
+    skipped: [],
+    symlinks: [],
+    omissions: [],
+  });
+  const detectedSecrets = await collectSecretPaths(
+    new AnalysisContext(source, inventory, limits, options.signal),
+  );
+  files = files.filter((file) => {
+    if (!detectedSecrets.has(joinPath(root, file.path))) return true;
+    excluded.push({ path: file.path, reason: 'secret-finding', optional: false });
+    totalBytes -= file.size;
+    return false;
+  });
   files.sort((a, b) => (a.path < b.path ? -1 : 1));
   excluded.sort((a, b) => (a.path < b.path ? -1 : 1));
 

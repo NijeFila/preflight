@@ -1,6 +1,6 @@
 // src/run.ts
 import { appendFile, mkdir, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname, isAbsolute as isAbsolute2, relative as relative4, resolve as resolve3 } from "node:path";
+import { dirname, isAbsolute as isAbsolute3, relative as relative4, resolve as resolve3 } from "node:path";
 
 // ../packages/preflight/dist/i18n/en-advisor.js
 var enAdvisor = {
@@ -1761,8 +1761,6 @@ function comparator(token, flavor) {
     case "==":
     case "===":
       return { low: low(version), high: nextAfter(version) };
-    case "!=":
-      return { low: 0, high: INFINITY };
     case ">=":
       return { low: low(version), high: INFINITY };
     case ">":
@@ -1798,21 +1796,40 @@ function intersect(a, b) {
   const result = { low: Math.max(a.low, b.low), high: Math.min(a.high, b.high) };
   return result.low < result.high ? result : null;
 }
+function comparatorIntervals(token, flavor) {
+  const exclusion = /^!=\s*(.+)$/.exec(token);
+  if (!exclusion) {
+    const interval = comparator(token, flavor);
+    return interval ? [interval] : null;
+  }
+  if (flavor === "npm")
+    return null;
+  const version = parseVersion(exclusion[1] ?? "");
+  if (!version)
+    return null;
+  const end = version.wildcard ? nextAfter(version) : encode(version.parts[0] ?? 0, version.parts[1] ?? 0, (version.parts[2] ?? 0) + 1);
+  return [
+    { low: 0, high: low(version) },
+    { low: end, high: INFINITY }
+  ].filter((interval) => interval.low < interval.high);
+}
 function parseRange(range, flavor) {
   const alternatives = range.split(/\s*\|\|?\s*/);
   const union = [];
   for (const alternative of alternatives) {
     const hyphen = /^\s*(\S+)\s+-\s+(\S+)\s*$/.exec(alternative);
     const tokens = hyphen ? [`>=${hyphen[1] ?? ""}`, `<=${hyphen[2] ?? ""}`] : alternative.split(flavor === "pep440" ? /\s*,\s*/ : /\s*,\s*|\s+(?![\d*xX])/).map((token) => token.trim()).filter((token) => token !== "");
-    let interval = { low: 0, high: INFINITY };
+    let intervals = [{ low: 0, high: INFINITY }];
     for (const token of tokens) {
-      const next = comparator(token, flavor);
+      const next = comparatorIntervals(token, flavor);
       if (!next)
         return null;
-      interval = interval ? intersect(interval, next) : null;
+      intervals = intervals.flatMap((current) => next.flatMap((candidate) => {
+        const intersection = intersect(current, candidate);
+        return intersection ? [intersection] : [];
+      }));
     }
-    if (interval)
-      union.push(interval);
+    union.push(...intervals);
   }
   return union;
 }
@@ -3091,8 +3108,14 @@ var DEV_FILES = /* @__PURE__ */ new Set([
   "docker-compose.override.yml"
 ]);
 var FindingSet = class {
+  onSecretPath;
   findings = /* @__PURE__ */ new Map();
+  constructor(onSecretPath) {
+    this.onSecretPath = onSecretPath;
+  }
   add(draft) {
+    if (draft.location && draft.id.startsWith("secret.") && draft.id !== "secret.public-variable")
+      this.onSecretPath?.(draft.location.path);
     const rule = FINDING_RULES[draft.id];
     const severity = draft.severity ?? rule.severity;
     const certainty = draft.certainty ?? rule.certainty;
@@ -3795,7 +3818,7 @@ var SKIPPED_BY_NAME = {
   ".firebase": "provider-cache"
 };
 function skipReason(name, siblings) {
-  const byName = SKIPPED_BY_NAME[name];
+  const byName = Object.hasOwn(SKIPPED_BY_NAME, name) ? SKIPPED_BY_NAME[name] : void 0;
   if (byName)
     return byName;
   if (name === "target" && siblings.some((s) => s.name === "Cargo.toml" || s.name === "pom.xml")) {
@@ -8017,12 +8040,12 @@ function renderMarkdown(input2, options = {}) {
 
 // ../packages/preflight/dist/cli/run.js
 import { readFile, writeFile } from "node:fs/promises";
-import { relative as relative3, resolve as resolve2, isAbsolute } from "node:path";
+import { relative as relative3, resolve as resolve2, isAbsolute as isAbsolute2, sep as sep2 } from "node:path";
 
 // ../packages/preflight/dist/node/index.js
 import { constants } from "node:fs";
 import { lstat, open, readdir, stat } from "node:fs/promises";
-import { basename, join, relative as relative2, resolve, sep } from "node:path";
+import { basename, isAbsolute, join, relative as relative2, resolve, sep } from "node:path";
 var READ_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 function notFound(path, cause) {
   return new PreflightError("input-not-found", `"${path}" does not exist or cannot be opened.`, {
@@ -8043,7 +8066,7 @@ async function openDirectory(path) {
   const absolute = (relativePath) => {
     const target = relativePath === "" ? root : join(root, ...relativePath.split("/"));
     const back = relative2(root, target);
-    if (back.startsWith("..") || back.includes(`${sep}..${sep}`)) {
+    if (back === ".." || back.startsWith(`..${sep}`) || isAbsolute(back)) {
       throw new PreflightError("input-unreadable", `"${relativePath}" is outside the project directory.`);
     }
     return target;
@@ -8213,17 +8236,29 @@ async function loadConfig(explicit, projectPath) {
     throw new PreflightError("options-invalid", `Configuration file "${path}" must contain a JSON object.`);
   }
   const config = value;
+  for (const key2 of ["target", "profile", "app", "lang", "failOn", "failOnVerdict"]) {
+    if (config[key2] !== void 0 && typeof config[key2] !== "string") {
+      throw new PreflightError("options-invalid", `Configuration "${key2}" must be a string.`);
+    }
+  }
   const ignore = config.ignore;
-  const validRule = (rule) => typeof rule === "object" && rule !== null && typeof rule.id === "string";
+  const validRule = (rule) => typeof rule === "object" && rule !== null && !Array.isArray(rule) && typeof rule.id === "string" && (rule.path === void 0 || typeof rule.path === "string");
   if (ignore !== void 0 && (!Array.isArray(ignore) || !ignore.every(validRule))) {
     throw new PreflightError("options-invalid", 'Configuration "ignore" must be a list of { "id": "...", "path": "..." } objects.');
+  }
+  const limits = config.limits;
+  if (limits !== void 0) {
+    if (typeof limits !== "object" || limits === null || Array.isArray(limits)) {
+      throw new PreflightError("options-invalid", 'Configuration "limits" must be an object.');
+    }
+    resolveLimits(config.limits);
   }
   return config;
 }
 function insideProject(projectPath, path) {
   const full = resolve2(projectPath, path);
   const rel = relative3(projectPath, full);
-  if (rel.startsWith("..") || isAbsolute(rel))
+  if (rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute2(rel))
     throw new PreflightError("options-invalid", `The profile in preflight.json must be inside the project: "${path}".`);
   return full;
 }
@@ -8243,8 +8278,21 @@ async function resolveProfile(target, profilePath) {
 function applyIgnores(report, ignore) {
   if (!ignore?.length)
     return report;
-  const ignored = (id, path) => ignore.some((rule) => rule.id === id && (rule.path === void 0 || path !== void 0 && path.startsWith(rule.path)));
-  report.findings = report.findings.filter((finding) => !ignored(finding.id, finding.locations[0]?.path));
+  const ignored = (id, path) => ignore.some((rule) => {
+    if (rule.id !== id)
+      return false;
+    if (rule.path === void 0)
+      return true;
+    const scope = rule.path.replace(/\/+$/, "");
+    return path !== void 0 && (path === scope || path.startsWith(`${scope}/`));
+  });
+  report.findings = report.findings.filter((finding) => {
+    if (ignored(finding.id, void 0))
+      return false;
+    if (finding.locations.length === 0 || finding.occurrences > finding.locations.length)
+      return true;
+    return !finding.locations.every((location) => ignored(finding.id, location.path));
+  });
   for (const severity of SEVERITIES)
     report.summary.findings[severity] = report.findings.filter((f) => f.severity === severity).length;
   report.summary.highestSeverity = SEVERITIES.find((s) => report.summary.findings[s] > 0) ?? null;
@@ -8339,14 +8387,16 @@ async function runAction(environment) {
     const path = input(env, "path", ".");
     const projectPath = resolve3(workspace, path);
     const prefix = relative4(workspace, projectPath).replace(/\\/g, "/");
-    if (prefix.startsWith("..") || isAbsolute2(prefix))
+    if (prefix === ".." || prefix.startsWith("../") || isAbsolute3(prefix))
       throw new Error(`Input "path" must point inside the workspace: "${path}".`);
     const config = await loadConfig(void 0, projectPath);
     const language = input(env, "language", config.lang ?? "en");
     if (!isLocale(language)) throw new Error('Input "language" must be "en" or "sr".');
-    const target = input(env, "target") || config.target;
+    const targetInput = input(env, "target");
     const profileInput = input(env, "profile");
-    const profilePath = profileInput ? insideProject(workspace, profileInput) : config.profile ? insideProject(projectPath, config.profile) : void 0;
+    const explicitHosting = targetInput !== "" || profileInput !== "";
+    const target = targetInput || (explicitHosting ? void 0 : config.target);
+    const profilePath = profileInput ? insideProject(workspace, profileInput) : !explicitHosting && config.profile ? insideProject(projectPath, config.profile) : void 0;
     const profile = await resolveProfile(target, profilePath);
     const { failOn, failOnVerdict } = parseThresholds(
       input(env, "fail-on", config.failOn ?? "high"),

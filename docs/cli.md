@@ -99,7 +99,9 @@ preflight profiles validate host.json    # check a profile file; exit 1 with eve
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `target`, `profile`                      | Same as the options. `profile` is a path relative to the project and must stay inside it.                                              |
 | `app`, `lang`, `failOn`, `failOnVerdict` | Same as `--app`, `--lang`, `--fail-on` and `--fail-on-verdict`.                                                                        |
-| `ignore`                                 | Findings to drop: a rule `id` from [rules.md](rules.md), optionally only where the first location starts with `path`.                  |
+| `ignore`                                 | Findings to drop: a rule `id` from [rules.md](rules.md), optionally scoped to a file or directory with `path`.                         |
 | `limits`                                 | Any of `maxArchiveBytes`, `maxTotalBytes`, `maxFiles`, `maxTextFileBytes`, `maxDepth`, `maxCompressionRatio` (positive whole numbers). |
 
 The file is read as JSON. It is never executed, and nothing else from the project is used to configure Preflight.
+
+A path-scoped ignore drops a grouped finding only when every occurrence is recorded and every location matches an ignore for that rule. Directory paths match their contents, so `staging` or `staging/` matches `staging/index.html`, but not `staging-copy/index.html`. Findings with occurrences beyond the recorded locations are retained; omit `path` to ignore the rule everywhere.

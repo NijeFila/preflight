@@ -67,8 +67,6 @@ function comparator(token: string, flavor: RangeFlavor): Interval | null {
     case '==':
     case '===':
       return { low: low(version), high: nextAfter(version) };
-    case '!=':
-      return { low: 0, high: INFINITY };
     case '>=':
       return { low: low(version), high: INFINITY };
     case '>':
@@ -106,6 +104,24 @@ function intersect(a: Interval, b: Interval): Interval | null {
   return result.low < result.high ? result : null;
 }
 
+function comparatorIntervals(token: string, flavor: RangeFlavor): Interval[] | null {
+  const exclusion = /^!=\s*(.+)$/.exec(token);
+  if (!exclusion) {
+    const interval = comparator(token, flavor);
+    return interval ? [interval] : null;
+  }
+  if (flavor === 'npm') return null;
+  const version = parseVersion(exclusion[1] ?? '');
+  if (!version) return null;
+  const end = version.wildcard
+    ? nextAfter(version)
+    : encode(version.parts[0] ?? 0, version.parts[1] ?? 0, (version.parts[2] ?? 0) + 1);
+  return [
+    { low: 0, high: low(version) },
+    { low: end, high: INFINITY },
+  ].filter((interval) => interval.low < interval.high);
+}
+
 /** Parses a constraint into a union of intervals, or null when it cannot be understood. */
 export function parseRange(range: string, flavor: RangeFlavor): Interval[] | null {
   const alternatives = range.split(/\s*\|\|?\s*/);
@@ -118,13 +134,18 @@ export function parseRange(range: string, flavor: RangeFlavor): Interval[] | nul
           .split(flavor === 'pep440' ? /\s*,\s*/ : /\s*,\s*|\s+(?![\d*xX])/)
           .map((token) => token.trim())
           .filter((token) => token !== '');
-    let interval: Interval | null = { low: 0, high: INFINITY };
+    let intervals: Interval[] = [{ low: 0, high: INFINITY }];
     for (const token of tokens) {
-      const next = comparator(token, flavor);
+      const next = comparatorIntervals(token, flavor);
       if (!next) return null;
-      interval = interval ? intersect(interval, next) : null;
+      intervals = intervals.flatMap((current) =>
+        next.flatMap((candidate) => {
+          const intersection = intersect(current, candidate);
+          return intersection ? [intersection] : [];
+        }),
+      );
     }
-    if (interval) union.push(interval);
+    union.push(...intervals);
   }
   return union;
 }

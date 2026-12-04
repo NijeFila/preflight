@@ -2,8 +2,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { EXIT, run } from '../src/cli/run.js';
-import { FIXTURES } from './helpers/fixtures.js';
+import { applyIgnores, EXIT, insideProject, run } from '../src/cli/run.js';
+import type { Report } from '../src/report/types.js';
+import { analyzeFixture, FIXTURES } from './helpers/fixtures.js';
 
 const EXAMPLES = join(FIXTURES, '..', 'examples', 'profiles');
 
@@ -28,6 +29,35 @@ afterAll(async () => {
 });
 
 describe('command line', () => {
+  it('allows in-project filenames beginning with two dots', () => {
+    expect(insideProject(temp, '..host.json')).toBe(join(temp, '..host.json'));
+    expect(() => insideProject(temp, '../outside.json')).toThrow(/inside the project/);
+  });
+
+  it.each([
+    { paths: ['staging/a.html', 'public/index.html'], occurrences: 2, remaining: 1 },
+    { paths: ['staging/a.html', 'staging-copy/b.html'], occurrences: 2, remaining: 1 },
+    { paths: ['staging/a.html', 'staging/b.html'], occurrences: 3, remaining: 1 },
+    { paths: ['staging/a.html', 'staging/b.html'], occurrences: 2, remaining: 0 },
+  ])(
+    'keeps grouped findings unless every occurrence is ignored: %j',
+    async ({ paths, occurrences, remaining }) => {
+      const report = await analyzeFixture('static-broken');
+      const finding = report.findings.find((entry) => entry.id === 'deploy.broken-reference');
+      expect(finding).toBeDefined();
+      report.findings = [
+        {
+          ...finding!,
+          locations: paths.map((path) => ({ path })),
+          occurrences,
+        },
+      ];
+      applyIgnores(report, [{ id: 'deploy.broken-reference', path: 'staging' }]);
+      expect(report.findings).toHaveLength(remaining);
+      expect(report.summary.findings.medium).toBe(remaining);
+    },
+  );
+
   it('prints the version and help', async () => {
     expect((await cli(['--version'])).stdout.trim()).toMatch(/^\d+\.\d+\.\d+$/);
     const help = await cli(['--help']);
@@ -169,6 +199,71 @@ describe('command line', () => {
     expect((await cli(['package', 'nextjs-runtime', '--output', join(temp, 'x.zip')])).code).toBe(
       EXIT.failed,
     );
+  });
+
+  it('lets explicit hosting flags override the configured hosting selection', async () => {
+    const config = join(temp, 'hosting-config.json');
+    await writeFile(config, JSON.stringify({ target: 'static' }));
+    const custom = await cli([
+      'check',
+      'static-html',
+      '--config',
+      config,
+      '--profile',
+      join(EXAMPLES, 'shared-php.json'),
+      '--format',
+      'json',
+    ]);
+    expect(custom.code).toBe(EXIT.ok);
+    const customReport = JSON.parse(custom.stdout) as Report;
+    expect(customReport.compatibility[0]?.profile.id).toBe('example-shared-php');
+
+    await writeFile(config, JSON.stringify({ profile: 'missing-profile.json' }));
+    const builtin = await cli([
+      'check',
+      'static-html',
+      '--config',
+      config,
+      '--target',
+      'static',
+      '--format',
+      'json',
+    ]);
+    expect(builtin.code).toBe(EXIT.ok);
+    const builtinReport = JSON.parse(builtin.stdout) as Report;
+    expect(builtinReport.compatibility[0]?.profile.id).toBe('static');
+
+    expect(
+      (
+        await cli([
+          'check',
+          'static-html',
+          '--target',
+          'static',
+          '--profile',
+          join(EXAMPLES, 'shared-php.json'),
+        ])
+      ).code,
+    ).toBe(EXIT.usage);
+  });
+
+  it.each([
+    { target: 12 },
+    { profile: true },
+    { app: null },
+    { ignore: [{ id: 'seo.noindex', path: false }] },
+    { limits: [] },
+    { limits: null },
+    { limits: 'large' },
+  ])('reports malformed configuration as a usage error: %j', async (config) => {
+    const path = join(
+      temp,
+      `invalid-${Object.keys(config)[0]}-${String(Object.values(config)[0])}.json`,
+    );
+    await writeFile(path, JSON.stringify(config));
+    const result = await cli(['check', 'static-html', '--config', path]);
+    expect(result.code).toBe(EXIT.usage);
+    expect(result.stderr).toContain('Configuration');
   });
 
   it('prints AI instructions', async () => {

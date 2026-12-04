@@ -52,7 +52,11 @@ interface Draft {
 class FindingSet {
   private readonly findings = new Map<string, Finding>();
 
+  constructor(private readonly onSecretPath?: (path: string) => void) {}
+
   add(draft: Draft): void {
+    if (draft.location && draft.id.startsWith('secret.') && draft.id !== 'secret.public-variable')
+      this.onSecretPath?.(draft.location.path);
     const rule = FINDING_RULES[draft.id];
     const severity = draft.severity ?? rule.severity;
     const certainty = draft.certainty ?? rule.certainty;
@@ -168,6 +172,14 @@ export async function collectFindings(
   await checkStaticOutputs(context, scope, set);
   await checkServers(context, scope, set);
   return set.list();
+}
+
+/** All files with detected secrets, independent of the report's location limit or filters. */
+export async function collectSecretPaths(context: AnalysisContext): Promise<Set<string>> {
+  const paths = new Set<string>();
+  const set = new FindingSet((path) => paths.add(path));
+  await scanFiles(context, { apps: [], publicRoots: [], staticOutputs: [] }, set);
+  return paths;
 }
 
 async function scanFiles(

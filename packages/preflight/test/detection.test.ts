@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/analyze.js';
 import type { FrameworkId } from '../src/report/types.js';
+import { createMemorySource } from '../src/source/memory.js';
 import { analyzeFixture, appAt } from './helpers/fixtures.js';
 
 interface Expectation {
@@ -76,6 +78,22 @@ const CASES: Expectation[] = [
 ];
 
 describe('framework detection and hosting category', () => {
+  it('includes folders whose names also exist on Object.prototype', async () => {
+    const report = await analyze(
+      createMemorySource({
+        'index.html': '<html lang="en"><title>Site</title></html>',
+        'constructor/page.html': '<title>Constructor</title>',
+        'toString/page.html': '<title>String</title>',
+        '__proto__/page.html': '<title>Prototype</title>',
+        'node_modules/dependency.js': 'ignored',
+      }),
+    );
+    expect(report.inventory.files).toBe(4);
+    expect(report.inventory.skippedDirectories).toEqual([
+      { path: 'node_modules', reason: 'dependencies' },
+    ]);
+  });
+
   it.each(CASES)('$fixture', async ({ fixture, primary, execution, category, output }) => {
     const report = await analyzeFixture(fixture);
     const app = appAt(report);

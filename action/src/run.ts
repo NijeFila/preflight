@@ -97,17 +97,19 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
     const path = input(env, 'path', '.');
     const projectPath = resolve(workspace, path);
     const prefix = relative(workspace, projectPath).replace(/\\/g, '/');
-    if (prefix.startsWith('..') || isAbsolute(prefix))
+    if (prefix === '..' || prefix.startsWith('../') || isAbsolute(prefix))
       throw new Error(`Input "path" must point inside the workspace: "${path}".`);
 
     const config = await loadConfig(undefined, projectPath);
     const language = input(env, 'language', config.lang ?? 'en');
     if (!isLocale(language)) throw new Error('Input "language" must be "en" or "sr".');
-    const target = input(env, 'target') || config.target;
+    const targetInput = input(env, 'target');
     const profileInput = input(env, 'profile');
+    const explicitHosting = targetInput !== '' || profileInput !== '';
+    const target = targetInput || (explicitHosting ? undefined : config.target);
     const profilePath = profileInput
       ? insideProject(workspace, profileInput)
-      : config.profile
+      : !explicitHosting && config.profile
         ? insideProject(projectPath, config.profile)
         : undefined;
     const profile = await resolveProfile(target, profilePath);

@@ -80,6 +80,57 @@ describe('deployment package', () => {
     expect(plan.warnings.map((w) => w.code)).toContain('package.warning.localhost');
   });
 
+  it('excludes secret-bearing files beyond the report location limit', async () => {
+    const token = 'ghp_' + 'Ab12'.repeat(9);
+    const files: Record<string, string> = { 'index.html': '<h1>Site</h1>' };
+    for (let index = 0; index < 25; index++)
+      files[`app-${index}.js`] = `export const key = '${token}';`;
+    const source = createMemorySource(files, 'site');
+    const report = await analyze(source);
+    const finding = report.findings.find((entry) => entry.id === 'secret.token');
+    expect(finding?.occurrences).toBe(25);
+    expect(finding?.locations).toHaveLength(20);
+
+    const plan = await planPackage(source, report);
+    expect(plan.files.map((file) => file.path)).toEqual(['index.html']);
+    expect(plan.excluded.filter((entry) => entry.reason === 'secret-finding')).toHaveLength(25);
+  });
+
+  it('excludes later secret-bearing files when one file fills the report locations', async () => {
+    const token = 'ghp_' + 'Ab12'.repeat(9);
+    const source = createMemorySource({
+      'index.html': '<h1>Site</h1>',
+      'a.js': Array.from({ length: 20 }, () => `console.log('${token}');`).join('\n'),
+      'b.js': `console.log('${token}');`,
+    });
+    const report = await analyze(source);
+    expect(report.findings.find((entry) => entry.id === 'secret.token')?.locations).toHaveLength(
+      20,
+    );
+    const plan = await planPackage(source, report);
+    expect(plan.files.map((file) => file.path)).toEqual(['index.html']);
+  });
+
+  it('keeps secret exclusions when findings are filtered and cannot restore them with include', async () => {
+    const token = 'ghp_' + 'Ab12'.repeat(9);
+    const source = createMemorySource({
+      'index.html': '<h1>Site</h1>',
+      'app.js': `console.log('${token}');`,
+    });
+    const report = await analyze(source);
+    report.findings = [];
+    const plan = await planPackage(source, report, { include: ['app.js'] });
+    expect(plan.files.map((file) => file.path)).toEqual(['index.html']);
+    expect(plan.excluded).toContainEqual({
+      path: 'app.js',
+      reason: 'secret-finding',
+      optional: false,
+    });
+    const built = await buildPackage(source, plan, report);
+    const unpacked = await openZipArchive(memoryReader(built.zip), { name: 'site.zip' });
+    expect((await unpacked.list('')).map((file) => file.name)).toEqual(['index.html']);
+  });
+
   it('refuses projects that need a server', async () => {
     const { source, report } = await fixtureSource('nextjs-runtime');
     const plan = await planPackage(source, report, { app: '' });

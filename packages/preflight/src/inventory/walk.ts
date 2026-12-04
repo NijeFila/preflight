@@ -49,7 +49,7 @@ const SKIPPED_BY_NAME: Readonly<Record<string, SkipReason>> = {
 };
 
 function skipReason(name: string, siblings: readonly SourceEntry[]): SkipReason | undefined {
-  const byName = SKIPPED_BY_NAME[name];
+  const byName = Object.hasOwn(SKIPPED_BY_NAME, name) ? SKIPPED_BY_NAME[name] : undefined;
   if (byName) return byName;
   // `target` is only a build directory next to a Cargo or Maven manifest; elsewhere it may be
   // an ordinary folder.

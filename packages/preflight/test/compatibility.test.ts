@@ -22,6 +22,11 @@ describe('version ranges', () => {
     ['==3.12.*', ['3.11', '3.12', '3.13'], 'pep440', ['3.12']],
     ['~=3.11', ['3.10', '3.11', '3.12', '4.0'], 'pep440', ['3.11', '3.12']],
     ['>=3.10,<3.13', ['3.9', '3.10', '3.12', '3.13'], 'pep440', ['3.10', '3.12']],
+    ['>=3.10,<3.13,!=3.11.*', ['3.10', '3.11', '3.12'], 'pep440', ['3.10', '3.12']],
+    ['>=8.1 !=8.2.*', ['8.1', '8.2', '8.3'], 'composer', ['8.1', '8.3']],
+    ['!=8.2.15', ['8.2.14', '8.2.15', '8.2.16'], 'composer', ['8.2.14', '8.2.16']],
+    ['!=3.11.0', ['3.11', '3.11.0', '3.11.1'], 'pep440', ['3.11', '3.11.1']],
+    ['>=3.10,<3.13,!=3.10.*,!=3.12.*', ['3.10', '3.11', '3.12'], 'pep440', ['3.11']],
   ] as const)('%s against %j (%s)', (range, available, flavor, expected) => {
     expect(matchingVersions(range, available, flavor)).toEqual(expected);
   });
@@ -29,6 +34,7 @@ describe('version ranges', () => {
   it('returns null for ranges it cannot read, so the result is "unknown" and not "unmet"', () => {
     expect(matchingVersions('lts/*', ['20', '22'], 'npm')).toBeNull();
     expect(matchingVersions('dev-main', ['8.2'], 'composer')).toBeNull();
+    expect(matchingVersions('!=20', ['20', '22'], 'npm')).toBeNull();
   });
 
   it('counts a version line as matching when any release in it can satisfy the range', () => {

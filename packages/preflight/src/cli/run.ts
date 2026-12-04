@@ -1,5 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
-import { relative, resolve, isAbsolute } from 'node:path';
+import { relative, resolve, isAbsolute, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../analyze.js';
 import { BUILTIN_PROFILES } from '../compat/builtin.js';
@@ -12,7 +12,7 @@ import {
 } from '../compat/profile.js';
 import { isPreflightError, PreflightError } from '../errors.js';
 import { isLocale } from '../i18n/messages.js';
-import type { Limits } from '../limits.js';
+import { resolveLimits, type Limits } from '../limits.js';
 import { openPath } from '../node/index.js';
 import { buildPackage, planPackage } from '../package/package.js';
 import { generatePrompt, PROMPT_TEMPLATES, type PromptTemplateId } from '../prompts/prompts.js';
@@ -127,14 +127,31 @@ export async function loadConfig(
     );
   }
   const config = value as Config;
+  for (const key of ['target', 'profile', 'app', 'lang', 'failOn', 'failOnVerdict'] as const) {
+    if (config[key] !== undefined && typeof config[key] !== 'string') {
+      throw new PreflightError('options-invalid', `Configuration "${key}" must be a string.`);
+    }
+  }
   const ignore: unknown = config.ignore;
   const validRule = (rule: unknown): boolean =>
-    typeof rule === 'object' && rule !== null && typeof (rule as { id?: unknown }).id === 'string';
+    typeof rule === 'object' &&
+    rule !== null &&
+    !Array.isArray(rule) &&
+    typeof (rule as { id?: unknown }).id === 'string' &&
+    ((rule as { path?: unknown }).path === undefined ||
+      typeof (rule as { path?: unknown }).path === 'string');
   if (ignore !== undefined && (!Array.isArray(ignore) || !ignore.every(validRule))) {
     throw new PreflightError(
       'options-invalid',
       'Configuration "ignore" must be a list of { "id": "...", "path": "..." } objects.',
     );
+  }
+  const limits: unknown = config.limits;
+  if (limits !== undefined) {
+    if (typeof limits !== 'object' || limits === null || Array.isArray(limits)) {
+      throw new PreflightError('options-invalid', 'Configuration "limits" must be an object.');
+    }
+    resolveLimits(config.limits);
   }
   return config;
 }
@@ -143,7 +160,7 @@ export async function loadConfig(
 export function insideProject(projectPath: string, path: string): string {
   const full = resolve(projectPath, path);
   const rel = relative(projectPath, full);
-  if (rel.startsWith('..') || isAbsolute(rel))
+  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
     throw new PreflightError(
       'options-invalid',
       `The profile in preflight.json must be inside the project: "${path}".`,
@@ -181,14 +198,19 @@ function positiveInteger(value: string | undefined, name: string): number | unde
 export function applyIgnores(report: Report, ignore: Config['ignore']): Report {
   if (!ignore?.length) return report;
   const ignored = (id: string, path: string | undefined): boolean =>
-    ignore.some(
-      (rule) =>
-        rule.id === id &&
-        (rule.path === undefined || (path !== undefined && path.startsWith(rule.path))),
-    );
-  report.findings = report.findings.filter(
-    (finding) => !ignored(finding.id, finding.locations[0]?.path),
-  );
+    ignore.some((rule) => {
+      if (rule.id !== id) return false;
+      if (rule.path === undefined) return true;
+      const scope = rule.path.replace(/\/+$/, '');
+      return path !== undefined && (path === scope || path.startsWith(`${scope}/`));
+    });
+  report.findings = report.findings.filter((finding) => {
+    if (ignored(finding.id, undefined)) return false;
+    // Path rules cannot account for occurrences outside the capped list of locations.
+    if (finding.locations.length === 0 || finding.occurrences > finding.locations.length)
+      return true;
+    return !finding.locations.every((location) => ignored(finding.id, location.path));
+  });
   for (const severity of SEVERITIES)
     report.summary.findings[severity] = report.findings.filter(
       (f) => f.severity === severity,
@@ -298,11 +320,12 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     if (!isLocale(lang))
       throw new PreflightError('options-invalid', '--lang must be "en" or "sr".');
     const locale: Locale = lang;
+    const explicitHosting = values.target !== undefined || values.profile !== undefined;
     const profile = await resolveProfile(
-      values.target ?? config.target,
+      values.target ?? (explicitHosting ? undefined : config.target),
       values.profile
         ? resolve(io.cwd, values.profile)
-        : config.profile
+        : !explicitHosting && config.profile
           ? insideProject(projectPath, config.profile)
           : undefined,
     );
