@@ -13,11 +13,17 @@ Write one [hosting profile](hosting-profiles.md) per plan. This is the step that
 
 ## 2. Choose where the analysis runs
 
-**In the customer's browser.** Use `@nijefila/preflight/browser` with a worker, as `apps/web` does. Files never leave the customer's device, which is the strongest privacy position and costs you nothing to run. Use `recommendedLimits()` so phones are not asked to do more than they can. The result is advice: you cannot trust a report produced on a device you do not control.
+### In the customer's browser
 
-**On your servers, for files the customer uploads anyway.** Use `openZipArchive` with a `RandomAccessReader` over the stored upload, or `openPath` on a scratch copy. Run each analysis in a separate process or worker with a time limit and a memory limit, keep the default limits or lower them, and pass an `AbortSignal`. Preflight never executes project code, but it does parse untrusted input, so isolate it the way you would isolate any parser of customer files.
+Use `@nijefila/preflight/browser` with a worker, as `apps/web` does. Files never leave the customer's device, which is the strongest privacy position and costs you nothing to run. Use `recommendedLimits()` so phones are not asked to do more than they can. The result is advice: you cannot trust a report produced on a device you do not control.
 
-**In the customer's CI.** Point customers to the GitHub Action and publish your plans' profiles at stable URLs or in a repository they can check out. The action reads a profile file from the workspace; it does not download anything.
+### On your servers, for files the customer uploads anyway
+
+Use `openZipArchive` with a `RandomAccessReader` over the stored upload, or `openPath` on a scratch copy. Run each analysis in a separate process or worker with a time limit and a memory limit, keep the default limits or lower them, and pass an `AbortSignal`. Preflight never executes project code, but it does parse untrusted input, so isolate it the way you would isolate any parser of customer files.
+
+### In the customer's CI
+
+Point customers to the GitHub Action and publish your plans' profiles at stable URLs or in a repository they can check out. The action reads a profile file from the workspace; it does not download anything.
 
 ## 3. Show results honestly
 

@@ -2,10 +2,9 @@
 
 A hosting profile is a JSON description of what a hosting plan offers. Preflight compares the requirements it found in a project with a profile and reports, for each requirement, whether the plan meets it.
 
-There are two kinds:
+The built-in categories are `static`, `shared`, `php`, `node`, `python`, `container`, `managed` and `vps`. They describe what is typical for each kind of hosting and deliberately name no versions, prices or limits. `preflight profiles show <id>` prints one.
 
-- **Built-in categories**: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` and `vps`. They describe what is typical for a kind of hosting and deliberately name no versions, prices or limits. `preflight profiles show <id>` prints one.
-- **Custom profiles**: written by you or by a hosting provider for a specific plan, with its versions, extensions and limits. They follow [`hosting-profile.v1.json`](../packages/preflight/schemas/hosting-profile.v1.json).
+Custom profiles describe one specific plan, with its versions, extensions and limits. You write them, or a hosting provider publishes them for its plans. They follow [`hosting-profile.v1.json`](../packages/preflight/schemas/hosting-profile.v1.json).
 
 ## A missing section means "not stated"
 

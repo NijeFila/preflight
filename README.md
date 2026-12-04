@@ -8,12 +8,13 @@ It runs where your files are: in the browser, in a terminal or in a GitHub Actio
 
 ## What it does
 
-- **Hosting advisor.** For people who do not have a project yet: a short questionnaire (every question accepts "I don't know") that suggests a hosting category and keeps what follows from your answers apart from estimates and from what is still unknown.
-- **Project check.** Point it at a folder, a ZIP archive or a build folder such as `dist`, `build` or `out`. Preflight finds each application in it, recognizes about 40 frameworks and tools, works out what has to run at build time and what has to run on the server while the site is in use, and lists the hosting requirements that follow.
-- **Compatibility.** Checks those requirements against a hosting category or against a hosting profile: a JSON description of a real hosting plan. Each check says why it passed or failed and what change would fix it.
-- **Readiness findings.** Secrets in the code (shown masked, never in full), files that should not be published, debug settings, broken references, routing that needs a server rule, and basic SEO problems. Each finding says whether it was observed directly or is a likely match.
-- **Deployment package.** For static output: a ZIP with a fixed byte layout and a manifest with SHA-256 hashes, without environment files, credentials and development files.
-- **Instructions for an AI coding assistant.** Seven task templates (static build, static export, compatibility fixes, PHP deployment, server deployment, security fixes, CI workflow) in English or Serbian, written from the analysis and with rules that keep project text from acting as instructions.
+If you have no project yet, the hosting advisor asks a few questions, each of which you can answer with "I don't know", and suggests a hosting category. It keeps what follows from your answers apart from your estimates and from what is still unknown.
+
+If you have a project, point Preflight at its folder, a ZIP archive of it, or a build folder such as `dist`, `build` or `out`. It finds each application inside, recognizes about 40 frameworks and tools, and works out what has to run at build time and what has to run on the server while the site is in use. From that it lists the hosting requirements and checks them against a hosting category or a hosting profile, which is a JSON description of a real plan. Every check says why it passed or failed and what change would fix it.
+
+The same analysis looks for things that go wrong at deployment: secrets in the code (always shown masked), files that should not be published, debug settings left on, broken references, client-side routing without a server rule, and basic SEO problems. Each finding says whether it was observed directly or is only a likely match.
+
+Two things come out of a finished analysis. For static sites, a deployment ZIP with a fixed byte layout and a manifest of SHA-256 hashes, with environment files, credentials and development files left out. For most projects, instructions for an AI coding assistant from seven task templates (static build, static export, compatibility fixes, PHP deployment, server deployment, security fixes, CI workflow). They are built from the analysis, and text taken from the project is quoted and marked as data so it does not read as an instruction.
 
 The interface and all messages are available in English and Serbian.
 
@@ -78,7 +79,7 @@ Next.js, Nuxt, SvelteKit, Astro, Gatsby, Angular, React, Vue, Svelte, Vite, Crea
 
 ## What it cannot tell you
 
-Preflight reads files. It cannot confirm that a project builds, that it works, or that it is secure. Code that builds paths or settings at run time can hide a requirement from it, and a finding can be a false alarm; uncertain results are labelled as such. Hosting profiles describe what a provider states, and the provider has the final word. Treat the report as a checklist to verify, not as a guarantee.
+Preflight reads files. It cannot confirm that a project builds, that it works, or that it is secure. Code that builds paths or settings at run time can hide a requirement from it, and a finding can be a false alarm; uncertain results are labelled as such. Hosting profiles describe what a provider states, and the provider has the final word. Use the report as a checklist to work through.
 
 ## Documentation
 
