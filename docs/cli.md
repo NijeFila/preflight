@@ -1,0 +1,105 @@
+# Command line
+
+```
+preflight <command> [path] [options]
+```
+
+`path` is a project folder or a `.zip` archive. It defaults to the current folder. The command line needs Node.js 22 or newer and makes no network requests.
+
+## Commands
+
+### `check`
+
+Analyzes the project and prints a report.
+
+```sh
+preflight check                              # current folder, text output
+preflight check site.zip --target static     # also check against static hosting
+preflight check . --profile host.json --format json --output report.json
+preflight check . --app apps/web --lang sr   # one app of a monorepo, Serbian messages
+```
+
+| Option                        | Meaning                                                                                                                                                  |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--target <category>`         | Check against a built-in hosting category: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` or `vps`.                                 |
+| `--profile <file>`            | Check against a [hosting profile](hosting-profiles.md). Use either `--target` or `--profile`.                                                            |
+| `--app <folder>`              | Limit the compatibility check to one application, given as its folder relative to the project.                                                           |
+| `--format <format>`           | `text` (default), `json`, `markdown` or `html`. JSON follows the [report schema](report-schema.md); the HTML file is self-contained and loads nothing.   |
+| `--output <file>`             | Write the report to a file instead of standard output.                                                                                                   |
+| `--fail-on <severity>`        | Exit with 1 when a finding has this severity or a higher one: `critical`, `high` (default), `medium`, `low`, `info` or `none`.                           |
+| `--fail-on-verdict <verdict>` | Exit with 1 when a compatibility result is this bad or worse: `incompatible` (default), `insufficient-information`, `compatible-with-changes` or `none`. |
+| `--lang <en\|sr>`             | Language of all messages. Default `en`.                                                                                                                  |
+| `--verbose`                   | Show passing checks and more finding locations.                                                                                                          |
+| `--no-color`                  | Plain text output. Color is also off when output is not a terminal or `NO_COLOR` is set.                                                                 |
+| `--max-files <n>`             | Stop listing after this many files (default 20,000). Dependency and cache folders do not count.                                                          |
+| `--max-size <mb>`             | Leave out files once the total reaches this size in MB (default 300).                                                                                    |
+| `--config <file>`             | Read options from this file instead of `preflight.json` in the project.                                                                                  |
+
+### `package`
+
+Writes a deployment ZIP of a static build and a manifest next to it.
+
+```sh
+preflight package dist
+preflight package . --output site.zip           # finds the build folder of the project
+preflight package dist --include assets/app.js.map
+```
+
+The archive holds the files of the build folder. Environment files, credentials, version control data and files in which a secret was found are always left out. Source maps, logs, backups, database exports, operating system and editor files are left out by default; `--include <path>` puts one back and can be repeated. `.htaccess`, `_redirects`, `_headers`, `.well-known/`, `CNAME` and `.nojekyll` are kept.
+
+The ZIP is deterministic: the same files give the same bytes and the same SHA-256, whatever the time or machine. The manifest (`<name>.manifest.json`) lists every file with its size and SHA-256, the excluded files with the reason, the archive hash and the warnings. It is written beside the archive, not into it, so it is not published with the site.
+
+`package` refuses projects that need a server at request time, builds that do not exist yet (Preflight does not run builds) and analyses that hit a limit. It exits with 1 in those cases.
+
+### `prompt`
+
+Prints instructions for an AI coding assistant, based on the analysis.
+
+```sh
+preflight prompt . --template static-build
+preflight prompt . --template fix-compatibility --target static --lang sr
+```
+
+Templates: `static-build`, `static-export`, `fix-compatibility`, `php-deploy`, `runtime-deploy`, `security-fixes` and `ci-workflow`. A template that does not fit the project stops with an explanation. Values taken from the project appear on one line inside code spans and are labelled as data, so text in the repository cannot pose as an instruction. Secret values never appear.
+
+### `profiles`
+
+```sh
+preflight profiles                       # list the built-in categories
+preflight profiles show php              # print one as JSON, a starting point for your own
+preflight profiles validate host.json    # check a profile file; exit 1 with every problem listed
+```
+
+## Exit codes
+
+| Code | Meaning                                                                                                                    |
+| ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The analysis ran and no threshold was reached.                                                                             |
+| 1    | A threshold was reached (`check`), or no package could be made (`package`), or a profile is invalid (`profiles validate`). |
+| 2    | Usage or configuration error: unknown option or value, invalid profile or configuration file.                              |
+| 3    | The project could not be analyzed: missing path, unreadable or unsafe archive, or an unexpected error.                     |
+
+## Configuration file
+
+`check`, `package` and `prompt` read `preflight.json` from the project folder when it exists. Command-line options take precedence.
+
+```json
+{
+  "target": "static",
+  "lang": "en",
+  "failOn": "medium",
+  "failOnVerdict": "compatible-with-changes",
+  "app": "apps/web",
+  "ignore": [{ "id": "seo.noindex", "path": "staging/" }, { "id": "exposure.source-map" }],
+  "limits": { "maxFiles": 50000 }
+}
+```
+
+| Key                                      | Meaning                                                                                                                                |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `target`, `profile`                      | Same as the options. `profile` is a path relative to the project and must stay inside it.                                              |
+| `app`, `lang`, `failOn`, `failOnVerdict` | Same as `--app`, `--lang`, `--fail-on` and `--fail-on-verdict`.                                                                        |
+| `ignore`                                 | Findings to drop: a rule `id` from [rules.md](rules.md), optionally only where the first location starts with `path`.                  |
+| `limits`                                 | Any of `maxArchiveBytes`, `maxTotalBytes`, `maxFiles`, `maxTextFileBytes`, `maxDepth`, `maxCompressionRatio` (positive whole numbers). |
+
+The file is read as JSON. It is never executed, and nothing else from the project is used to configure Preflight.

@@ -112,3 +112,30 @@ export function formatBytes(bytes: number, locale: Locale): string {
   const digits = unit === 0 || value >= 100 ? 0 : 1;
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value)} ${UNITS[unit] ?? 'B'}`;
 }
+
+/** Names and types of the arguments a message uses, including those nested in plural branches. */
+export function messageArguments(
+  template: string,
+  found = new Map<string, string>(),
+): Map<string, string> {
+  for (let i = 0; i < template.length; i++) {
+    if (template[i] !== '{') continue;
+    const end = matchingBrace(template, i);
+    const body = template.slice(i + 1, end);
+    const first = body.indexOf(',');
+    if (first === -1) {
+      found.set(body.trim(), 'simple');
+    } else {
+      const rest = body.slice(first + 1);
+      const second = rest.indexOf(',');
+      const type = (second === -1 ? rest : rest.slice(0, second)).trim();
+      found.set(body.slice(0, first).trim(), type);
+      if (type === 'plural' || type === 'select') {
+        for (const branch of parseBranches(rest.slice(second + 1)).values())
+          messageArguments(branch, found);
+      }
+    }
+    i = end;
+  }
+  return found;
+}

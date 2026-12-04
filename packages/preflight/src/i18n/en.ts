@@ -203,7 +203,7 @@ const core = {
   'compat.runtime.version-met':
     '{runtime, ref, runtime} {range} is satisfied by version {matching}.',
   'compat.runtime.version-unmet':
-    '{runtime, ref, runtime} {range} is required, but only {available} is offered.',
+    '{runtime, ref, runtime} {range} is required; this hosting offers {available}.',
   'compat.runtime.unsupported': '{runtime, ref, runtime} is not available on this hosting.',
   'compat.runtime.unknown':
     'The profile does not say whether {runtime, ref, runtime} is available.',

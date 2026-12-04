@@ -202,7 +202,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.runtime.version-met':
     'Uslov {runtime, ref, runtime} {range} ispunjava verzija {matching}.',
   'compat.runtime.version-unmet':
-    'Potreban je {runtime, ref, runtime} {range}, a ponuđeno je samo {available}.',
+    'Potreban je {runtime, ref, runtime} {range}; ovaj hosting nudi {available}.',
   'compat.runtime.unsupported': '{runtime, ref, runtime} nije dostupan na ovom hostingu.',
   'compat.runtime.unknown': 'Profil ne navodi da li je {runtime, ref, runtime} dostupan.',
   'compat.process.unsupported':

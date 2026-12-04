@@ -1,0 +1,107 @@
+# Preflight
+
+Preflight tells you what kind of hosting a website needs and whether an existing web project is ready to deploy. It reads the project's files and reports what it found, with the evidence for each conclusion. It never installs dependencies, never runs a build and never executes project code.
+
+It runs where your files are: in the browser, in a terminal or in a GitHub Actions job. Nothing is uploaded.
+
+![Preflight analysis of a Next.js project checked against static hosting](docs/screenshots/analysis-summary.png)
+
+## What it does
+
+- **Hosting advisor.** For people who do not have a project yet: a short questionnaire (every question accepts "I don't know") that suggests a hosting category and keeps what follows from your answers apart from estimates and from what is still unknown.
+- **Project check.** Point it at a folder, a ZIP archive or a build folder such as `dist`, `build` or `out`. Preflight finds each application in it, recognizes about 40 frameworks and tools, works out what has to run at build time and what has to run on the server while the site is in use, and lists the hosting requirements that follow.
+- **Compatibility.** Checks those requirements against a hosting category or against a hosting profile: a JSON description of a real hosting plan. Each check says why it passed or failed and what change would fix it.
+- **Readiness findings.** Secrets in the code (shown masked, never in full), files that should not be published, debug settings, broken references, routing that needs a server rule, and basic SEO problems. Each finding says whether it was observed directly or is a likely match.
+- **Deployment package.** For static output: a ZIP with a fixed byte layout and a manifest with SHA-256 hashes, without environment files, credentials and development files.
+- **Instructions for an AI coding assistant.** Seven task templates (static build, static export, compatibility fixes, PHP deployment, server deployment, security fixes, CI workflow) in English or Serbian, written from the analysis and with rules that keep project text from acting as instructions.
+
+The interface and all messages are available in English and Serbian.
+
+## Use it
+
+### In the browser
+
+Build and open the web app (`pnpm --filter @nijefila/preflight-web build`, then serve `apps/web/dist`), or open the hosted copy at <https://nijefila.github.io/preflight/>. Analysis runs in a Web Worker on your device. The page has no backend, sets no cookies and has no analytics; its content security policy blocks network requests.
+
+### In a terminal
+
+Node.js 22 or newer is required. Until the package is on npm, install it from the release:
+
+```sh
+npm install --global https://github.com/NijeFila/preflight/releases/download/v1.0.0/nijefila-preflight-1.0.0.tgz
+```
+
+```sh
+preflight check .                       # analyze the current folder
+preflight check site.zip --target static
+preflight check . --profile my-host.json --format json --output report.json
+preflight package dist/                 # deployment ZIP + manifest for a static build
+preflight prompt . --template php-deploy --lang sr
+```
+
+`check` exits with 1 when a finding of severity `high` or worse is found or when the project is incompatible with the target; both thresholds can be changed. See [docs/cli.md](docs/cli.md).
+
+### In GitHub Actions
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: NijeFila/preflight@v1
+        with:
+          target: static
+          fail-on: high
+```
+
+The action needs no token or secret and sends nothing anywhere. Findings appear as annotations and in the job summary. See [docs/github-action.md](docs/github-action.md).
+
+### As a library
+
+```ts
+import { analyze, BUILTIN_PROFILES } from '@nijefila/preflight';
+import { openPath } from '@nijefila/preflight/node';
+
+const report = await analyze(await openPath('./my-site'), { profile: BUILTIN_PROFILES.shared });
+console.log(report.recommendations, report.findings);
+```
+
+The core has no Node.js dependencies and works in browsers and workers. See [docs/api.md](docs/api.md).
+
+## What it recognizes
+
+Next.js, Nuxt, SvelteKit, Astro, Gatsby, Angular, React, Vue, Svelte, Vite, Create React App, Vue CLI, Hugo, Jekyll, Eleventy, WordPress, Laravel, Symfony, plain PHP, Express, Fastify, Koa, Hono, NestJS, Django, Flask, FastAPI, Gin, Echo, Fiber, chi, Actix Web, Axum, Rocket, warp, plain Node.js, Go and Python servers, Dockerfiles and Compose files, monorepos (pnpm, npm, Yarn, Bun, Cargo and Go workspaces, Turborepo, Nx, Lerna, Rush) and plain static sites. The signals behind each detection and every finding rule are listed in [docs/rules.md](docs/rules.md).
+
+## What it cannot tell you
+
+Preflight reads files. It cannot confirm that a project builds, that it works, or that it is secure. Code that builds paths or settings at run time can hide a requirement from it, and a finding can be a false alarm; uncertain results are labelled as such. Hosting profiles describe what a provider states, and the provider has the final word. Treat the report as a checklist to verify, not as a guarantee.
+
+## Documentation
+
+- [Architecture](docs/architecture.md): how an analysis runs and how the safety limits work
+- [Library API](docs/api.md)
+- [Command line](docs/cli.md)
+- [GitHub Action](docs/github-action.md)
+- [Hosting profiles](docs/hosting-profiles.md) and the [profile schema](packages/preflight/schemas/hosting-profile.v1.json)
+- [Report format](docs/report-schema.md) and the [report schema](packages/preflight/schemas/report.v1.json)
+- [Rules](docs/rules.md)
+- [Integrating Preflight into a hosting service](docs/integration.md)
+
+## Development
+
+```sh
+pnpm install
+pnpm test          # unit and integration tests
+pnpm test:e2e      # browser tests of the web app (Playwright)
+pnpm check         # lint, formatting, type checks, tests and builds
+```
+
+The repository is a pnpm workspace: `packages/preflight` (engine, Node and browser adapters, CLI), `apps/web` (web app), `action` (GitHub Action) and `fixtures` (small synthetic projects used by the tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Report security problems as described in [SECURITY.md](SECURITY.md).
