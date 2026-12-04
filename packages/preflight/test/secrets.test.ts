@@ -73,6 +73,9 @@ describe('secret detection', () => {
         'secret.env-file',
       ]),
     );
+    // Each kind of token is its own finding, named in the title.
+    const kinds = report.findings.filter((f) => f.id === 'secret.token').map((f) => f.params.kind);
+    expect(kinds).toEqual(expect.arrayContaining(['AWS access key ID', 'GitHub token']));
     const token = report.findings
       .filter((f) => f.id === 'secret.token')
       .flatMap((f) => f.locations);

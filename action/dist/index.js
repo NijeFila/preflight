@@ -3083,7 +3083,8 @@ var FindingSet = class {
     const rule = FINDING_RULES[draft.id];
     const severity = draft.severity ?? rule.severity;
     const certainty = draft.certainty ?? rule.certainty;
-    const key2 = `${draft.id}|${draft.app ?? ""}|${severity}|${certainty}`;
+    const kind = draft.params?.kind ?? "";
+    const key2 = `${draft.id}|${draft.app ?? ""}|${severity}|${certainty}|${kind}`;
     let finding = this.findings.get(key2);
     if (!finding) {
       finding = {
@@ -3118,7 +3119,7 @@ var FindingSet = class {
       };
       renderFinding(finding, "en");
     }
-    return list.sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || a.id.localeCompare(b.id) || (a.app ?? "").localeCompare(b.app ?? ""));
+    return list.sort((a, b) => severityRank(b.severity) - severityRank(a.severity) || a.id.localeCompare(b.id) || (a.app ?? "").localeCompare(b.app ?? "") || String(a.params.kind ?? "").localeCompare(String(b.params.kind ?? "")));
   }
 };
 function renderFinding(finding, locale) {

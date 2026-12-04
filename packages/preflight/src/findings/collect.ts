@@ -56,7 +56,9 @@ class FindingSet {
     const rule = FINDING_RULES[draft.id];
     const severity = draft.severity ?? rule.severity;
     const certainty = draft.certainty ?? rule.certainty;
-    const key = `${draft.id}|${draft.app ?? ''}|${severity}|${certainty}`;
+    // Different kinds of token are separate findings, so each is named in its title.
+    const kind = draft.params?.kind ?? '';
+    const key = `${draft.id}|${draft.app ?? ''}|${severity}|${certainty}|${kind}`;
     let finding = this.findings.get(key);
     if (!finding) {
       finding = {
@@ -97,7 +99,8 @@ class FindingSet {
       (a, b) =>
         severityRank(b.severity) - severityRank(a.severity) ||
         a.id.localeCompare(b.id) ||
-        (a.app ?? '').localeCompare(b.app ?? ''),
+        (a.app ?? '').localeCompare(b.app ?? '') ||
+        String(a.params.kind ?? '').localeCompare(String(b.params.kind ?? '')),
     );
   }
 }
