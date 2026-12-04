@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="48" viewBox="0 0 180 48" role="img" aria-label="Linden Street Bakery">
+  <circle cx="24" cy="24" r="18" fill="#b5532a"/>
+  <path d="M14 26c4-9 16-9 20 0z" fill="#fbf6ee"/>
+  <text x="52" y="30" font-family="Georgia, serif" font-size="16" fill="#2b2118">Linden Street</text>
+</svg>

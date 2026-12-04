@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "app.js",
+  "sources": ["../src/app.js"],
+  "sourcesContent": ["const emailLink = document.getElementById(\"office-email\");\n"],
+  "names": ["emailLink", "document", "getElementById"],
+  "mappings": "AAAA,MAAMA,EAAYC,SAASC,eAAe"
+}

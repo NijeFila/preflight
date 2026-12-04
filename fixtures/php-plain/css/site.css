@@ -1,0 +1,30 @@
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    color: #2a2118;
+    background: #faf7f2;
+}
+
+.site-header {
+    display: flex;
+    justify-content: space-between;
+    padding: 1rem 2rem;
+    background: #4a2c1a;
+}
+
+.site-header a {
+    margin-left: 1rem;
+    color: #f5e9da;
+    text-decoration: none;
+}
+
+main {
+    max-width: 40rem;
+    margin: 2rem auto;
+    padding: 0 1rem;
+}
+
+label {
+    display: block;
+    margin-bottom: 1rem;
+}

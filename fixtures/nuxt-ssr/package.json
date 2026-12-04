@@ -1,0 +1,18 @@
+{
+  "name": "nuxt-ssr-demo",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
+  }
+}

@@ -1,0 +1,23 @@
+.app {
+  font-family: system-ui, sans-serif;
+  color: #222;
+}
+
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem 2rem;
+  background: #0b5d4b;
+  color: #fff;
+}
+
+.app-header nav a {
+  margin-left: 1rem;
+  color: inherit;
+}
+
+main {
+  max-width: 40rem;
+  margin: 2rem auto;
+}

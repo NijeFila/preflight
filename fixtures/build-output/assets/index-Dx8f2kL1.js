@@ -1,0 +1,2 @@
+(function(){const e=document.getElementById("app"),t=(r,o)=>{history.pushState(o||{},"",r),window.dispatchEvent(new PopStateEvent("popstate"))},n=()=>{const r=location.pathname;e.innerHTML='<header><a href="/" data-link>Recipe Box</a><a href="/saved" data-link>Saved</a></header><main><h1>'+(r==="/saved"?"Saved recipes":"All recipes")+"</h1></main>",e.querySelectorAll("[data-link]").forEach(o=>o.addEventListener("click",a=>{a.preventDefault(),t(o.getAttribute("href")),n()}))};window.addEventListener("popstate",n),n()})();
+//# sourceMappingURL=index-Dx8f2kL1.js.map

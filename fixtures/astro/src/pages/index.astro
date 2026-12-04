@@ -1,0 +1,19 @@
+---
+import Counter from '../components/Counter.jsx';
+
+const title = 'Pottery Studio';
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <h1>{title}</h1>
+    <p>Wheel-thrown mugs, bowls and vases from a small studio.</p>
+    <Counter client:load />
+  </body>
+</html>

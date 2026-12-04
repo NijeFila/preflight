@@ -1,0 +1,23 @@
+{
+  "name": "@acme/web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@acme/ui": "workspace:*",
+    "vue": "^3.5.47",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@acme/tsconfig": "workspace:*",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "vite": "^8.4.1",
+    "vue-tsc": "^3.3.14"
+  }
+}

@@ -1,0 +1,17 @@
+{
+    "doctrine/doctrine-bundle": {
+        "version": "2.14"
+    },
+    "doctrine/orm": {
+        "version": "3.3"
+    },
+    "symfony/console": {
+        "version": "7.4"
+    },
+    "symfony/framework-bundle": {
+        "version": "7.4"
+    },
+    "symfony/runtime": {
+        "version": "7.4"
+    }
+}

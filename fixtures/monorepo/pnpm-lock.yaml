@@ -1,0 +1,78 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .:
+    devDependencies:
+      turbo:
+        specifier: ^2.11.13
+        version: 2.11.13
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
+  apps/api:
+    dependencies:
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
+    devDependencies:
+      '@acme/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
+  apps/docs:
+    dependencies:
+      astro:
+        specifier: ^7.4.14
+        version: 7.4.14
+
+  apps/web:
+    dependencies:
+      '@acme/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@6.0.3)
+      vue-router:
+        specifier: ^4.6.5
+        version: 4.6.5(vue@3.5.47(typescript@6.0.3))
+    devDependencies:
+      '@acme/tsconfig':
+        specifier: workspace:*
+        version: link:../../packages/tsconfig
+      '@vitejs/plugin-vue':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@8.4.1)(vue@3.5.47(typescript@6.0.3))
+      vite:
+        specifier: ^8.4.1
+        version: 8.4.1
+      vue-tsc:
+        specifier: ^3.3.14
+        version: 3.3.14(typescript@6.0.3)
+
+  packages/tsconfig: {}
+
+  packages/ui:
+    devDependencies:
+      '@acme/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47(typescript@6.0.3)
+
+packages: {}
+
+snapshots: {}

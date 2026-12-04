@@ -1,0 +1,368 @@
+import { explain } from '../i18n/messages.js';
+import { getDependency } from '../manifests/manifests.js';
+import { stripHashComments } from '../manifests/text.js';
+import type { Evidence, FrameworkId } from '../report/types.js';
+import { baseName, joinPath } from '../source/paths.js';
+import { describeArtifact, fileNamesUnder, looksBuilt } from './artifact.js';
+import {
+  buildScript,
+  configFiles,
+  hasAnyDependency,
+  hasFramework,
+  JS_SOURCE_EXTENSIONS,
+  readJsConfig,
+  relative,
+  setServer,
+  type Inspection,
+  type InspectorInput,
+} from './inspection.js';
+
+async function setOutput(input: InspectorInput, inspection: Inspection, outputDir: string): Promise<void> {
+  inspection.build.outputDir = relative(input, outputDir);
+  inspection.build.artifact = await describeArtifact(input.context, inspection.build.outputDir);
+  inspection.webRoot = inspection.build.outputDir;
+}
+
+function staticBuild(inspection: Inspection, reason: Parameters<typeof setServer>[3], evidence?: Evidence[]): void {
+  setServer(inspection, 'none', 'likely', reason, {}, evidence);
+  inspection.static.status = 'after-build';
+  inspection.build.required = true;
+}
+
+const SPA_ROUTERS = [
+  'react-router',
+  'react-router-dom',
+  '@tanstack/react-router',
+  'wouter',
+  'vue-router',
+  '@angular/router',
+  'svelte-spa-router',
+  'preact-router',
+  '@solidjs/router',
+];
+const HISTORY_ROUTING = /createBrowserRouter|<BrowserRouter|createWebHistory\s*\(|mode\s*:\s*['"]history['"]|createRootRoute|useLocation\s*\(|from\s+['"]wouter['"]/;
+const HASH_ROUTING = /createHashRouter|<HashRouter|createWebHashHistory|withHashLocation|useHash\s*:\s*true|from\s+['"]svelte-spa-router['"]/;
+
+/**
+ * Single-page apps that route with the History API need the server to answer unknown paths
+ * with index.html; hash-based routing does not.
+ */
+export async function inspectSpaRouting(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const router = hasAnyDependency(input.manifests, 'npm', SPA_ROUTERS);
+  if (!router) {
+    inspection.routing.spaFallback = 'not-required';
+    return;
+  }
+  let history = false;
+  let hash = false;
+  for (const path of input.files.source([...JS_SOURCE_EXTENSIONS, 'vue', 'svelte'])) {
+    const text = await input.context.readText(path);
+    if (text === null) continue;
+    if (HASH_ROUTING.test(text)) hash = true;
+    if (HISTORY_ROUTING.test(text)) history = true;
+  }
+  const vueRouter = getDependency(input.manifests, 'npm', 'vue-router');
+  const legacyVueRouterDefaultsToHash = vueRouter !== undefined && /^[\^~]?3\./.test(vueRouter.version) && !history;
+  if (history || (router === '@angular/router' && !hash)) inspection.routing.spaFallback = 'required';
+  else if (hash || legacyVueRouterDefaultsToHash) inspection.routing.spaFallback = 'not-required';
+  else inspection.routing.spaFallback = 'unknown';
+
+  if (inspection.routing.spaFallback !== 'not-required' && (await hasFallbackConfig(input, inspection))) {
+    inspection.routing.spaFallback = 'configured';
+  }
+}
+
+const FALLBACK_RULE = /index\.html/;
+
+async function hasFallbackConfig(input: InspectorInput, inspection: Inspection): Promise<boolean> {
+  const candidates = ['public/_redirects', 'public/.htaccess', 'static/_redirects', 'static/.htaccess', '_redirects', '.htaccess'].map((p) =>
+    relative(input, p),
+  );
+  if (inspection.build.outputDir) {
+    candidates.push(joinPath(inspection.build.outputDir, '_redirects'), joinPath(inspection.build.outputDir, '.htaccess'));
+  }
+  for (const path of candidates) {
+    const text = await input.context.readText(path);
+    if (text !== null && FALLBACK_RULE.test(text)) return true;
+  }
+  return false;
+}
+
+export async function inspectSpa(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const { detection } = input;
+  let outputDir = 'dist';
+  if (hasFramework(detection, 'create-react-app')) {
+    outputDir = 'build';
+  } else if (hasFramework(detection, 'vue-cli')) {
+    const config = await readJsConfig(input, ['vue.config.js', 'vue.config.cjs', 'vue.config.mjs']);
+    outputDir = (config && /\boutputDir\s*:\s*(['"])([^'"]+)\1/.exec(config.text)?.[2]) ?? 'dist';
+  } else {
+    const config = await readJsConfig(input, configFiles('vite.config'));
+    outputDir = (config && /\boutDir\s*:\s*(['"])([^'"]+)\1/.exec(config.text)?.[2]) ?? 'dist';
+  }
+  inspection.build.command = buildScript(input);
+  if (!inspection.build.command) inspection.missing.push(explain('missing.build-script'));
+  staticBuild(inspection, 'spa.server.none');
+  await setOutput(input, inspection, outputDir.replace(/^\.\//, ''));
+  await inspectSpaRouting(input, inspection);
+}
+
+export async function inspectAngular(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const workspace = await input.context.readJson(relative(input, 'angular.json'));
+  let outputDir = 'dist';
+  let ssr = false;
+  if (typeof workspace === 'object' && workspace !== null) {
+    const projects = (workspace as { projects?: Record<string, unknown> }).projects ?? {};
+    for (const [name, project] of Object.entries(projects)) {
+      const build = (project as { architect?: { build?: { builder?: string; options?: Record<string, unknown> } } }).architect?.build;
+      if (!build) continue;
+      const options = build.options ?? {};
+      const configured = options.outputPath;
+      const base =
+        typeof configured === 'string'
+          ? configured
+          : typeof configured === 'object' && configured !== null && typeof (configured as { base?: unknown }).base === 'string'
+            ? (configured as { base: string }).base
+            : `dist/${name}`;
+      const applicationBuilder = /:application$/.test(build.builder ?? '');
+      outputDir = applicationBuilder ? `${base}/browser` : base;
+      ssr = options.ssr !== undefined && options.ssr !== false && options.outputMode !== 'static';
+      break;
+    }
+  }
+  inspection.build.command = buildScript(input) ?? 'ng build';
+  if (ssr || getDependency(input.manifests, 'npm', '@nguniversal/express-engine')) {
+    setServer(inspection, 'persistent', 'likely', 'angular.server.ssr', {}, [{ kind: 'file', path: relative(input, 'angular.json'), detail: 'ssr' }]);
+    inspection.build.required = true;
+    inspection.static.status = 'after-changes';
+    inspection.static.changes.push(explain('angular.change.static-output'));
+    inspection.server.startCommand = `node ${outputDir.replace(/\/browser$/, '')}/server/server.mjs`;
+    return;
+  }
+  staticBuild(inspection, 'spa.server.none');
+  await setOutput(input, inspection, outputDir);
+  await inspectSpaRouting(input, inspection);
+}
+
+export async function inspectNuxt(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const config = await readJsConfig(input, configFiles('nuxt.config'));
+  const text = config?.text ?? '';
+  const scripts = input.manifests.npm?.scripts ?? {};
+  const nuxtVersion = getDependency(input.manifests, 'npm', 'nuxt')?.version ?? '';
+  const legacy = /^[\^~]?2\./.test(nuxtVersion);
+  const spa = /\bssr\s*:\s*false/.test(text);
+  const staticPreset = /preset\s*:\s*['"](static|github[-_]pages)['"]/.test(text) || /\btarget\s*:\s*['"]static['"]/.test(text);
+  const buildUsesGenerate = /\bnuxi?\s+generate\b/.test(scripts.build ?? '');
+  const serverFiles = input.files.sourceUnder('server', JS_SOURCE_EXTENSIONS);
+  const configEvidence: Evidence[] = config ? [{ kind: 'setting', path: config.path }] : [];
+
+  inspection.routing.serverRoutes.push(...serverFiles.map((path) => ({ kind: 'api-route' as const, path })));
+  inspection.routing.spaFallback = spa ? 'required' : 'not-required';
+  inspection.build.required = true;
+
+  if (spa || staticPreset || buildUsesGenerate) {
+    inspection.build.command = buildUsesGenerate ? `${input.run} build` : scripts.generate !== undefined ? `${input.run} generate` : 'nuxt generate';
+    staticBuild(inspection, 'nuxt.server.generate', configEvidence);
+    await setOutput(input, inspection, legacy ? 'dist' : '.output/public');
+    for (const path of serverFiles) {
+      inspection.static.blockers.push(explain('nuxt.blocker.server-route', { path }, [{ kind: 'file', path }]));
+    }
+    if (serverFiles.length > 0) inspection.static.status = 'after-changes';
+    return;
+  }
+
+  inspection.build.command = buildScript(input) ?? 'nuxt build';
+  inspection.build.outputDir = relative(input, legacy ? '.nuxt' : '.output');
+  inspection.server.startCommand = legacy ? 'nuxt start' : 'node .output/server/index.mjs';
+  if (serverFiles.length > 0) {
+    setServer(inspection, 'persistent', 'confirmed', 'nuxt.server.routes', { count: serverFiles.length });
+    inspection.static.status = 'not-possible';
+    for (const path of serverFiles) {
+      inspection.static.blockers.push(explain('nuxt.blocker.server-route', { path }, [{ kind: 'file', path }]));
+    }
+  } else {
+    setServer(inspection, 'persistent', 'likely', 'nuxt.server.default');
+    inspection.static.status = 'after-changes';
+    inspection.static.changes.push(explain('nuxt.change.generate'));
+  }
+}
+
+const SVELTEKIT_ADAPTER = /@sveltejs\/adapter-([a-z-]+)/;
+
+export async function inspectSvelteKit(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const config = await readJsConfig(input, configFiles('svelte.config'));
+  const text = config?.text ?? '';
+  const adapter = SVELTEKIT_ADAPTER.exec(text)?.[1] ?? (hasAnyDependency(input.manifests, 'npm', ['@sveltejs/adapter-static']) ? 'static' : 'auto');
+  const evidence: Evidence[] = config ? [{ kind: 'setting', path: config.path, detail: `adapter-${adapter}` }] : [];
+  const routeFiles = input.files.sourceUnder('src', ['js', 'ts']);
+  const serverEndpoints = routeFiles.filter((path) => /^\+server\.(js|ts)$/.test(baseName(path)));
+  const serverLoads = routeFiles.filter((path) => /^\+(page|layout)\.server\.(js|ts)$/.test(baseName(path)));
+  const hooks = routeFiles.filter((path) => /^hooks\.server\.(js|ts)$/.test(baseName(path)));
+  inspection.routing.serverRoutes.push(
+    ...serverEndpoints.map((path) => ({ kind: 'route-handler' as const, path })),
+    ...serverLoads.map((path) => ({ kind: 'server-rendered-page' as const, path })),
+  );
+  inspection.build.command = buildScript(input) ?? 'vite build';
+  inspection.build.required = true;
+
+  if (adapter === 'static') {
+    const pages = /\bpages\s*:\s*(['"])([^'"]+)\1/.exec(text)?.[2] ?? 'build';
+    const fallback = /\bfallback\s*:\s*(['"])([^'"]+)\1/.exec(text)?.[2];
+    staticBuild(inspection, 'sveltekit.server.static', evidence);
+    await setOutput(input, inspection, pages);
+    inspection.routing.spaFallback = fallback ? 'required' : 'not-required';
+    let prerenderAll = false;
+    for (const path of routeFiles.filter((p) => /^\+layout\.(js|ts)$/.test(baseName(p)))) {
+      if (/export\s+const\s+prerender\s*=\s*true/.test((await input.context.readText(path)) ?? '')) prerenderAll = true;
+    }
+    if (!prerenderAll && !fallback) inspection.static.changes.push(explain('sveltekit.change.prerender'));
+    for (const path of serverEndpoints) {
+      const source = (await input.context.readText(path)) ?? '';
+      if (/export\s+(?:async\s+)?(?:function|const)\s+(POST|PUT|PATCH|DELETE)\b/.test(source)) {
+        inspection.static.blockers.push(explain('sveltekit.blocker.endpoint', { path }, [{ kind: 'file', path }]));
+      }
+    }
+    if (inspection.static.blockers.length > 0 || inspection.static.changes.length > 0) inspection.static.status = 'after-changes';
+    return;
+  }
+
+  if (adapter === 'node') {
+    setServer(inspection, 'persistent', 'confirmed', 'sveltekit.server.node', {}, evidence);
+    inspection.server.startCommand = 'node build';
+    inspection.build.outputDir = relative(input, 'build');
+  } else {
+    const hasServerCode = serverEndpoints.length + serverLoads.length + hooks.length > 0;
+    setServer(inspection, hasServerCode ? 'persistent' : 'unknown', hasServerCode ? 'likely' : 'possible', 'sveltekit.server.adapter', { adapter }, evidence);
+    inspection.static.changes.push(explain('sveltekit.change.adapter', { adapter }));
+  }
+  inspection.static.status = serverEndpoints.length + serverLoads.length + hooks.length > 0 ? 'not-possible' : 'after-changes';
+  if (inspection.static.status === 'not-possible') {
+    for (const path of [...serverEndpoints, ...serverLoads, ...hooks]) {
+      inspection.static.blockers.push(explain('sveltekit.blocker.server-file', { path }, [{ kind: 'file', path }]));
+    }
+  } else {
+    inspection.static.changes.push(explain('sveltekit.change.adapter-static'));
+  }
+}
+
+export async function inspectAstro(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const config = await readJsConfig(input, configFiles('astro.config'));
+  const text = config?.text ?? '';
+  const output = /\boutput\s*:\s*(['"])(server|hybrid|static)\1/.exec(text)?.[2] ?? 'static';
+  const adapter = /@astrojs\/(node|vercel|netlify|cloudflare)/.exec(text)?.[1] ?? null;
+  const outDir = /\boutDir\s*:\s*(['"])([^'"]+)\1/.exec(text)?.[2]?.replace(/^\.\//, '') ?? 'dist';
+  const pageFiles = input.files.sourceUnder('src/pages', ['astro', 'js', 'ts', 'md', 'mdx']);
+  const onDemand: string[] = [];
+  for (const path of pageFiles) {
+    if (/export\s+const\s+prerender\s*=\s*false/.test((await input.context.readText(path)) ?? '')) onDemand.push(path);
+  }
+  inspection.routing.serverRoutes.push(...onDemand.map((path) => ({ kind: 'server-rendered-page' as const, path })));
+  inspection.routing.spaFallback = 'not-required';
+  inspection.build.command = buildScript(input) ?? 'astro build';
+  inspection.build.required = true;
+  const evidence: Evidence[] = config ? [{ kind: 'setting', path: config.path, detail: `output: '${output}'` }] : [];
+
+  if (output === 'server' || (adapter !== null && onDemand.length > 0)) {
+    setServer(inspection, 'persistent', 'confirmed', 'astro.server.on-demand', { adapter: adapter ?? '-' }, evidence);
+    if (adapter === 'node') inspection.server.startCommand = `node ${outDir}/server/entry.mjs`;
+    inspection.build.outputDir = relative(input, outDir);
+    inspection.static.status = onDemand.length > 0 || output === 'server' ? 'not-possible' : 'after-changes';
+    inspection.static.blockers.push(
+      ...onDemand.map((path) => explain('astro.blocker.on-demand', { path }, [{ kind: 'file', path }])),
+    );
+    if (output === 'server' && onDemand.length === 0) inspection.static.blockers.push(explain('astro.blocker.server-output'));
+    return;
+  }
+  staticBuild(inspection, 'astro.server.static', evidence);
+  await setOutput(input, inspection, outDir);
+}
+
+export async function inspectGatsby(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const functions = input.files.sourceUnder('src/api', JS_SOURCE_EXTENSIONS);
+  const ssrPages: string[] = [];
+  for (const path of input.files.sourceUnder('src/pages', JS_SOURCE_EXTENSIONS)) {
+    if (/export\s+(?:async\s+)?function\s+getServerData\b/.test((await input.context.readText(path)) ?? '')) ssrPages.push(path);
+  }
+  const gatsbyNode = await readJsConfig(input, configFiles('gatsby-node'));
+  const deferred = gatsbyNode !== null && /\bdefer\s*:\s*true/.test(gatsbyNode.text);
+  inspection.routing.serverRoutes.push(
+    ...functions.map((path) => ({ kind: 'server-function' as const, path })),
+    ...ssrPages.map((path) => ({ kind: 'server-rendered-page' as const, path })),
+  );
+  inspection.routing.spaFallback = 'not-required';
+  inspection.build.command = buildScript(input) ?? 'gatsby build';
+  inspection.build.required = true;
+
+  const blockers = [
+    ...functions.map((path) => explain('gatsby.blocker.function', { path }, [{ kind: 'file', path }])),
+    ...ssrPages.map((path) => explain('gatsby.blocker.ssr', { path }, [{ kind: 'file', path }])),
+    ...(deferred && gatsbyNode ? [explain('gatsby.blocker.dsg', { path: gatsbyNode.path }, [{ kind: 'file', path: gatsbyNode.path }])] : []),
+  ];
+  if (blockers.length > 0) {
+    setServer(inspection, 'persistent', 'confirmed', 'gatsby.server.features', { count: blockers.length });
+    inspection.static.status = 'not-possible';
+    inspection.static.blockers.push(...blockers);
+    inspection.build.outputDir = relative(input, 'public');
+    return;
+  }
+  staticBuild(inspection, 'gatsby.server.static');
+  await setOutput(input, inspection, 'public');
+}
+
+export async function inspectEleventy(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const config = await readJsConfig(input, ['eleventy.config.js', 'eleventy.config.mjs', 'eleventy.config.cjs', 'eleventy.config.ts', '.eleventy.js', '.eleventy.cjs']);
+  const output = config ? /\boutput\s*:\s*(['"])([^'"]+)\1/.exec(config.text)?.[2] : undefined;
+  inspection.build.command = buildScript(input) ?? 'npx @11ty/eleventy';
+  inspection.routing.spaFallback = 'not-required';
+  staticBuild(inspection, 'ssg.server.none', config ? [{ kind: 'file', path: config.path }] : undefined);
+  await setOutput(input, inspection, (output ?? '_site').replace(/^\.\//, ''));
+}
+
+export async function inspectHugo(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const configPath = input.context.inventory.firstFile(input.root, ['hugo.toml', 'hugo.yaml', 'hugo.yml', 'hugo.json', 'config.toml', 'config.yaml', 'config.yml']);
+  const text = configPath ? ((await input.context.readText(configPath)) ?? '') : '';
+  const publishDir = /publishDir\s*[:=]\s*["']?([^"'\s]+)/.exec(stripHashComments(text))?.[1] ?? 'public';
+  inspection.build.command = 'hugo --minify';
+  inspection.buildRuntime = 'hugo';
+  inspection.routing.spaFallback = 'not-required';
+  staticBuild(inspection, 'ssg.server.none', configPath ? [{ kind: 'file', path: configPath }] : undefined);
+  await setOutput(input, inspection, publishDir);
+}
+
+export async function inspectJekyll(input: InspectorInput, inspection: Inspection): Promise<void> {
+  const configPath = relative(input, '_config.yml');
+  const text = (await input.context.readText(configPath)) ?? '';
+  const destination = /^destination\s*:\s*["']?([^"'\s#]+)/m.exec(text)?.[1] ?? '_site';
+  inspection.build.command = input.context.inventory.hasFile(relative(input, 'Gemfile')) ? 'bundle exec jekyll build' : 'jekyll build';
+  inspection.buildRuntime = 'ruby';
+  inspection.routing.spaFallback = 'not-required';
+  staticBuild(inspection, 'ssg.server.none', [{ kind: 'file', path: configPath }]);
+  await setOutput(input, inspection, destination.replace(/^\.\//, ''));
+}
+
+/** A folder of hand-written pages or a prepared build: deployable as it is. */
+export async function inspectStaticFiles(input: InspectorInput, inspection: Inspection): Promise<FrameworkId | null> {
+  const artifact = await describeArtifact(input.context, input.root);
+  inspection.build.required = false;
+  inspection.build.artifact = artifact;
+  inspection.build.outputDir = input.root;
+  inspection.webRoot = input.root;
+  inspection.static.status = 'ready';
+  setServer(inspection, 'none', 'confirmed', 'static.server.none');
+  const built = looksBuilt(artifact, fileNamesUnder(input.context, input.root));
+  const htmlPages = [...input.context.inventory.filesUnder(input.root)].filter((f) => /\.html?$/.test(f.path)).length;
+  if (built && htmlPages <= 1) {
+    const bundles = input.files.all.filter((path) => /\.m?js$/.test(path)).slice(0, 50);
+    let clientRouting = false;
+    for (const path of bundles) {
+      if (/history\.pushState|createBrowserHistory|createWebHistory/.test((await input.context.readText(path)) ?? '')) clientRouting = true;
+    }
+    inspection.routing.spaFallback = clientRouting ? 'required' : 'unknown';
+    if (await hasFallbackConfig(input, inspection)) {
+      inspection.routing.spaFallback = clientRouting ? 'configured' : inspection.routing.spaFallback;
+    }
+  } else {
+    inspection.routing.spaFallback = 'not-required';
+  }
+  return built ? (artifact?.generator ?? null) : null;
+}

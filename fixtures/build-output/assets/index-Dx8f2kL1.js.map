@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "file": "index-Dx8f2kL1.js",
+  "sources": ["../../src/main.js"],
+  "sourcesContent": ["const root = document.getElementById('app')\n"],
+  "names": ["e", "document", "getElementById"],
+  "mappings": "AAAA,MAAMA,EAAIC,SAASC,eAAe"
+}

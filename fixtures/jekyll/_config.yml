@@ -1,0 +1,14 @@
+title: Bench Notes
+description: Notes from a small woodworking shop
+baseurl: ""
+url: "https://www.example.com"
+markdown: kramdown
+permalink: /:year/:month/:title/
+
+plugins:
+  - jekyll-feed
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - vendor

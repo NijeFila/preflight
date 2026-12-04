@@ -1,0 +1,66 @@
+{
+  "name": "@nijefila/preflight",
+  "version": "1.0.0",
+  "description": "Local, rule-based analysis of web projects: framework detection, hosting requirements, compatibility and deployment readiness.",
+  "keywords": [
+    "deployment",
+    "hosting",
+    "static-analysis",
+    "framework-detection",
+    "nextjs",
+    "laravel",
+    "wordpress",
+    "ci"
+  ],
+  "license": "Apache-2.0",
+  "author": "NIJEFILA",
+  "homepage": "https://github.com/NijeFila/preflight#readme",
+  "bugs": "https://github.com/NijeFila/preflight/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NijeFila/preflight.git",
+    "directory": "packages/preflight"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "default": "./dist/node/index.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "default": "./dist/browser/index.js"
+    },
+    "./schemas/*": "./schemas/*",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "preflight": "./dist/cli/main.js"
+  },
+  "files": [
+    "dist",
+    "schemas",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "fflate": "0.8.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "6.0.3"
+  }
+}

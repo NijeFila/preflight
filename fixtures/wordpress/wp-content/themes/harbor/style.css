@@ -1,0 +1,27 @@
+/*
+Theme Name: Harbor
+Theme URI: https://example.com/themes/harbor
+Author: Harbor Studio
+Author URI: https://example.com
+Description: A lightweight theme for small business sites.
+Version: 1.2.0
+Requires at least: 6.4
+Tested up to: 6.7
+Requires PHP: 8.0
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: harbor
+*/
+
+body {
+    margin: 0;
+    font-family: system-ui, sans-serif;
+    color: #1f2933;
+}
+
+.site-header,
+.site-content {
+    max-width: 48rem;
+    margin: 0 auto;
+    padding: 1rem;
+}

@@ -1,0 +1,5 @@
+fixtures/
+action/dist/
+**/dist/
+pnpm-lock.yaml
+CHANGELOG.md

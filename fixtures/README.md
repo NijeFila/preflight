@@ -1,0 +1,45 @@
+# Preflight test fixtures
+
+Each directory here is a small, synthetic project used to test Preflight's static analysis. Nothing in this directory is meant to be installed, built or run. There are no `node_modules` or `vendor` directories, and no real credentials. Fixtures that need secrets (see `secrets/`) get them from the test code at run time, not from this directory.
+
+Lockfiles are deliberately tiny: they are valid enough to parse and to identify the package manager, but they do not list a full dependency tree.
+
+| Fixture | What it represents | Analysis behaviour it exercises |
+| --- | --- | --- |
+| `static-html` | Hand-written static site with two pages, CSS, JS, SVG images, robots.txt and a sitemap. Every internal reference resolves. | Static site detection with no framework; clean reference check (relative paths, `url()` in CSS, correct case); SEO basics present (title, description, viewport, `lang`). Expect no findings. |
+| `static-broken` | Static site with deliberate deployment mistakes. | Case-mismatched asset path (`Images/Hero.svg` vs `images/hero.svg`); missing stylesheet; page with no meta description and `noindex`; hard-coded `localhost` API URL; source map, SQL dump, `phpinfo.php`, `.DS_Store` and `.bak` file that should not be uploaded. |
+| `react-vite` | React 19 + Vite + TypeScript SPA using React Router `createBrowserRouter`, with a built `dist/` folder next to the source. | Vite/React detection; client-side routing implies a SPA fallback rule; choosing the `dist` output directory; `.env.example` variable with the `VITE_` prefix; a project that has both source and build output. |
+| `nextjs-static-export` | Next.js App Router project with `output: 'export'`, `trailingSlash` and unoptimized images. | Next.js detected as static (no server needed) because of `output: 'export'`; `generateStaticParams`; output directory `out`; no `out/` present yet so a build step is required. |
+| `nextjs-runtime` | Next.js App Router project that needs a Node server at request time. | Next.js with no `output` setting; route handler, `cookies()`, server actions, middleware, `rewrites()`, remote image patterns; Prisma with PostgreSQL; Node `>=20.9` engine requirement; environment variable names from `.env.example`. |
+| `laravel` | Laravel 12 application skeleton with a Vite front end. | PHP `^8.2` requirement; Laravel detection via `composer.json`, `artisan` and `bootstrap/app.php`; document root is `public/`; `.htaccess` rewrite; scheduler (`Schedule::command`) needs cron; queue driver is `database`; MySQL and Redis settings; `APP_DEBUG=true` in the example env file. |
+| `wordpress` | Trimmed WordPress 6.7.1 site with a custom theme. | WordPress detection and version from `wp-includes/version.php`; PHP 7.2.24 core minimum and theme `Requires PHP: 8.0` (the higher one should win); MySQL 5.5.5 minimum; `wp-config.php` with placeholder credentials and `WP_DEBUG` on; `.htaccess` rewrite block. |
+| `node-express` | Express 5 API with a WebSocket server and PostgreSQL. | Long-running Node server (cannot run on static hosting); `ws` means WebSocket support is needed; `pg` means a database; `PORT` read from the environment; Node `>=20`; `Procfile`. |
+| `python-fastapi` | FastAPI service with a WebSocket route, SQLAlchemy and a Celery worker. | Python `>=3.11` from `pyproject.toml` and `.python-version`; ASGI server needed; WebSocket route; PostgreSQL; Redis broker and a separate worker process; `uv.lock`. |
+| `python-django` | Django 5.2 project for gunicorn, with WhiteNoise. | Django detection; `DEBUG = True` literal; `SECRET_KEY` from the environment; PostgreSQL engine; static files collected into `STATIC_ROOT`; `runtime.txt` and `Procfile`; WSGI and ASGI entry points. |
+| `monorepo` | pnpm workspace with Turborepo containing a Vue SPA, a Fastify API, an Astro docs site and two shared packages. | Workspace discovery (`pnpm-workspace.yaml`); one project per app, each classified separately (SPA with history routing, Node server with Node `>=22`, static Astro site); libraries and the shared tsconfig package are not deployable apps. |
+| `incomplete` | Only a few React source files, no manifest and no HTML entry. | Low-confidence result: React-like files but no `package.json` or `index.html`; analysis should say what is missing instead of guessing a framework or output directory. |
+| `ambiguous` | `package.json` that lists React, Vue and Express with no build or start script and no config files. | Conflicting framework signals with no tie-breaker; analysis should report ambiguity and ask for more information. |
+| `secrets` | Small Express app with a static `public/` folder and a `.gitignore` that lists `.env`. | Base for secret-detection tests. Tests add files such as `.env` or key files at run time and check for warnings and exclusion from upload. The code only reads `process.env.STRIPE_KEY`, `JWT_SECRET` and `DATABASE_URL`. |
+| `nuxt-ssr` | Nuxt 4 app with a server API route and no `ssr: false`. | Nuxt detection; server-rendered by default, so a Node server is needed; `server/api` routes; `nuxt generate` exists but is not the default build. |
+| `sveltekit-static` | SvelteKit using `@sveltejs/adapter-static` with `prerender = true`. | SvelteKit detected as static via the adapter; output directory `build`; prerender flag. |
+| `astro` | Astro site with a React island and no `output` setting. | Astro defaults to static output; React integration is a client island, not a server requirement; output directory `dist`. |
+| `gatsby` | Gatsby 5 site that includes a Gatsby Function in `src/api`. | Gatsby is normally static (`public/`), but `src/api` functions need a serverless or Node host; mixed static and function result. |
+| `angular` | Angular app using the `@angular/build:application` builder, project name `storefront`. | Angular detection from `angular.json`; output path `dist/storefront` and the `browser` subfolder produced by the application builder; no SSR configured, so SPA with route fallback. |
+| `hugo` | Hugo site with `hugo.toml`, content, layouts and static files. | Hugo detection (no `package.json`); output directory `public`; `baseURL` handling. |
+| `jekyll` | Jekyll 4.3 blog with Gemfile and `Gemfile.lock`. | Jekyll detection; Ruby tooling required to build; output directory `_site`; `_config.yml` `url` and `baseurl`. |
+| `eleventy` | Eleventy 3 site with custom input and output directories. | Eleventy detection; `dir.input` is `src` and `dir.output` is `_site`, so the output directory must come from the config file rather than a default. |
+| `symfony` | Symfony 7.4 application with Doctrine and a PostgreSQL `DATABASE_URL`. | PHP `>=8.2` with `ext-ctype` and `ext-iconv`; document root is `public/`; `.env` committed with a placeholder password and an empty `APP_SECRET`; `APP_ENV=dev`. |
+| `php-plain` | Plain PHP site with PDO MySQL, `mail()` and pretty-URL rewrites. | No framework, but PHP is required; database settings from environment variables; `mail()` depends on host mail setup; `.htaccess` rewrites (Apache only). |
+| `nestjs` | NestJS API with TypeORM/MySQL and a WebSocket gateway. | NestJS detection; build step (`nest build`) then `node dist/main`; port hard-coded to 3000 instead of read from `PORT`; WebSocket gateway; MySQL. |
+| `flask` | Flask app with Jinja templates. | Python web app; `app.run(debug=True)` under `__main__` is not a production entry point; a WSGI server is needed; no lockfile and unpinned Python version. |
+| `go-gin` | Go service using Gin and pgx. | Go `1.23` from `go.mod`; compiled binary rather than an interpreter; `PORT` read from the environment; PostgreSQL. |
+| `rust-axum` | Rust service using Axum, Tokio and sqlx. | `rust-version` `1.80`; compiled binary; `sqlx` with PostgreSQL; listen address is hard-coded to port 8080. |
+| `docker-app` | Deno app that is only described through a Dockerfile and `compose.yaml`. | Container-based detection: `FROM denoland/deno`, `EXPOSE 8000`; compose services for PostgreSQL 16 and Redis 7; no Node or PHP manifest to fall back on. |
+| `build-output` | Production build folder with no source and no `package.json`. | Treated as ready-to-upload static output; hashed assets; `history.pushState` in the bundle suggests client-side routing and matches the SPA fallback in `.htaccess`; source map and `.well-known/security.txt` present. |
+| `vue-cli-hash` | Vue 2 project built with `@vue/cli-service`, hash-mode router and relative `publicPath`. | Vue CLI detection (not Vite); hash routing needs no server rewrite; relative `publicPath` allows hosting in a sub-folder; output directory `dist`. |
+
+## Notes
+
+- Versions in manifests are typical recent releases. They are not meant to resolve against a registry in a way that matters for tests.
+- The `static-broken`, `wordpress`, `symfony` and `laravel` fixtures contain settings that would be problems in production (debug flags, placeholder credentials, stray files). They are intentional.
+- Do not add real keys to any fixture. Use placeholder values such as `change-me`.

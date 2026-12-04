@@ -1,0 +1,8 @@
+github.com/gin-contrib/sse v0.1.0 h1:Y/yl9ZgkQw1pXn7oJ8cVfHb3uTa5sKe0RzLm4DqWiN2=
+github.com/gin-contrib/sse v0.1.0/go.mod h1:f2Gv8aQh7TnLr0PdUxCwY4oBe9kJsS5VpZ1iNt3EcMk=
+github.com/gin-gonic/gin v1.10.0 h1:Kf3x9QmT2rYvLw8aZpD1sNc7HgUe4bJoVi5yXtR0nEk=
+github.com/gin-gonic/gin v1.10.0/go.mod h1:Zb7oPq2LnXe5dTa0HsVc9WmYr4KiUj1GfNx8RtBhQyA=
+github.com/jackc/pgx/v5 v5.7.1 h1:Lm4VtQ9sXo2aNdYe7ZpHc0RgKw5bJuFi8TyUr3EhDqP=
+github.com/jackc/pgx/v5 v5.7.1/go.mod h1:Rn8cYwT5aLq2VxZeKo7dJuHg1MpFb4SiUt9PsE0Wk3A=
+golang.org/x/sync v0.8.0 h1:Wt5eKo1bZq7RpLm3VxYdJu9NcHgS4FaTi2UrE0nQsDk=
+golang.org/x/sync v0.8.0/go.mod h1:Ju2Xe8aPqL5ZnKd0Rv7WtBhYoGc4MsFiUy1TxQ3EpHk=

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Harbor Fitness Studio</title>
+  <meta name="description" content="Small-group classes and personal training in the old harbor district.">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/missing.css">
+</head>
+<body>
+  <header>
+    <h1>Harbor Fitness Studio</h1>
+    <nav>
+      <a href="index.html">Home</a>
+      <a href="contact.html">Contact</a>
+    </nav>
+  </header>
+
+  <main>
+    <img src="Images/Hero.svg" alt="Studio floor with equipment" width="640" height="320">
+    <p>Classes run Monday to Saturday. First session is free.</p>
+  </main>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
