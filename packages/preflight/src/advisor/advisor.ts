@@ -287,7 +287,9 @@ function collectRequirements(answers: Answers, r: Builder, needsDatabase: boolea
     r.estimates.push(
       range[1] === null
         ? explain('advisor.estimate.storage-over', { min: range[0] })
-        : explain('advisor.estimate.storage', { min: range[0], max: range[1] }),
+        : range[0] === 0
+          ? explain('advisor.estimate.storage-under', { max: range[1] })
+          : explain('advisor.estimate.storage', { min: range[0], max: range[1] }),
     );
   } else unknown('storage');
 

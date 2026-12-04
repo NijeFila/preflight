@@ -1,6 +1,7 @@
+import { isBuiltinProfile } from '../compat/builtin.js';
 import { evaluateApp, isDeployable } from '../compat/evaluate.js';
 import type { HostingProfile } from '../compat/profile.js';
-import { translate, type MessageKey } from '../i18n/messages.js';
+import { hasMessage, translate, type MessageKey } from '../i18n/messages.js';
 import { localizeReport } from '../report/localize.js';
 import type {
   AppReport,
@@ -126,9 +127,22 @@ export function promptTemplates(
   });
 }
 
+/** Built-in categories are named and described in the prompt's language; custom profiles as written. */
+function profileLabel(profile: { id: string; name: string }, locale: Locale): string {
+  const key = `category.${profile.id}`;
+  return isBuiltinProfile(profile) && hasMessage(key) ? translate(locale, key) : profile.name;
+}
+
+function profileDescription(profile: HostingProfile, locale: Locale): string {
+  const key = `category.${profile.id}.description`;
+  const description =
+    isBuiltinProfile(profile) && hasMessage(key) ? translate(locale, key) : profile.description;
+  return `${profileLabel(profile, locale)}${description ? `: ${description}` : ''}`;
+}
+
 class Writer {
   private readonly lines: string[] = [];
-  constructor(private readonly locale: Locale) {}
+  constructor(readonly locale: Locale) {}
 
   t(key: MessageKey, params: Params = {}): string {
     return translate(this.locale, key, params);
@@ -268,7 +282,7 @@ function describeUncertainty(w: Writer, app: AppReport): void {
 }
 
 function describeCompatibility(w: Writer, result: CompatibilityResult): void {
-  w.heading('prompt.section.compatibility', { profile: result.profile.name });
+  w.heading('prompt.section.compatibility', { profile: profileLabel(result.profile, w.locale) });
   w.line(result.summary.message);
   w.line('');
   for (const check of result.checks.filter((c) => c.status !== 'met')) {
@@ -312,9 +326,7 @@ export function generatePrompt(report: Report, options: PromptOptions): Generate
   describeProject(w, app);
   if (options.profile) {
     w.heading('prompt.section.target');
-    w.line(
-      `${options.profile.name}${options.profile.description ? `: ${options.profile.description}` : ''}`,
-    );
+    w.line(profileDescription(options.profile, w.locale));
   }
   const compatibility = options.profile ? evaluateApp(app, options.profile) : null;
   const appFindings = source.findings.filter((f) => f.app === app.root || f.app === null);

@@ -186,7 +186,9 @@ const core = {
   'requirement.url-rewrites': 'URL rewriting (for example .htaccess RewriteRule).',
   'requirement.writable-storage': 'Writable, persistent disk space for uploads or data files.',
   'requirement.disk-space': 'At least {bytes, size} of disk space for {path}.',
-  'requirement.file-count': 'Room for {count} files ({path}).',
+  'requirement.disk-space-root': 'At least {bytes, size} of disk space for the project files.',
+  'requirement.file-count': 'Room for {count, plural, one {one file} other {# files}} ({path}).',
+  'requirement.file-count-root': 'Room for {count, plural, one {one file} other {# files}}.',
 
   'compat.static.met': 'Static files are served.',
   'compat.static.unmet': 'This hosting does not serve static files.',
@@ -274,13 +276,14 @@ const core = {
   'compat.extensions.met': 'All {count} required PHP extensions are available.',
   'compat.extensions.unmet': 'Missing PHP extensions: {names}.',
   'compat.extensions.verify': 'Confirm that these PHP extensions are enabled: {names}.',
-  'compat.verdict.compatible': 'Compatible with {profile}, based on the available evidence.',
+  'compat.verdict.compatible':
+    'Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.',
   'compat.verdict.compatible-with-changes':
-    'Compatible with {profile} after {changes, plural, one {one change} other {# changes}}.',
+    'Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}} after {changes, plural, one {one change} other {# changes}}.',
   'compat.verdict.incompatible':
-    'Not compatible with {profile}: {unmet, plural, one {one requirement is} other {# requirements are}} not met.',
+    'Not compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}: {unmet, plural, one {one requirement is} other {# requirements are}} not met.',
   'compat.verdict.insufficient-information':
-    'There is not enough information to decide whether the project fits {profile}.',
+    'There is not enough information to decide whether the project fits {builtin, select, yes {{profile, ref, category}} other {{profile}}}.',
 
   'recommend.compatible': '{category, ref, category} fits this project.',
   'recommend.with-changes': '{category, ref, category} fits after the listed changes.',
@@ -349,7 +352,7 @@ const core = {
 
   'report.title': 'Preflight report: {name}',
   'report.summary':
-    '{files} files ({size}) analyzed; {apps, plural, =0 {no deployable application} one {one deployable application} other {# deployable applications}}.',
+    '{files, plural, one {# file} other {# files}} ({size}) analyzed; {apps, plural, =0 {no deployable application} one {one deployable application} other {# deployable applications}}.',
   'report.generated': 'Generated {date} by Preflight {version}.',
   'report.applications': 'Applications',
   'report.server': 'On the server',

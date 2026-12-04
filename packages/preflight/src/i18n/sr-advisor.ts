@@ -137,6 +137,7 @@ export const srAdvisor: Readonly<Record<keyof typeof enAdvisor, string>> = {
   'advisor.known.no-administration':
     'Provajder se brine o serveru, bezbednosnim ažuriranjima i rezervnim kopijama.',
   'advisor.estimate.storage': 'Oko {min} do {max} GB za fajlove, po vašoj proceni.',
+  'advisor.estimate.storage-under': 'Manje od {max} GB za fajlove, po vašoj proceni.',
   'advisor.estimate.storage-over': 'Više od {min} GB za fajlove, po vašoj proceni.',
   'advisor.estimate.traffic-small':
     'Do oko 10.000 poseta mesečno, po vašoj proceni. To podnosi skoro svaki hosting.',
@@ -162,8 +163,7 @@ export const srAdvisor: Readonly<Record<keyof typeof enAdvisor, string>> = {
     'Pitajte programera gde će raditi podaci i pozadinski poslovi; tom delu je potreban poseban hosting.',
   'advisor.step.ask-developer-stack':
     'Pitajte programera koju tehnologiju aplikacija koristi, pa se vratite ili proverite sam projekat.',
-  'advisor.step.compare':
-    'Poredite pakete za {category, ref, category} po zahtevima navedenim ispod, ne samo po ceni.',
+  'advisor.step.compare': 'Kada poredite pakete, gledajte zahteve iz ove preporuke, ne samo cenu.',
   'advisor.step.check-project':
     'Kada projekat bude postojao, proverite ga Preflight-om pre kupovine, da potvrdite verzije i zahteve.',
   'advisor.step.email-service':

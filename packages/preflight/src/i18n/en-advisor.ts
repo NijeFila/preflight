@@ -138,6 +138,7 @@ export const enAdvisor = {
   'advisor.known.no-administration':
     'The provider takes care of the server, security updates and backups.',
   'advisor.estimate.storage': 'About {min} to {max} GB for files, by your estimate.',
+  'advisor.estimate.storage-under': 'Less than {max} GB for files, by your estimate.',
   'advisor.estimate.storage-over': 'More than {min} GB for files, by your estimate.',
   'advisor.estimate.traffic-small':
     'Up to about 10,000 visits a month, by your estimate. Almost any hosting handles this.',
@@ -164,7 +165,7 @@ export const enAdvisor = {
   'advisor.step.ask-developer-stack':
     'Ask your developer which technology the application uses, then come back or check the project itself.',
   'advisor.step.compare':
-    'Compare {category, ref, category} plans by the requirements listed below, not only by price.',
+    'When you compare plans, go by the requirements in this recommendation, not only by price.',
   'advisor.step.check-project':
     'Once the project exists, check it with Preflight before you buy, to confirm versions and requirements.',
   'advisor.step.email-service':

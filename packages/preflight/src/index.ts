@@ -28,7 +28,12 @@ export {
   type RuntimeSupport,
   type PhpSupport,
 } from './compat/profile.js';
-export { BUILTIN_PROFILES, CATEGORY_ORDER, builtinProfile } from './compat/builtin.js';
+export {
+  BUILTIN_PROFILES,
+  CATEGORY_ORDER,
+  builtinProfile,
+  isBuiltinProfile,
+} from './compat/builtin.js';
 export {
   evaluateApp,
   evaluateCompatibility,
@@ -37,7 +42,14 @@ export {
 } from './compat/evaluate.js';
 export { FINDING_RULES, type FindingId, type FindingRule } from './findings/rules.js';
 export { localizeReport } from './report/localize.js';
-export { translate, messageIn, isLocale, LOCALES, type MessageKey } from './i18n/messages.js';
+export {
+  translate,
+  messageIn,
+  hasMessage,
+  isLocale,
+  LOCALES,
+  type MessageKey,
+} from './i18n/messages.js';
 export { formatBytes } from './i18n/format.js';
 export { VERSION } from './version.js';
 export * from './report/types.js';

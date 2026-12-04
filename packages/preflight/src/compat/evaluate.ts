@@ -11,7 +11,7 @@ import type {
   Requirement,
   Verdict,
 } from '../report/types.js';
-import { BUILTIN_PROFILES, CATEGORY_ORDER } from './builtin.js';
+import { BUILTIN_PROFILES, CATEGORY_ORDER, isBuiltinProfile } from './builtin.js';
 import type { HostingProfile, RuntimeSupport } from './profile.js';
 import { flavorFor, matchingVersions } from './version-range.js';
 
@@ -331,7 +331,11 @@ export function evaluateApp(app: AppReport, profile: HostingProfile): Compatibil
     app: app.root,
     profile: { id: profile.id, name: profile.name, category: profile.category ?? null },
     verdict,
-    summary: explain(`compat.verdict.${verdict}`, { profile: profile.name, ...counts }),
+    summary: explain(`compat.verdict.${verdict}`, {
+      profile: isBuiltinProfile(profile) ? profile.id : profile.name,
+      builtin: isBuiltinProfile(profile) ? 'yes' : 'no',
+      ...counts,
+    }),
     checks,
   };
 }

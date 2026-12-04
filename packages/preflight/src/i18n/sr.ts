@@ -185,7 +185,11 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'requirement.writable-storage':
     'Trajan prostor na disku u koji aplikacija može da upisuje otpremljene fajlove ili podatke.',
   'requirement.disk-space': 'Najmanje {bytes, size} prostora na disku za {path}.',
-  'requirement.file-count': 'Prostor za {count} fajlova ({path}).',
+  'requirement.disk-space-root': 'Najmanje {bytes, size} prostora na disku za fajlove projekta.',
+  'requirement.file-count':
+    'Prostor za {count, plural, one {# fajl} few {# fajla} other {# fajlova}} ({path}).',
+  'requirement.file-count-root':
+    'Prostor za {count, plural, one {# fajl} few {# fajla} other {# fajlova}}.',
 
   'compat.static.met': 'Statički fajlovi se služe.',
   'compat.static.unmet': 'Ovaj hosting ne služi statičke fajlove.',
@@ -272,13 +276,14 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.extensions.met': 'Sve potrebne PHP ekstenzije ({count}) su dostupne.',
   'compat.extensions.unmet': 'Nedostaju PHP ekstenzije: {names}.',
   'compat.extensions.verify': 'Proverite da li su uključene ove PHP ekstenzije: {names}.',
-  'compat.verdict.compatible': 'Kompatibilno sa: {profile}, prema dostupnim podacima.',
+  'compat.verdict.compatible':
+    'Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.',
   'compat.verdict.compatible-with-changes':
-    'Kompatibilno sa: {profile}, uz {changes, plural, one {# izmenu} few {# izmene} other {# izmena}}.',
+    'Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, uz {changes, plural, one {# izmenu} few {# izmene} other {# izmena}}.',
   'compat.verdict.incompatible':
-    'Nije kompatibilno sa: {profile}. {unmet, plural, one {# zahtev nije ispunjen} few {# zahteva nisu ispunjena} other {# zahteva nije ispunjeno}}.',
+    'Nije kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}. {unmet, plural, one {# zahtev nije ispunjen} few {# zahteva nisu ispunjena} other {# zahteva nije ispunjeno}}.',
   'compat.verdict.insufficient-information':
-    'Nema dovoljno podataka da se proceni da li projektu odgovara {profile}.',
+    'Nema dovoljno podataka da se proceni da li projektu odgovara {builtin, select, yes {{profile, ref, category}} other {{profile}}}.',
 
   'recommend.compatible': '{category, ref, category} odgovara ovom projektu.',
   'recommend.with-changes': '{category, ref, category} odgovara uz navedene izmene.',
@@ -348,7 +353,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
 
   'report.title': 'Preflight izveštaj: {name}',
   'report.summary':
-    'Analizirano je {files} fajlova ({size}); {apps, plural, =0 {nema aplikacije za postavljanje} one {# aplikacija za postavljanje} few {# aplikacije za postavljanje} other {# aplikacija za postavljanje}}.',
+    '{files, plural, one {Analiziran je # fajl} few {Analizirana su # fajla} other {Analizirano je # fajlova}} ({size}); {apps, plural, =0 {nema aplikacije za postavljanje} one {# aplikacija za postavljanje} few {# aplikacije za postavljanje} other {# aplikacija za postavljanje}}.',
   'report.generated': 'Napravljeno {date}, Preflight {version}.',
   'report.applications': 'Aplikacije',
   'report.server': 'Na serveru',

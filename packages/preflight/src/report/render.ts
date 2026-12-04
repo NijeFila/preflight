@@ -1,5 +1,6 @@
-import { translate, type MessageKey } from '../i18n/messages.js';
+import { hasMessage, translate, type MessageKey } from '../i18n/messages.js';
 import { formatBytes } from '../i18n/format.js';
+import { isBuiltinProfile } from '../compat/builtin.js';
 import { localizeReport } from './localize.js';
 import type { AppReport, CompatibilityResult, Finding, Locale, Params, Report } from './types.js';
 
@@ -20,6 +21,13 @@ function frameworkLine(app: AppReport): string {
 function appTitle(app: AppReport, t: (key: MessageKey, params?: Params) => string): string {
   const stack = frameworkLine(app);
   return `${app.root || '.'}${stack ? `: ${stack}` : ''} (${t(`role.${app.role}`)})`;
+}
+
+/** Built-in categories are shown under their translated name. */
+function profileName(result: CompatibilityResult, t: (key: MessageKey) => string): string {
+  return isBuiltinProfile(result.profile) && hasMessage(`category.${result.profile.id}`)
+    ? t(`category.${result.profile.id}` as MessageKey)
+    : result.profile.name;
 }
 
 function escapeMarkdown(value: string): string {
@@ -58,7 +66,7 @@ export function renderMarkdown(
       );
     for (const result of report.compatibility.filter((c) => c.app === app.root)) {
       lines.push(
-        `- **${escapeMarkdown(result.profile.name)}:** ${t(`verdict.${result.verdict}`)}. ${escapeMarkdown(result.summary.message)}`,
+        `- **${escapeMarkdown(profileName(result, t))}:** ${t(`verdict.${result.verdict}`)}. ${escapeMarkdown(result.summary.message)}`,
       );
       for (const check of result.checks.filter((c) => c.status !== 'met').slice(0, 10)) {
         lines.push(`  - ${t(`status.${check.status}`)}: ${escapeMarkdown(check.reason.message)}`);
@@ -109,7 +117,7 @@ function compatibilityHtml(
         `<li class="s-${c.status}"><b>${html(t(`status.${c.status}`))}</b> ${html(c.reason.message)}${c.changes.map((x) => `<br><small>${html(x.message)}</small>`).join('')}</li>`,
     )
     .join('');
-  return `<section><h3>${html(result.profile.name)}: ${html(t(`verdict.${result.verdict}`))}</h3><p>${html(result.summary.message)}</p><ul class="checks">${rows}</ul></section>`;
+  return `<section><h3>${html(profileName(result, t))}: ${html(t(`verdict.${result.verdict}`))}</h3><p>${html(result.summary.message)}</p><ul class="checks">${rows}</ul></section>`;
 }
 
 function findingHtml(finding: Finding, t: (key: MessageKey, params?: Params) => string): string {

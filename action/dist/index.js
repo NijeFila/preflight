@@ -108,6 +108,7 @@ var enAdvisor = {
   "advisor.known.location-eu": "Servers in the European Union. Ask the provider where its data centers are.",
   "advisor.known.no-administration": "The provider takes care of the server, security updates and backups.",
   "advisor.estimate.storage": "About {min} to {max} GB for files, by your estimate.",
+  "advisor.estimate.storage-under": "Less than {max} GB for files, by your estimate.",
   "advisor.estimate.storage-over": "More than {min} GB for files, by your estimate.",
   "advisor.estimate.traffic-small": "Up to about 10,000 visits a month, by your estimate. Almost any hosting handles this.",
   "advisor.estimate.traffic-medium": "10,000 to 100,000 visits a month, by your estimate.",
@@ -123,7 +124,7 @@ var enAdvisor = {
   "advisor.step.analyze": "Check your project with Preflight: it reads the files on your device and tells you what hosting they need.",
   "advisor.step.ask-developer-backend": "Ask your developer where the data and background work will run; that part needs its own hosting.",
   "advisor.step.ask-developer-stack": "Ask your developer which technology the application uses, then come back or check the project itself.",
-  "advisor.step.compare": "Compare {category, ref, category} plans by the requirements listed below, not only by price.",
+  "advisor.step.compare": "When you compare plans, go by the requirements in this recommendation, not only by price.",
   "advisor.step.check-project": "Once the project exists, check it with Preflight before you buy, to confirm versions and requirements.",
   "advisor.step.email-service": "This kind of hosting usually has no e-mail accounts; plan a separate e-mail service for your domain.",
   "advisor.step.measure": "Start with a plan that can be upgraded and decide on more resources from measured traffic."
@@ -413,7 +414,9 @@ var core = {
   "requirement.url-rewrites": "URL rewriting (for example .htaccess RewriteRule).",
   "requirement.writable-storage": "Writable, persistent disk space for uploads or data files.",
   "requirement.disk-space": "At least {bytes, size} of disk space for {path}.",
-  "requirement.file-count": "Room for {count} files ({path}).",
+  "requirement.disk-space-root": "At least {bytes, size} of disk space for the project files.",
+  "requirement.file-count": "Room for {count, plural, one {one file} other {# files}} ({path}).",
+  "requirement.file-count-root": "Room for {count, plural, one {one file} other {# files}}.",
   "compat.static.met": "Static files are served.",
   "compat.static.unmet": "This hosting does not serve static files.",
   "compat.static.unknown": "The profile does not say whether static files are served.",
@@ -477,10 +480,10 @@ var core = {
   "compat.extensions.met": "All {count} required PHP extensions are available.",
   "compat.extensions.unmet": "Missing PHP extensions: {names}.",
   "compat.extensions.verify": "Confirm that these PHP extensions are enabled: {names}.",
-  "compat.verdict.compatible": "Compatible with {profile}, based on the available evidence.",
-  "compat.verdict.compatible-with-changes": "Compatible with {profile} after {changes, plural, one {one change} other {# changes}}.",
-  "compat.verdict.incompatible": "Not compatible with {profile}: {unmet, plural, one {one requirement is} other {# requirements are}} not met.",
-  "compat.verdict.insufficient-information": "There is not enough information to decide whether the project fits {profile}.",
+  "compat.verdict.compatible": "Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.",
+  "compat.verdict.compatible-with-changes": "Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}} after {changes, plural, one {one change} other {# changes}}.",
+  "compat.verdict.incompatible": "Not compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}: {unmet, plural, one {one requirement is} other {# requirements are}} not met.",
+  "compat.verdict.insufficient-information": "There is not enough information to decide whether the project fits {builtin, select, yes {{profile, ref, category}} other {{profile}}}.",
   "recommend.compatible": "{category, ref, category} fits this project.",
   "recommend.with-changes": "{category, ref, category} fits after the listed changes.",
   "recommend.none": "None of the general hosting categories fits with the information available.",
@@ -522,7 +525,7 @@ var core = {
   "exclusion.development-config": "development configuration",
   "exclusion.symlink": "symbolic link or special file",
   "report.title": "Preflight report: {name}",
-  "report.summary": "{files} files ({size}) analyzed; {apps, plural, =0 {no deployable application} one {one deployable application} other {# deployable applications}}.",
+  "report.summary": "{files, plural, one {# file} other {# files}} ({size}) analyzed; {apps, plural, =0 {no deployable application} one {one deployable application} other {# deployable applications}}.",
   "report.generated": "Generated {date} by Preflight {version}.",
   "report.applications": "Applications",
   "report.server": "On the server",
@@ -866,6 +869,7 @@ var srAdvisor = {
   "advisor.known.location-eu": "Serveri u Evropskoj uniji. Pitajte provajdera gde su njegovi data centri.",
   "advisor.known.no-administration": "Provajder se brine o serveru, bezbednosnim a\u017Euriranjima i rezervnim kopijama.",
   "advisor.estimate.storage": "Oko {min} do {max} GB za fajlove, po va\u0161oj proceni.",
+  "advisor.estimate.storage-under": "Manje od {max} GB za fajlove, po va\u0161oj proceni.",
   "advisor.estimate.storage-over": "Vi\u0161e od {min} GB za fajlove, po va\u0161oj proceni.",
   "advisor.estimate.traffic-small": "Do oko 10.000 poseta mese\u010Dno, po va\u0161oj proceni. To podnosi skoro svaki hosting.",
   "advisor.estimate.traffic-medium": "Od 10.000 do 100.000 poseta mese\u010Dno, po va\u0161oj proceni.",
@@ -881,7 +885,7 @@ var srAdvisor = {
   "advisor.step.analyze": "Proverite projekat Preflight-om: on \u010Dita fajlove na va\u0161em ure\u0111aju i ka\u017Ee kakav im je hosting potreban.",
   "advisor.step.ask-developer-backend": "Pitajte programera gde \u0107e raditi podaci i pozadinski poslovi; tom delu je potreban poseban hosting.",
   "advisor.step.ask-developer-stack": "Pitajte programera koju tehnologiju aplikacija koristi, pa se vratite ili proverite sam projekat.",
-  "advisor.step.compare": "Poredite pakete za {category, ref, category} po zahtevima navedenim ispod, ne samo po ceni.",
+  "advisor.step.compare": "Kada poredite pakete, gledajte zahteve iz ove preporuke, ne samo cenu.",
   "advisor.step.check-project": "Kada projekat bude postojao, proverite ga Preflight-om pre kupovine, da potvrdite verzije i zahteve.",
   "advisor.step.email-service": "Ova vrsta hostinga obi\u010Dno nema naloge e-po\u0161te; predvidite poseban servis za e-po\u0161tu na va\u0161em domenu.",
   "advisor.step.measure": "Po\u010Dnite sa paketom koji mo\u017Ee da se pro\u0161iri i o ve\u0107im resursima odlu\u010Dite na osnovu izmerene posete."
@@ -1171,7 +1175,9 @@ var core2 = {
   "requirement.url-rewrites": "Prepisivanje URL adresa (na primer .htaccess RewriteRule).",
   "requirement.writable-storage": "Trajan prostor na disku u koji aplikacija mo\u017Ee da upisuje otpremljene fajlove ili podatke.",
   "requirement.disk-space": "Najmanje {bytes, size} prostora na disku za {path}.",
-  "requirement.file-count": "Prostor za {count} fajlova ({path}).",
+  "requirement.disk-space-root": "Najmanje {bytes, size} prostora na disku za fajlove projekta.",
+  "requirement.file-count": "Prostor za {count, plural, one {# fajl} few {# fajla} other {# fajlova}} ({path}).",
+  "requirement.file-count-root": "Prostor za {count, plural, one {# fajl} few {# fajla} other {# fajlova}}.",
   "compat.static.met": "Stati\u010Dki fajlovi se slu\u017Ee.",
   "compat.static.unmet": "Ovaj hosting ne slu\u017Ei stati\u010Dke fajlove.",
   "compat.static.unknown": "Profil ne navodi da li se stati\u010Dki fajlovi slu\u017Ee.",
@@ -1235,10 +1241,10 @@ var core2 = {
   "compat.extensions.met": "Sve potrebne PHP ekstenzije ({count}) su dostupne.",
   "compat.extensions.unmet": "Nedostaju PHP ekstenzije: {names}.",
   "compat.extensions.verify": "Proverite da li su uklju\u010Dene ove PHP ekstenzije: {names}.",
-  "compat.verdict.compatible": "Kompatibilno sa: {profile}, prema dostupnim podacima.",
-  "compat.verdict.compatible-with-changes": "Kompatibilno sa: {profile}, uz {changes, plural, one {# izmenu} few {# izmene} other {# izmena}}.",
-  "compat.verdict.incompatible": "Nije kompatibilno sa: {profile}. {unmet, plural, one {# zahtev nije ispunjen} few {# zahteva nisu ispunjena} other {# zahteva nije ispunjeno}}.",
-  "compat.verdict.insufficient-information": "Nema dovoljno podataka da se proceni da li projektu odgovara {profile}.",
+  "compat.verdict.compatible": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.",
+  "compat.verdict.compatible-with-changes": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, uz {changes, plural, one {# izmenu} few {# izmene} other {# izmena}}.",
+  "compat.verdict.incompatible": "Nije kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}. {unmet, plural, one {# zahtev nije ispunjen} few {# zahteva nisu ispunjena} other {# zahteva nije ispunjeno}}.",
+  "compat.verdict.insufficient-information": "Nema dovoljno podataka da se proceni da li projektu odgovara {builtin, select, yes {{profile, ref, category}} other {{profile}}}.",
   "recommend.compatible": "{category, ref, category} odgovara ovom projektu.",
   "recommend.with-changes": "{category, ref, category} odgovara uz navedene izmene.",
   "recommend.none": "Prema dostupnim podacima, nijedna op\u0161ta vrsta hostinga ne odgovara.",
@@ -1280,7 +1286,7 @@ var core2 = {
   "exclusion.development-config": "razvojna konfiguracija",
   "exclusion.symlink": "simboli\u010Dka veza ili poseban fajl",
   "report.title": "Preflight izve\u0161taj: {name}",
-  "report.summary": "Analizirano je {files} fajlova ({size}); {apps, plural, =0 {nema aplikacije za postavljanje} one {# aplikacija za postavljanje} few {# aplikacije za postavljanje} other {# aplikacija za postavljanje}}.",
+  "report.summary": "{files, plural, one {Analiziran je # fajl} few {Analizirana su # fajla} other {Analizirano je # fajlova}} ({size}); {apps, plural, =0 {nema aplikacije za postavljanje} one {# aplikacija za postavljanje} few {# aplikacije za postavljanje} other {# aplikacija za postavljanje}}.",
   "report.generated": "Napravljeno {date}, Preflight {version}.",
   "report.applications": "Aplikacije",
   "report.server": "Na serveru",
@@ -1698,6 +1704,9 @@ var CATEGORY_ORDER = [
   "managed",
   "vps"
 ];
+function isBuiltinProfile(profile) {
+  return BUILTIN_PROFILES[profile.id]?.name === profile.name;
+}
 
 // ../packages/preflight/dist/compat/version-range.js
 var INFINITY = Number.POSITIVE_INFINITY;
@@ -2060,7 +2069,11 @@ function evaluateApp(app, profile) {
     app: app.root,
     profile: { id: profile.id, name: profile.name, category: profile.category ?? null },
     verdict,
-    summary: explain(`compat.verdict.${verdict}`, { profile: profile.name, ...counts }),
+    summary: explain(`compat.verdict.${verdict}`, {
+      profile: isBuiltinProfile(profile) ? profile.id : profile.name,
+      builtin: isBuiltinProfile(profile) ? "yes" : "no",
+      ...counts
+    }),
     checks
   };
 }
@@ -6011,7 +6024,7 @@ function deriveRequirements(inspection, versions, services, serverLanguage, size
       certainty,
       phase: "runtime",
       amount: size.bytes,
-      reason: explain("requirement.disk-space", { bytes: size.bytes, path: size.path || "." }),
+      reason: size.path ? explain("requirement.disk-space", { bytes: size.bytes, path: size.path }) : explain("requirement.disk-space-root", { bytes: size.bytes }),
       alternatives: []
     }, {
       id: "file-count",
@@ -6019,7 +6032,7 @@ function deriveRequirements(inspection, versions, services, serverLanguage, size
       certainty,
       phase: "runtime",
       amount: size.files,
-      reason: explain("requirement.file-count", { count: size.files, path: size.path || "." }),
+      reason: size.path ? explain("requirement.file-count", { count: size.files, path: size.path }) : explain("requirement.file-count-root", { count: size.files }),
       alternatives: []
     });
   }
@@ -7946,6 +7959,9 @@ function appTitle(app, t) {
   const stack = frameworkLine(app);
   return `${app.root || "."}${stack ? `: ${stack}` : ""} (${t(`role.${app.role}`)})`;
 }
+function profileName(result, t) {
+  return isBuiltinProfile(result.profile) && hasMessage(`category.${result.profile.id}`) ? t(`category.${result.profile.id}`) : result.profile.name;
+}
 function escapeMarkdown(value) {
   return value.replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
 }
@@ -7969,7 +7985,7 @@ function renderMarkdown(input2, options = {}) {
     if (recommendation)
       lines.push(`- **${t("report.recommended")}:** ${escapeMarkdown(recommendation.explanation.message)}`);
     for (const result of report.compatibility.filter((c) => c.app === app.root)) {
-      lines.push(`- **${escapeMarkdown(result.profile.name)}:** ${t(`verdict.${result.verdict}`)}. ${escapeMarkdown(result.summary.message)}`);
+      lines.push(`- **${escapeMarkdown(profileName(result, t))}:** ${t(`verdict.${result.verdict}`)}. ${escapeMarkdown(result.summary.message)}`);
       for (const check2 of result.checks.filter((c) => c.status !== "met").slice(0, 10)) {
         lines.push(`  - ${t(`status.${check2.status}`)}: ${escapeMarkdown(check2.reason.message)}`);
       }

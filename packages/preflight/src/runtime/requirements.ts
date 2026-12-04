@@ -230,7 +230,9 @@ export function deriveRequirements(
         certainty,
         phase: 'runtime',
         amount: size.bytes,
-        reason: explain('requirement.disk-space', { bytes: size.bytes, path: size.path || '.' }),
+        reason: size.path
+          ? explain('requirement.disk-space', { bytes: size.bytes, path: size.path })
+          : explain('requirement.disk-space-root', { bytes: size.bytes }),
         alternatives: [],
       },
       {
@@ -239,7 +241,9 @@ export function deriveRequirements(
         certainty,
         phase: 'runtime',
         amount: size.files,
-        reason: explain('requirement.file-count', { count: size.files, path: size.path || '.' }),
+        reason: size.path
+          ? explain('requirement.file-count', { count: size.files, path: size.path })
+          : explain('requirement.file-count-root', { count: size.files }),
         alternatives: [],
       },
     );

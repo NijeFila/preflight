@@ -269,6 +269,14 @@ export const CATEGORY_ORDER: readonly HostingCategory[] = [
   'vps',
 ];
 
+/** True for a built-in category profile, whose name and description have translations. */
+export function isBuiltinProfile(profile: { id: string; name: string }): boolean {
+  return (
+    (BUILTIN_PROFILES as Record<string, HostingProfile | undefined>)[profile.id]?.name ===
+    profile.name
+  );
+}
+
 export function builtinProfile(category: HostingCategory): HostingProfile {
   return structuredClone(BUILTIN_PROFILES[category]);
 }
