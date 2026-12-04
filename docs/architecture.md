@@ -60,7 +60,7 @@ Messages live in `src/i18n/en.ts` (the source catalog) and `src/i18n/sr.ts`, whi
 
 ## Browser
 
-The web app runs the engine in a dedicated worker. Files are read from the `File` objects the person picked, on demand; ZIP files are read in slices with `Blob.slice`. The worker posts throttled progress and keeps the last project in memory for packaging. Cancelling terminates the worker. The app is served as static files with a content security policy that allows no network connections.
+The web app runs the engine in a dedicated worker. Files are read from the `File` objects the person picked, on demand; ZIP files are read in slices with `Blob.slice`. The worker always posts phase changes and throttles updates within a phase. The interface keeps each reported phase visible for at least 240 ms, so small projects have readable feedback; the engine continues at full speed. Cancelling stops both queued interface updates and the worker. The worker keeps the last project in memory for packaging. Package planning scans output files for credentials independently of the displayed report. The app is served as static files with a content security policy that allows no network connections.
 
 ## Command line and GitHub Action
 

@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { client } from '../client';
 import { Icon } from '../components/Icon';
 import { useI18n, type UiKey } from '../i18n';
+import { ANALYSIS_PHASES, presentProgress } from '../lib/progress';
 import { useView } from '../lib/view';
 import { Results } from './results/Results';
 
@@ -44,15 +45,34 @@ function errorCode(error: unknown): string {
 export function Analyze() {
   const [phase, setPhase] = useState<Phase>({ kind: 'input', error: null, cancelled: false });
   const limits = useMemo(() => recommendedLimits(), []);
+  const active = useRef<AbortController | null>(null);
 
   // Leaving the page stops work in progress.
-  useEffect(() => () => client.reset(), []);
+  useEffect(
+    () => () => {
+      active.current?.abort();
+      active.current = null;
+      client.reset();
+    },
+    [],
+  );
 
   // `prepare` is called synchronously: a drop's data is only readable inside its event handler.
   const start = (prepare: Prepare): void => {
     const controller = new AbortController();
+    active.current?.abort();
+    active.current = controller;
     const pending = prepare(controller.signal);
     setPhase({ kind: 'working', progress: null, controller });
+    const progress = presentProgress(
+      (next) =>
+        setPhase((current) =>
+          current.kind === 'working' && current.controller === controller
+            ? { ...current, progress: next }
+            : current,
+        ),
+      controller.signal,
+    );
     void (async () => {
       try {
         const input = await pending;
@@ -61,18 +81,15 @@ export function Analyze() {
         const report = await client.analyze(input, {
           limits,
           signal: controller.signal,
-          onProgress: (progress) =>
-            setPhase((current) =>
-              current.kind === 'working' && current.controller === controller
-                ? { ...current, progress }
-                : current,
-            ),
+          onProgress: progress.update,
         });
+        await progress.finish();
         if (controller.signal.aborted) return;
         if (report.project.kind === 'empty')
           setPhase({ kind: 'input', error: 'input-empty', cancelled: false });
         else setPhase({ kind: 'results', report });
       } catch (error) {
+        if (active.current !== controller) return;
         if (controller.signal.aborted) {
           setPhase({ kind: 'input', error: null, cancelled: true });
           return;
@@ -83,7 +100,16 @@ export function Analyze() {
   };
 
   if (phase.kind === 'working')
-    return <Working progress={phase.progress} onCancel={() => phase.controller.abort()} />;
+    return (
+      <Working
+        progress={phase.progress}
+        onCancel={() => {
+          phase.controller.abort();
+          client.reset();
+          setPhase({ kind: 'input', error: null, cancelled: true });
+        }}
+      />
+    );
   if (phase.kind === 'results') {
     return (
       <Results
@@ -271,14 +297,12 @@ function Choose({ error, cancelled, archiveLimit, onStart, onError }: ChooseProp
   );
 }
 
-const PHASES: readonly Progress['phase'][] = ['reading', 'analyzing', 'scanning', 'finishing'];
-
 function Working({ progress, onCancel }: { progress: Progress | null; onCancel: () => void }) {
   const { t, num } = useI18n();
   const heading = useRef<HTMLHeadingElement>(null);
   useView(t('title.progress'), heading);
   const phase = progress?.phase ?? 'reading';
-  const index = PHASES.indexOf(phase);
+  const index = ANALYSIS_PHASES.indexOf(phase);
 
   const count =
     progress?.phase === 'reading'
@@ -297,10 +321,14 @@ function Working({ progress, onCancel }: { progress: Progress | null; onCancel: 
         {t(`progress.${phase}`)}
       </p>
       <ol class="phases">
-        {PHASES.map((step, position) => {
+        {ANALYSIS_PHASES.map((step, position) => {
           const state = position < index ? 'done' : position === index ? 'current' : 'pending';
           return (
-            <li key={step} class={`phase ${state}`}>
+            <li
+              key={step}
+              class={`phase ${state}`}
+              aria-current={state === 'current' ? 'step' : undefined}
+            >
               <span class="phase-mark" aria-hidden="true">
                 {state === 'done' && <Icon name="check" />}
               </span>

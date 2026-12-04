@@ -108,6 +108,9 @@ export const en = {
     'Something unexpected stopped the analysis. Try again; if it happens again, try the folder instead of a ZIP file, or the other way around.',
 
   'results.title': 'Results for {name}',
+  'results.complete': 'Analysis complete',
+  'results.limited':
+    'Analysis finished with limits. Some files were left out; review the technical details below.',
   'results.app': 'Application',
   'results.appOption': '{name} ({folder}, {role})',
   'results.rootApp': 'project root',
@@ -213,7 +216,7 @@ export const en = {
   'details.inventory': 'Files analyzed',
   'details.files': 'Files',
   'details.size': 'Total size',
-  'details.complete': 'Every file was analyzed.',
+  'details.complete': 'The file inventory is complete.',
   'details.incomplete': 'Not every file was analyzed, because a limit was reached.',
   'details.skipped': 'Skipped folders',
   'details.omitted': 'Left out because of limits',

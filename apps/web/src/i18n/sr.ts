@@ -106,6 +106,9 @@ export const sr: Readonly<Record<keyof typeof en, string>> = {
     'Nešto neočekivano je prekinulo analizu. Pokušajte ponovo; ako se ponovi, probajte folder umesto ZIP fajla ili obrnuto.',
 
   'results.title': 'Rezultati za {name}',
+  'results.complete': 'Analiza je završena',
+  'results.limited':
+    'Analiza je završena uz ograničenja. Neki fajlovi su izostavljeni; pogledaj tehničke detalje ispod.',
   'results.app': 'Aplikacija',
   'results.appOption': '{name} ({folder}, {role})',
   'results.rootApp': 'koren projekta',
@@ -211,7 +214,7 @@ export const sr: Readonly<Record<keyof typeof en, string>> = {
   'details.inventory': 'Analizirani fajlovi',
   'details.files': 'Fajlovi',
   'details.size': 'Ukupna veličina',
-  'details.complete': 'Analizirani su svi fajlovi.',
+  'details.complete': 'Spisak fajlova je potpun.',
   'details.incomplete': 'Nisu analizirani svi fajlovi, jer je dostignuto ograničenje.',
   'details.skipped': 'Preskočeni folderi',
   'details.omitted': 'Izostavljeno zbog ograničenja',

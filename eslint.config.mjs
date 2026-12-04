@@ -42,7 +42,7 @@ export default tseslint.config(
   },
   {
     // The web app's browser tests and tool configs have their own tsconfig.
-    files: ['apps/web/e2e/**/*.ts', 'apps/web/*.config.ts'],
+    files: ['apps/web/e2e/**/*.ts', 'apps/web/test/**/*.ts', 'apps/web/*.config.ts'],
     languageOptions: {
       parserOptions: {
         projectService: false,

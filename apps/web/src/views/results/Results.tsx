@@ -70,11 +70,21 @@ export function Results({ report, onAnother }: { report: Report; onAnother: () =
     [app, profile, locale],
   );
 
+  const exportReport = (): Report =>
+    localizeReport(
+      structuredClone({ ...report, compatibility: compatibility ? [compatibility] : [] }),
+      locale,
+    );
+
   const stem = fileStem(report.source.name);
 
   return (
     <div class="page results">
       <div class="results-head">
+        <p class="analysis-status" role="status">
+          <Icon name={view.inventory.complete ? 'check' : 'warning'} />
+          {t(view.inventory.complete ? 'results.complete' : 'results.limited')}
+        </p>
         <h1 ref={heading} tabIndex={-1}>
           {t('results.title', { name: report.source.name })}
         </h1>
@@ -152,7 +162,11 @@ export function Results({ report, onAnother }: { report: Report; onAnother: () =
             type="button"
             class="button"
             onClick={() =>
-              download(JSON.stringify(view, null, 2), `preflight-${stem}.json`, 'application/json')
+              download(
+                JSON.stringify(exportReport(), null, 2),
+                `preflight-${stem}.json`,
+                'application/json',
+              )
             }
           >
             <Icon name="download" />
@@ -162,7 +176,7 @@ export function Results({ report, onAnother }: { report: Report; onAnother: () =
             type="button"
             class="button"
             onClick={() =>
-              download(renderHtml(report, { locale }), `preflight-${stem}.html`, 'text/html')
+              download(renderHtml(exportReport()), `preflight-${stem}.html`, 'text/html')
             }
           >
             <Icon name="download" />

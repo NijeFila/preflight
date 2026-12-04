@@ -14,7 +14,11 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['packages/*/test/**/*.test.ts', 'action/test/**/*.test.ts'],
+    include: [
+      'packages/*/test/**/*.test.ts',
+      'action/test/**/*.test.ts',
+      'apps/*/test/**/*.test.ts',
+    ],
     testTimeout: 20_000,
   },
 });

@@ -3,6 +3,7 @@ import {
   type AppReport,
   type BuiltPackage,
   type ExcludedEntry,
+  type Locale,
   type PackagePlan,
 } from '@nijefila/preflight';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -21,14 +22,19 @@ export function PackageSection({ app, stem }: { app: AppReport; stem: string }) 
   // Put-back files leave `excluded`, so the optional ones are remembered from the first plan.
   const [optional, setOptional] = useState<ExcludedEntry[]>([]);
   const [failed, setFailed] = useState(false);
-  const [built, setBuilt] = useState<BuiltPackage | null>(null);
+  const [cache, setCache] = useState<{
+    result: BuiltPackage;
+    include: readonly string[];
+    locale: Locale;
+  } | null>(null);
   const [building, setBuilding] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [buildFailed, setBuildFailed] = useState(false);
   const hash = useRef<HTMLElement>(null);
+  const built = cache?.include === include && cache.locale === locale ? cache.result : null;
 
   useEffect(() => {
     let current = true;
-    setBuilt(null);
     client.planPackage({ app: app.root, include }).then(
       (next) => {
         if (!current) return;
@@ -47,8 +53,13 @@ export function PackageSection({ app, stem }: { app: AppReport; stem: string }) 
     setBuilding(true);
     setBuildFailed(false);
     try {
-      const result = await client.buildPackage({ app: app.root, include, locale });
-      setBuilt(result);
+      const result = await client.buildPackage({
+        app: app.root,
+        include,
+        locale,
+        name: `${stem}-deploy.zip`,
+      });
+      setCache({ result, include, locale });
       return result;
     } catch {
       setBuildFailed(true);
@@ -110,20 +121,22 @@ export function PackageSection({ app, stem }: { app: AppReport; stem: string }) 
             </div>
           </dl>
 
-          <details class="disclosure">
+          <details class="disclosure" onToggle={(event) => setFilesOpen(event.currentTarget.open)}>
             <summary>
               <Icon name="chevron" class="chevron" />
               <span>{t('package.list', { count: num(plan.files.length) })}</span>
             </summary>
             <div class="disclosure-body">
-              <ul class="file-list">
-                {plan.files.map((file) => (
-                  <li key={file.path}>
-                    <code>{file.path}</code>
-                    <span class="number">{formatBytes(file.size, locale)}</span>
-                  </li>
-                ))}
-              </ul>
+              {filesOpen && (
+                <ul class="file-list">
+                  {plan.files.map((file) => (
+                    <li key={file.path}>
+                      <code>{file.path}</code>
+                      <span class="number">{formatBytes(file.size, locale)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           </details>
 
@@ -137,6 +150,7 @@ export function PackageSection({ app, stem }: { app: AppReport; stem: string }) 
                     <label class="check-option">
                       <input
                         type="checkbox"
+                        disabled={building}
                         checked={include.includes(entry.path)}
                         onChange={(event) => toggle(entry.path, event.currentTarget.checked)}
                       />

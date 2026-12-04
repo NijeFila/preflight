@@ -4,6 +4,47 @@ import path from 'node:path';
 import { analyzeZip, chooseZip, en, sr, strip, watchPage } from './support/app';
 import { FIXTURES_DIR, zipPath } from './support/fixtures';
 
+test('small projects show the checks before the completed report', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const phases: { name: string; time: number }[] = [];
+    (window as unknown as { analysisPhases: typeof phases }).analysisPhases = phases;
+    new MutationObserver(() => {
+      const phase = document.querySelector('.phase[aria-current="step"]');
+      const name = phase?.textContent.trim() ?? '';
+      if (name && phases.at(-1)?.name !== name) phases.push({ name, time: performance.now() });
+    }).observe(document, { childList: true, subtree: true, attributes: true });
+  });
+  await analyzeZip(page, 'build-output');
+  const phases = await page.evaluate(
+    () =>
+      (window as unknown as { analysisPhases: { name: string; time: number }[] }).analysisPhases,
+  );
+  expect(phases.map((phase) => phase.name)).toEqual([
+    'Reading the file list, in progress',
+    'Recognizing frameworks and requirements, in progress',
+    'Checking file contents, in progress',
+    'Preparing the results, in progress',
+  ]);
+  expect((phases.at(-1)?.time ?? 0) - (phases[0]?.time ?? 0)).toBeGreaterThan(600);
+  await expect(
+    page.getByRole('status', { name: '' }).filter({ hasText: 'Analysis complete' }),
+  ).toBeVisible();
+  await expect(page.locator('h1')).toBeFocused();
+});
+
+test('a completed small analysis can still be cancelled before its results are shown', async ({
+  page,
+}) => {
+  await page.goto('./#/analyze');
+  await chooseZip(page, 'build-output');
+  await expect(page.locator('.phase.current')).toContainText('Preparing the results');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('The analysis was cancelled.');
+  await chooseZip(page, 'react-vite');
+  await expect(page.locator('h1')).toHaveText('Results for react-vite.zip');
+});
+
 test('a React SPA is a static site that needs a routing fallback', async ({ page }) => {
   const watch = await watchPage(page);
   await analyzeZip(page, 'react-vite');

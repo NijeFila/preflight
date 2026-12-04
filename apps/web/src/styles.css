@@ -984,6 +984,15 @@ legend {
 
 /* Results */
 
+.analysis-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
 .results-head .meta {
   margin-top: 0.5rem;
 }
