@@ -271,8 +271,10 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     'Proverite da li aplikacija može da upisuje fajlove koji ostaju sačuvani između postavljanja.',
   'compat.disk.met': 'Potrebno je oko {needed} MB od {limit} MB prostora na disku.',
   'compat.disk.unmet': 'Potrebno je oko {needed} MB, više od dostupnih {limit} MB.',
-  'compat.files.met': '{count} fajlova staje u ograničenje od {limit}.',
-  'compat.files.unmet': '{count} fajlova premašuje ograničenje od {limit}.',
+  'compat.files.met':
+    '{count, plural, one {# fajl staje} few {# fajla staju} other {# fajlova staje}} u ograničenje od {limit}.',
+  'compat.files.unmet':
+    '{count, plural, one {# fajl premašuje} few {# fajla premašuju} other {# fajlova premašuje}} ograničenje od {limit}.',
   'compat.extensions.met': 'Sve potrebne PHP ekstenzije ({count}) su dostupne.',
   'compat.extensions.unmet': 'Nedostaju PHP ekstenzije: {names}.',
   'compat.extensions.verify': 'Proverite da li su uključene ove PHP ekstenzije: {names}.',

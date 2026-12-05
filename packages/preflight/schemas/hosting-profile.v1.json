@@ -59,7 +59,7 @@
                 "pattern": "^\\d+(\\.\\d+){0,2}$"
               },
               "maxItems": 50,
-              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when the versions are not stated; a project's version constraint is then reported as something to verify."
             }
           },
           "required": ["supported"],
@@ -78,7 +78,7 @@
                 "pattern": "^\\d+(\\.\\d+){0,2}$"
               },
               "maxItems": 50,
-              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when the versions are not stated; a project's version constraint is then reported as something to verify."
             },
             "extensions": {
               "type": "array",
@@ -106,7 +106,7 @@
                 "pattern": "^\\d+(\\.\\d+){0,2}$"
               },
               "maxItems": 50,
-              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when the versions are not stated; a project's version constraint is then reported as something to verify."
             }
           },
           "required": ["supported"],
@@ -125,7 +125,7 @@
                 "pattern": "^\\d+(\\.\\d+){0,2}$"
               },
               "maxItems": 50,
-              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when the versions are not stated; a project's version constraint is then reported as something to verify."
             }
           },
           "required": ["supported"],
@@ -144,7 +144,7 @@
                 "pattern": "^\\d+(\\.\\d+){0,2}$"
               },
               "maxItems": 50,
-              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when the versions are not stated; a project's version constraint is then reported as something to verify."
             }
           },
           "required": ["supported"],
@@ -163,7 +163,7 @@
                 "pattern": "^\\d+(\\.\\d+){0,2}$"
               },
               "maxItems": 50,
-              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when any version can be installed."
+              "description": "Version lines offered, e.g. [\"8.2\", \"8.3\"] or [\"20\", \"22\"]. Omit when the versions are not stated; a project's version constraint is then reported as something to verify."
             }
           },
           "required": ["supported"],

@@ -271,8 +271,10 @@ const core = {
     'Confirm that the application can write files that persist between deployments.',
   'compat.disk.met': 'Needs about {needed} MB of the {limit} MB disk quota.',
   'compat.disk.unmet': 'Needs about {needed} MB, more than the {limit} MB quota.',
-  'compat.files.met': '{count} files fit within the limit of {limit}.',
-  'compat.files.unmet': '{count} files exceed the limit of {limit}.',
+  'compat.files.met':
+    '{count, plural, one {# file fits} other {# files fit}} within the limit of {limit}.',
+  'compat.files.unmet':
+    '{count, plural, one {# file exceeds} other {# files exceed}} the limit of {limit}.',
   'compat.extensions.met': 'All {count} required PHP extensions are available.',
   'compat.extensions.unmet': 'Missing PHP extensions: {names}.',
   'compat.extensions.verify': 'Confirm that these PHP extensions are enabled: {names}.',

@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-05
+
+### Fixed
+
+- Use plural forms for file counts in the compatibility messages (Serbian and English).
+- Describe omitted runtime `versions` in hosting profiles as "not stated", which is how the evaluator treats them (a version constraint is reported as something to verify).
+
 ## [1.0.1] - 2026-12-04
 
 ### Changed
@@ -39,6 +46,7 @@ First public release.
 - GitHub Action with annotations, job summary and outputs.
 - Web app with folder, ZIP and build-folder input.
 
-[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/NijeFila/preflight/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/NijeFila/preflight/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/NijeFila/preflight/releases/tag/v1.0.0

@@ -475,8 +475,8 @@ var core = {
   "compat.storage.verify": "Confirm that the application can write files that persist between deployments.",
   "compat.disk.met": "Needs about {needed} MB of the {limit} MB disk quota.",
   "compat.disk.unmet": "Needs about {needed} MB, more than the {limit} MB quota.",
-  "compat.files.met": "{count} files fit within the limit of {limit}.",
-  "compat.files.unmet": "{count} files exceed the limit of {limit}.",
+  "compat.files.met": "{count, plural, one {# file fits} other {# files fit}} within the limit of {limit}.",
+  "compat.files.unmet": "{count, plural, one {# file exceeds} other {# files exceed}} the limit of {limit}.",
   "compat.extensions.met": "All {count} required PHP extensions are available.",
   "compat.extensions.unmet": "Missing PHP extensions: {names}.",
   "compat.extensions.verify": "Confirm that these PHP extensions are enabled: {names}.",
@@ -1236,8 +1236,8 @@ var core2 = {
   "compat.storage.verify": "Proverite da li aplikacija mo\u017Ee da upisuje fajlove koji ostaju sa\u010Duvani izme\u0111u postavljanja.",
   "compat.disk.met": "Potrebno je oko {needed} MB od {limit} MB prostora na disku.",
   "compat.disk.unmet": "Potrebno je oko {needed} MB, vi\u0161e od dostupnih {limit} MB.",
-  "compat.files.met": "{count} fajlova staje u ograni\u010Denje od {limit}.",
-  "compat.files.unmet": "{count} fajlova prema\u0161uje ograni\u010Denje od {limit}.",
+  "compat.files.met": "{count, plural, one {# fajl staje} few {# fajla staju} other {# fajlova staje}} u ograni\u010Denje od {limit}.",
+  "compat.files.unmet": "{count, plural, one {# fajl prema\u0161uje} few {# fajla prema\u0161uju} other {# fajlova prema\u0161uje}} ograni\u010Denje od {limit}.",
   "compat.extensions.met": "Sve potrebne PHP ekstenzije ({count}) su dostupne.",
   "compat.extensions.unmet": "Nedostaju PHP ekstenzije: {names}.",
   "compat.extensions.verify": "Proverite da li su uklju\u010Dene ove PHP ekstenzije: {names}.",
@@ -7070,7 +7070,7 @@ async function analyzeApp(context, root, nestedRoots, monorepoTop) {
 var REPORT_SCHEMA_VERSION = 1;
 
 // ../packages/preflight/dist/version.js
-var VERSION = "1.0.1";
+var VERSION = "1.0.2";
 
 // ../packages/preflight/dist/analyze.js
 async function analyze(source, options = {}) {

@@ -44,7 +44,7 @@ export const SPA_FALLBACK_SUPPORT = [
 
 export interface RuntimeSupport {
   supported: boolean;
-  /** Version lines offered, e.g. `["20", "22"]` or `["8.2", "8.3"]`. Omit when any version can be installed. */
+  /** Version lines offered, e.g. `["20", "22"]` or `["8.2", "8.3"]`. Omit when the versions are not stated; a project's version constraint is then reported as something to verify. */
   versions?: string[];
 }
 
