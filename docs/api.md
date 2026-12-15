@@ -136,7 +136,7 @@ if (plan.blocked) throw new Error(plan.blocked.message);
 const { zip, sha256, manifest } = await buildPackage(source, plan, report, { locale: 'en' });
 ```
 
-`planPackage` lists what would be included and excluded and why, with warnings. It scans the selected output files within the text size limits so credential exclusions do not depend on shortened or ignored report findings. `buildPackage` reads the files, verifies their sizes did not change, and writes a deterministic ZIP. See [cli.md](cli.md#package) for the exclusion rules.
+`planPackage` lists what would be included and excluded and why, with warnings. `include` paths may be relative to the build folder or to the project; the ones that match nothing that can be put back are listed in `plan.unmatched`. `exclude` leaves out project files, such as an earlier package written into the folder. It scans the selected output files within the text size limits so credential exclusions do not depend on shortened or ignored report findings. `buildPackage` reads the files, verifies their sizes did not change, and writes a deterministic ZIP. See [cli.md](cli.md#package) for the exclusion rules.
 
 ## Rendering and languages
 

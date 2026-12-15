@@ -7,7 +7,7 @@ import { explain, relocalize, translate } from '../i18n/messages.js';
 import { Inventory } from '../inventory/inventory.js';
 import { resolveLimits, type Limits } from '../limits.js';
 import type { AppReport, Explanation, Locale, Report } from '../report/types.js';
-import { baseName, extensionOf, joinPath, relativeTo } from '../source/paths.js';
+import { baseName, extensionOf, joinPath, optionPath, relativeTo } from '../source/paths.js';
 import type { ProjectSource } from '../source/source.js';
 import { VERSION } from '../version.js';
 
@@ -24,6 +24,7 @@ export type ExclusionReason =
   | 'editor'
   | 'database-dump'
   | 'development-config'
+  | 'deployment-package'
   | 'symlink';
 
 export interface PlannedFile {
@@ -51,6 +52,8 @@ export interface PackagePlan {
   confidence: 'high' | 'low';
   /** Set when no package can be made; `files` is then empty. */
   blocked: Explanation | null;
+  /** Paths given in `include` that match no file that can be put back. */
+  unmatched: string[];
 }
 
 export interface DeploymentManifest {
@@ -88,6 +91,8 @@ const ALWAYS: readonly [RegExp, ExclusionReason][] = [
 
 const OPTIONAL: readonly [RegExp, ExclusionReason][] = [
   [SOURCE_MAP, 'source-map'],
+  // An earlier package saved into the folder it was made from.
+  [/(^|\/)[^/]+-deploy(\.zip|\.manifest\.json|-manifest\.json)$/i, 'deployment-package'],
   [/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\._[^/]*)$/, 'system-file'],
   [/(\.(bak|backup|old|orig|save|swp|swo|tmp)|~)$/i, 'backup'],
   [/\.log$/i, 'log'],
@@ -140,6 +145,7 @@ function blockedPlan(app: string, root: string, reason: Explanation): PackagePla
     warnings: [],
     confidence: 'low',
     blocked: reason,
+    unmatched: [],
   };
 }
 
@@ -154,7 +160,10 @@ export async function planPackage(
   report: Report,
   options: {
     app?: string;
+    /** Files to put back, relative to the build folder or to the project. */
     include?: readonly string[];
+    /** Files to leave out, relative to the project, such as a package written into the folder. */
+    exclude?: readonly string[];
     limits?: Partial<Limits>;
     signal?: AbortSignal;
   } = {},
@@ -176,7 +185,12 @@ export async function planPackage(
     return blockedPlan(app.root, artifact.path, explain('package.blocked.incomplete'));
 
   const root = artifact.path;
-  const include = new Set(options.include ?? []);
+  const requested = (options.include ?? []).map((path) => {
+    const clean = optionPath(path);
+    return { given: path, path: relativeTo(clean, root) ?? clean };
+  });
+  const include = new Set(requested.map((entry) => entry.path));
+  const exclude = new Set((options.exclude ?? []).map(optionPath));
 
   let files: PlannedFile[] = [];
   const excluded: ExcludedEntry[] = [];
@@ -193,6 +207,10 @@ export async function planPackage(
         continue;
       }
       const probe = entry.kind === 'directory' ? `${path}/` : path;
+      if (exclude.has(full)) {
+        excluded.push({ path, reason: 'deployment-package', optional: false });
+        continue;
+      }
       const always = ALWAYS.find(([pattern]) => pattern.test(probe));
       if (always) {
         excluded.push({ path, reason: always[1], optional: false });
@@ -314,7 +332,16 @@ export async function planPackage(
     warnings,
     confidence: conventional ? 'high' : 'low',
     blocked: null,
+    unmatched: requested
+      .filter((entry) => !files.some((file) => file.path === entry.path))
+      .map((entry) => entry.given),
   };
+}
+
+/** The default file name of an application's package, such as `site-deploy.zip`. */
+export function packageName(report: Report, app: string): string {
+  const name = report.apps.find((a) => a.root === app)?.name ?? report.source.name;
+  return `${name.replace(/[^A-Za-z0-9._-]+/g, '-')}-deploy.zip`;
 }
 
 export async function sha256(data: Uint8Array): Promise<string> {
@@ -357,9 +384,7 @@ export async function buildPackage(
   const digest = await sha256(zip);
   const app = report.apps.find((a) => a.root === plan.app);
   const framework = app?.frameworks.find((f) => f.id === app.primary);
-  const name =
-    options.name ??
-    `${(app?.name ?? report.source.name).replace(/[^A-Za-z0-9._-]+/g, '-')}-deploy.zip`;
+  const name = options.name ?? packageName(report, plan.app);
   const manifest: DeploymentManifest = {
     schemaVersion: 1,
     tool: { name: 'preflight', version: VERSION },

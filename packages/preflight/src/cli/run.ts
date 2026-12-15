@@ -1,5 +1,5 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { relative, resolve, isAbsolute, sep } from 'node:path';
+import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../analyze.js';
 import { BUILTIN_PROFILES } from '../compat/builtin.js';
@@ -11,13 +11,21 @@ import {
   type HostingProfile,
 } from '../compat/profile.js';
 import { isPreflightError, PreflightError } from '../errors.js';
-import { isLocale } from '../i18n/messages.js';
+import { isLocale, messageIn } from '../i18n/messages.js';
 import { resolveLimits, type Limits } from '../limits.js';
 import { openPath } from '../node/index.js';
-import { buildPackage, planPackage } from '../package/package.js';
-import { generatePrompt, PROMPT_TEMPLATES, type PromptTemplateId } from '../prompts/prompts.js';
+import { buildPackage, packageName, planPackage } from '../package/package.js';
+import {
+  generatePrompt,
+  promptTemplates,
+  PROMPT_TEMPLATES,
+  type PromptTemplateId,
+} from '../prompts/prompts.js';
 import { renderHtml, renderMarkdown } from '../report/render.js';
 import type { Locale, Report, Severity, Verdict } from '../report/types.js';
+import { optionPath } from '../source/paths.js';
+
+export { optionPath };
 import { VERSION } from '../version.js';
 import { colors, plain, renderText } from './text.js';
 
@@ -76,6 +84,7 @@ package:
 
 prompt:
   --template <id>         ${PROMPT_TEMPLATES.join(', ')}
+  --output <file>         Write the instructions to a file instead of standard output
 
 Exit codes: 0 passed, 1 threshold reached, 2 usage or configuration error, 3 analysis error.
 `;
@@ -92,12 +101,34 @@ export interface Config {
   limits?: Partial<Limits>;
 }
 
+/** A failure outside the analysis, such as an output file that cannot be written. */
+class CommandError extends Error {}
+
+function systemReason(error: unknown): string {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === 'ENOENT') return 'its folder does not exist';
+  if (code === 'EACCES' || code === 'EPERM') return 'permission denied';
+  if (code === 'EISDIR') return 'it is a folder';
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function writeOutput(path: string, data: string | Uint8Array): Promise<void> {
+  try {
+    await writeFile(path, data);
+  } catch (error) {
+    throw new CommandError(`Cannot write "${path}": ${systemReason(error)}.`, { cause: error });
+  }
+}
+
+/** A file named in an option or in preflight.json; one that cannot be read is a usage error. */
 async function readJsonFile(path: string, what: string): Promise<unknown> {
   let text: string;
   try {
     text = await readFile(path, 'utf8');
   } catch (error) {
-    throw new PreflightError('input-not-found', `Cannot read ${what} "${path}".`, { cause: error });
+    throw new PreflightError('options-invalid', `Cannot read ${what} "${path}".`, {
+      cause: error,
+    });
   }
   try {
     return JSON.parse(text) as unknown;
@@ -113,13 +144,16 @@ export async function loadConfig(
   projectPath: string,
 ): Promise<Config> {
   const path = explicit ?? resolve(projectPath, 'preflight.json');
-  let value: unknown;
-  try {
-    value = await readJsonFile(path, 'configuration file');
-  } catch (error) {
-    if (!explicit && isPreflightError(error) && error.code === 'input-not-found') return {};
-    throw error;
-  }
+  // A project without preflight.json, or a ZIP file, simply has no configuration.
+  if (
+    !explicit &&
+    !(await stat(path).then(
+      (info) => info.isFile(),
+      () => false,
+    ))
+  )
+    return {};
+  const value = await readJsonFile(path, 'configuration file');
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new PreflightError(
       'options-invalid',
@@ -156,15 +190,50 @@ export async function loadConfig(
   return config;
 }
 
+function outside(folder: string, full: string): boolean {
+  const rel = relative(folder, full);
+  return rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
+}
+
 /** A path from the project's own configuration file may not point outside the project. */
-export function insideProject(projectPath: string, path: string): string {
+export function insideProject(
+  projectPath: string,
+  path: string,
+  message = `The profile in preflight.json must be inside the project: "${path}".`,
+): string {
   const full = resolve(projectPath, path);
-  const rel = relative(projectPath, full);
-  if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel))
-    throw new PreflightError(
-      'options-invalid',
-      `The profile in preflight.json must be inside the project: "${path}".`,
-    );
+  if (outside(projectPath, full)) throw new PreflightError('options-invalid', message);
+  return full;
+}
+
+/** Where a path really leads once links are followed, for a file that may not exist yet. */
+async function realPathOf(path: string): Promise<string> {
+  const rest: string[] = [];
+  let current = path;
+  for (;;) {
+    try {
+      return join(await realpath(current), ...rest);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return path;
+      rest.unshift(basename(current));
+      current = parent;
+    }
+  }
+}
+
+/**
+ * Like `insideProject`, but also follows symbolic links and junctions, so a link inside the
+ * folder cannot lead a read or a write outside it.
+ */
+export async function confineToProject(
+  projectPath: string,
+  path: string,
+  message = `The profile in preflight.json must be inside the project: "${path}".`,
+): Promise<string> {
+  const full = insideProject(projectPath, path, message);
+  if (outside(await realPathOf(projectPath), await realPathOf(full)))
+    throw new PreflightError('options-invalid', message);
   return full;
 }
 
@@ -201,8 +270,8 @@ export function applyIgnores(report: Report, ignore: Config['ignore']): Report {
     ignore.some((rule) => {
       if (rule.id !== id) return false;
       if (rule.path === undefined) return true;
-      const scope = rule.path.replace(/\/+$/, '');
-      return path !== undefined && (path === scope || path.startsWith(`${scope}/`));
+      const scope = optionPath(rule.path);
+      return path !== undefined && (scope === '' || path === scope || path.startsWith(`${scope}/`));
     });
   report.findings = report.findings.filter((finding) => {
     if (ignored(finding.id, undefined)) return false;
@@ -295,11 +364,16 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     return EXIT.usage;
   }
   const { values, positionals } = parsed;
+  const [command, ...rest] = positionals;
   if (values.version) {
+    // `check -v` must not pass a CI job without checking anything.
+    if (command !== undefined) {
+      io.stderr('preflight: -v and --version print the version; use --verbose for more detail.\n');
+      return EXIT.usage;
+    }
     io.stdout(`${VERSION}\n`);
     return EXIT.ok;
   }
-  const [command, ...rest] = positionals;
   if (values.help || !command) {
     io.stdout(HELP);
     return command || values.help ? EXIT.ok : EXIT.usage;
@@ -326,7 +400,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       values.profile
         ? resolve(io.cwd, values.profile)
         : !explicitHosting && config.profile
-          ? insideProject(projectPath, config.profile)
+          ? await confineToProject(projectPath, config.profile)
           : undefined,
     );
     const maxFiles = positiveInteger(values['max-files'], '--max-files');
@@ -343,7 +417,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         await analyze(source, { limits, locale, ...(profile ? { profile } : {}) }),
         config.ignore,
       );
-      const app = values.app ?? config.app;
+      const chosen = values.app ?? config.app;
+      const app = chosen === undefined ? undefined : optionPath(chosen);
       if (app !== undefined && !report.apps.some((a) => a.root === app)) {
         throw new PreflightError(
           'options-invalid',
@@ -362,31 +437,43 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             `--template must be one of: ${PROMPT_TEMPLATES.join(', ')}.`,
           );
         }
-        const prompt = generatePrompt(report, {
-          template: template as PromptTemplateId,
+        const scope = {
           locale,
           ...(app !== undefined ? { app } : {}),
           ...(profile ? { profile } : {}),
-        });
-        io.stdout(prompt.text);
+        };
+        const availability = promptTemplates(report, scope).find((entry) => entry.id === template);
+        if (availability && !availability.available) {
+          io.stderr(`preflight: the ${template} template does not apply: ${availability.reason}\n`);
+          return EXIT.failed;
+        }
+        const prompt = generatePrompt(report, { ...scope, template: template as PromptTemplateId });
+        if (values.output) await writeOutput(resolve(io.cwd, values.output), prompt.text);
+        else io.stdout(prompt.text);
         return EXIT.ok;
       }
-      const plan = await planPackage(source, report, {
+      const options = {
         ...(app !== undefined ? { app } : {}),
         include: values.include ?? [],
         limits,
-      });
+      };
+      let plan = await planPackage(source, report, options);
       if (plan.blocked) {
-        io.stderr(`${plan.blocked.message}\n`);
+        io.stderr(`preflight: ${messageIn(plan.blocked, locale)}\n`);
         return EXIT.failed;
       }
-      const built = await buildPackage(source, plan, report, { locale });
-      const output = resolve(io.cwd, values.output ?? built.manifest.archive.name);
-      await writeFile(output, built.zip);
-      await writeFile(
-        output.replace(/\.zip$/i, '') + '.manifest.json',
-        `${JSON.stringify(built.manifest, null, 2)}\n`,
-      );
+      const output = resolve(io.cwd, values.output ?? packageName(report, plan.app));
+      const manifestPath = `${output.replace(/\.zip$/i, '')}.manifest.json`;
+      // A package written into the folder it is made from must not end up in the next one.
+      const own = [output, manifestPath]
+        .filter((path) => !outside(projectPath, path))
+        .map((path) => relative(projectPath, path).split(sep).join('/'));
+      if (own.length > 0) plan = await planPackage(source, report, { ...options, exclude: own });
+      for (const path of plan.unmatched)
+        io.stderr(`warning: --include ${path} matches no file that can be put back.\n`);
+      const built = await buildPackage(source, plan, report, { locale, name: basename(output) });
+      await writeOutput(output, built.zip);
+      await writeOutput(manifestPath, `${JSON.stringify(built.manifest, null, 2)}\n`);
       io.stdout(
         `${output}\n  ${plan.files.length} files, ${plan.excluded.length} excluded\n  sha256 ${built.sha256}\n`,
       );
@@ -401,6 +488,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
       return error.code === 'options-invalid' || error.code === 'profile-invalid'
         ? EXIT.usage
         : EXIT.error;
+    }
+    if (error instanceof CommandError) {
+      io.stderr(`preflight: ${error.message}\n`);
+      return EXIT.error;
     }
     io.stderr(
       `preflight: unexpected error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
@@ -449,7 +540,7 @@ async function checkCommand(
     default:
       throw new PreflightError('options-invalid', '--format must be text, json, markdown or html.');
   }
-  if (values.output) await writeFile(resolve(io.cwd, values.output), output);
+  if (values.output) await writeOutput(resolve(io.cwd, values.output), output);
   else io.stdout(output);
 
   const reason = thresholdReached(report, failOn, failOnVerdict);

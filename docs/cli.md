@@ -23,7 +23,7 @@ preflight check . --app apps/web --lang sr   # one app of a monorepo, Serbian me
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--target <category>`         | Check against a built-in hosting category: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` or `vps`.                                 |
 | `--profile <file>`            | Check against a [hosting profile](hosting-profiles.md). Use either `--target` or `--profile`.                                                            |
-| `--app <folder>`              | Limit the compatibility check to one application, given as its folder relative to the project.                                                           |
+| `--app <folder>`              | Limit the compatibility check to one application, given as its folder relative to the project (`.` is the top).                                          |
 | `--format <format>`           | `text` (default), `json`, `markdown` or `html`. JSON follows the [report schema](report-schema.md); the HTML file is self-contained and loads nothing.   |
 | `--output <file>`             | Write the report to a file instead of standard output.                                                                                                   |
 | `--fail-on <severity>`        | Exit with 1 when a finding has this severity or a higher one: `critical`, `high` (default), `medium`, `low`, `info` or `none`.                           |
@@ -45,7 +45,9 @@ preflight package . --output site.zip           # finds the build folder of the 
 preflight package dist --include assets/app.js.map
 ```
 
-The archive holds the files of the build folder. Environment files, credentials, version control data and files in which a secret was found are always left out. Source maps, logs, backups, database exports, operating system and editor files are left out by default; `--include <path>` puts one back and can be repeated. `.htaccess`, `_redirects`, `_headers`, `.well-known/`, `CNAME` and `.nojekyll` are kept.
+The archive holds the files of the build folder. Environment files, credentials, version control data and files in which a secret was found are always left out. Source maps, logs, backups, database exports, earlier deployment packages, operating system and editor files are left out by default; `--include <path>` puts one back and can be repeated. The path can be relative to the build folder or to the project, and a path that matches nothing that can be put back is reported as a warning. `.htaccess`, `_redirects`, `_headers`, `.well-known/`, `CNAME` and `.nojekyll` are kept.
+
+When the output is written inside the folder being packaged, as with `preflight package .` for a site without a build step, the archive and its manifest are left out of later packages.
 
 The ZIP is deterministic: the same files give the same bytes and the same SHA-256, whatever the time or machine. The manifest (`<name>.manifest.json`) lists every file with its size and SHA-256, the excluded files with the reason, the archive hash and the warnings. It is written beside the archive, not into it, so it is not published with the site.
 
@@ -58,9 +60,10 @@ Prints instructions for an AI coding assistant, based on the analysis.
 ```sh
 preflight prompt . --template static-build
 preflight prompt . --template fix-compatibility --target static --lang sr
+preflight prompt . --template security-fixes --output fixes.md
 ```
 
-Templates: `static-build`, `static-export`, `fix-compatibility`, `php-deploy`, `runtime-deploy`, `security-fixes` and `ci-workflow`. A template that does not fit the project stops with an explanation. Values taken from the project appear on one line inside code spans and are labelled as data, so text in the repository cannot pose as an instruction. Secret values never appear.
+Templates: `static-build`, `static-export`, `fix-compatibility`, `php-deploy`, `runtime-deploy`, `security-fixes` and `ci-workflow`. A template that does not fit the project stops with exit code 1 and an explanation. `--output <file>` writes the instructions to a file. Values taken from the project appear on one line inside code spans and are labelled as data, so text in the repository cannot pose as an instruction. Secret values never appear.
 
 ### `profiles`
 
@@ -70,14 +73,16 @@ preflight profiles show php              # print one as JSON, a starting point f
 preflight profiles validate host.json    # check a profile file; exit 1 with every problem listed
 ```
 
+`--version` (`-v`) prints the version. It is not combined with a command, so `preflight check -v` is a usage error rather than a check that silently passes; use `--verbose` for more detail.
+
 ## Exit codes
 
-| Code | Meaning                                                                                                                    |
-| ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The analysis ran and no threshold was reached.                                                                             |
-| 1    | A threshold was reached (`check`), or no package could be made (`package`), or a profile is invalid (`profiles validate`). |
-| 2    | Usage or configuration error: unknown option or value, invalid profile or configuration file.                              |
-| 3    | The project could not be analyzed: missing path, unreadable or unsafe archive, or an unexpected error.                     |
+| Code | Meaning                                                                                                                                               |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The analysis ran and no threshold was reached.                                                                                                        |
+| 1    | A threshold was reached (`check`), or no package could be made (`package`), or a profile is invalid (`profiles validate`).                            |
+| 2    | Usage or configuration error: unknown option or value, missing or invalid profile or configuration file.                                              |
+| 3    | The project could not be analyzed (missing path, unreadable or unsafe archive), an output file could not be written, or an unexpected error occurred. |
 
 ## Configuration file
 
@@ -97,11 +102,11 @@ preflight profiles validate host.json    # check a profile file; exit 1 with eve
 
 | Key                                      | Meaning                                                                                                                                |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `target`, `profile`                      | Same as the options. `profile` is a path relative to the project and must stay inside it.                                              |
+| `target`, `profile`                      | Same as the options. `profile` is a path relative to the project and must stay inside it, also when symbolic links are followed.       |
 | `app`, `lang`, `failOn`, `failOnVerdict` | Same as `--app`, `--lang`, `--fail-on` and `--fail-on-verdict`.                                                                        |
 | `ignore`                                 | Findings to drop: a rule `id` from [rules.md](rules.md), optionally scoped to a file or directory with `path`.                         |
 | `limits`                                 | Any of `maxArchiveBytes`, `maxTotalBytes`, `maxFiles`, `maxTextFileBytes`, `maxDepth`, `maxCompressionRatio` (positive whole numbers). |
 
 The file is read as JSON. It is never executed, and nothing else from the project is used to configure Preflight.
 
-A path-scoped ignore drops a grouped finding only when every occurrence is recorded and every location matches an ignore for that rule. Directory paths match their contents, so `staging` or `staging/` matches `staging/index.html`, but not `staging-copy/index.html`. Findings with occurrences beyond the recorded locations are retained; omit `path` to ignore the rule everywhere.
+A path-scoped ignore drops a grouped finding only when every occurrence is recorded and every location matches an ignore for that rule. Directory paths match their contents, so `staging`, `staging/` or `./staging` matches `staging/index.html`, but not `staging-copy/index.html`. Findings with occurrences beyond the recorded locations are retained; omit `path` to ignore the rule everywhere.

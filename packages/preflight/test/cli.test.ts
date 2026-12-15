@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -284,5 +284,111 @@ describe('command line', () => {
     const bad = join(temp, 'bad.json');
     await writeFile(bad, '{"schemaVersion":1}');
     expect((await cli(['profiles', 'validate', bad])).code).toBe(EXIT.failed);
+  });
+});
+
+describe('command line options and errors', () => {
+  it('keeps -v for the version only when no command is given', async () => {
+    const version = await cli(['-v']);
+    expect(version.code).toBe(EXIT.ok);
+    expect(version.stdout).toMatch(/^\d/);
+    const withCommand = await cli(['check', 'static-html', '-v']);
+    expect(withCommand.code).toBe(EXIT.usage);
+    expect(withCommand.stderr).toContain('--verbose');
+  });
+
+  it('accepts . and trailing slashes for --app', async () => {
+    expect((await cli(['check', 'static-html', '--app', '.'])).code).toBe(EXIT.ok);
+    expect(
+      (await cli(['check', 'monorepo', '--app', './apps/web/', '--fail-on', 'none'])).code,
+    ).toBe(EXIT.ok);
+  });
+
+  it('matches ignore paths written with ./ or a trailing slash', () => {
+    const report = {
+      findings: [
+        {
+          id: 'x',
+          severity: 'high',
+          occurrences: 1,
+          locations: [{ path: 'staging/a.html' }],
+        },
+      ],
+      summary: { findings: {}, highestSeverity: 'high' },
+    } as unknown as Report;
+    expect(applyIgnores(report, [{ id: 'x', path: './staging/' }]).findings).toEqual([]);
+  });
+
+  it('treats a missing --config or --profile file as a usage error', async () => {
+    expect((await cli(['check', 'static-html', '--config', 'missing.json'])).code).toBe(EXIT.usage);
+    expect((await cli(['check', 'static-html', '--profile', 'missing.json'])).code).toBe(
+      EXIT.usage,
+    );
+  });
+
+  it('reports an output file that cannot be written without a stack trace', async () => {
+    const result = await cli([
+      'check',
+      'static-html',
+      '--format',
+      'json',
+      '--output',
+      join(temp, 'missing-folder', 'report.json'),
+    ]);
+    expect(result.code).toBe(EXIT.error);
+    expect(result.stderr).toMatch(/^preflight: Cannot write /);
+    expect(result.stderr).not.toContain('    at ');
+  });
+
+  it('writes AI instructions to --output', async () => {
+    const output = join(temp, 'prompt.md');
+    const result = await cli(['prompt', 'laravel', '--template', 'php-deploy', '--output', output]);
+    expect(result).toMatchObject({ code: EXIT.ok, stdout: '' });
+    expect(await readFile(output, 'utf8')).toContain('composer install --no-dev');
+  });
+
+  it('explains why a template does not apply', async () => {
+    const result = await cli(['prompt', 'static-html', '--template', 'runtime-deploy']);
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('runtime-deploy');
+  });
+
+  it('explains a refused package in the chosen language', async () => {
+    const result = await cli(['package', 'nextjs-runtime', '--lang', 'sr']);
+    expect(result.code).toBe(EXIT.failed);
+    expect(result.stderr).toContain('Nema statičke aplikacije');
+  });
+
+  it('puts back a file given with ./ and warns about an --include that matches nothing', async () => {
+    const output = join(temp, 'include.zip');
+    const result = await cli([
+      'package',
+      'build-output',
+      '--output',
+      output,
+      '--include',
+      './assets/index-Dx8f2kL1.js.map',
+      '--include',
+      'assets/missing.map',
+    ]);
+    expect(result.code).toBe(EXIT.ok);
+    const manifest = JSON.parse(await readFile(join(temp, 'include.manifest.json'), 'utf8')) as {
+      files: { path: string }[];
+    };
+    expect(manifest.files.map((f) => f.path)).toContain('assets/index-Dx8f2kL1.js.map');
+    expect(result.stderr).toContain('assets/missing.map');
+  });
+
+  it('leaves earlier deployment packages out of a new one', async () => {
+    const site = join(temp, 'site');
+    await mkdir(site);
+    await cp(join(FIXTURES, 'static-html'), site, { recursive: true });
+    expect((await cli(['package', '.'], site)).code).toBe(EXIT.ok);
+    expect((await cli(['package', '.'], site)).code).toBe(EXIT.ok);
+    const manifest = JSON.parse(
+      await readFile(join(site, 'site-deploy.manifest.json'), 'utf8'),
+    ) as { files: { path: string }[] };
+    expect(manifest.files.map((f) => f.path).filter((path) => path.includes('deploy'))).toEqual([]);
   });
 });

@@ -378,6 +378,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'exclusion.log': 'log fajl',
   'exclusion.dependencies': 'instalirane zavisnosti',
   'exclusion.editor': 'podešavanja editora',
+  'exclusion.deployment-package': 'raniji paket za postavljanje',
   'exclusion.database-dump': 'izvoz baze podataka',
   'exclusion.development-config': 'razvojna konfiguracija',
   'exclusion.symlink': 'simbolička veza ili poseban fajl',

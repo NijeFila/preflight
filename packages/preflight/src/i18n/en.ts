@@ -375,6 +375,7 @@ const core = {
   'exclusion.log': 'log file',
   'exclusion.dependencies': 'installed dependencies',
   'exclusion.editor': 'editor settings',
+  'exclusion.deployment-package': 'earlier deployment package',
   'exclusion.database-dump': 'database export',
   'exclusion.development-config': 'development configuration',
   'exclusion.symlink': 'symbolic link or special file',

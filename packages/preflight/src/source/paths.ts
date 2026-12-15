@@ -35,6 +35,15 @@ export function normalizeEntryPath(raw: string): NormalizedPath {
   return { ok: true, path: segments.join('/'), directory };
 }
 
+/**
+ * A project-relative path as people type it in options and configuration: `./web/`, `web\\` and
+ * `web` are the same folder, and `.` is the top of the project.
+ */
+export function optionPath(raw: string): string {
+  const normalized = normalizeEntryPath(raw.trim());
+  return normalized.ok ? normalized.path : raw.trim() === '.' || raw.trim() === './' ? '' : raw;
+}
+
 export function joinPath(directory: string, name: string): string {
   return directory === '' ? name : `${directory}/${name}`;
 }
