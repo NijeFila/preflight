@@ -4,6 +4,47 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- SARIF 2.1.0 output for code scanning: `check --format sarif`, the action's `sarif-path` input and output, and `renderSarif()` in the engine.
+- Detection of React Router (framework mode), Remix, Docusaurus, VitePress and Ruby on Rails, with their build output, server needs and services. Rails projects also get their background job gems, Action Cable, Active Storage and `.ruby-version` read.
+- `prompt --output <file>`.
+- Deployment packages warn about files left out because of a possible credential and about text files too large to check, and leave out earlier packages saved into the folder.
+- `planPackage()` accepts `exclude` and lists `include` paths that matched nothing in `unmatched`.
+- A folder that cannot be opened is reported as a limitation (`unreadable-directory`) and the analysis continues.
+
+### Changed
+
+- The action's `fail-on`, `fail-on-verdict` and `language` inputs no longer have defaults of their own, so `preflight.json` can set them; without either, the defaults stay `high`, `incompatible` and `en`.
+- Action annotations are capped at 10 per level, the limit GitHub shows for a step, and the reason the step fails comes first.
+- `-v` and `--version` work only without a command, so `preflight check -v` is a usage error instead of a check that passes without running.
+- `prompt` exits with 1 and an explanation when the template does not apply to the project.
+- A missing `--config` or `--profile` file exits with 2; an output file that cannot be written exits with 3 and a short message.
+- Google API keys, as used for Maps and Firebase in web pages, are reported as browser keys to restrict (`secret.browser-key`) rather than as leaked secrets.
+- Files with only a heuristic secret match can be put back into a package with `include`; confirmed credentials still cannot. A package whose `index.html` would be left out is refused.
+- `.envrc`, `.dev.vars`, `.git-credentials`, `.pgpass`, `.my.cnf`, `.aws/`, `.ssh/`, `.gnupg/` and PKCS #12 bundles are always left out of packages.
+- The GitHub Pages deployment runs for release tags only, not when the `v1` tag moves.
+
+### Fixed
+
+- Detection: applications next to a nested folder (such as Firebase functions) are no longer treated as a monorepo or given a sibling's lockfile and Node.js version; pnpm workspaces without a top `package.json` are recognized; workspace members use the workspace's `engines.node`; `.devcontainer` and `.github` are not applications.
+- Frameworks: Vite projects without a UI framework are built; Nuxt `routeRules` with `ssr: false` and `-static` presets are read correctly; Angular with server-side rendering is not reported as Express, library projects are skipped and `outputPath.browser` is honoured; server frameworks used only in development or in test and mock folders do not make an app a server; SvelteKit `adapter-node` `out` is read; an explicit hash router wins over `useLocation`.
+- Next.js: route handlers exported as `export { handler as POST }` or `export const { GET, POST } = handlers`, GET handlers that read the request under another name, and Server Actions outside `app/` are found.
+- PHP code in `public/` is read; Flask and FastAPI start commands use the app variable, an app factory or `wsgi.py`/`asgi.py`; `install_requires` with extras, TOML multi-line strings, Cargo dotted keys and Compose images such as `bitnami/postgresql` or pinned digests are read.
+- Secret scanning: fewer false alarms (PEM headers without a key, AWS's documented example key, translations and validation rules taken for passwords, files mistaken for minified bundles) and fewer misses (names such as `JWT_SECRET` and `adminPassword`, connection strings with an empty user or a driver suffix, UTF-16 files). Files with many matches are scanned in milliseconds instead of minutes.
+- Built pages: no broken-reference reports for references into skipped folders or with a project site's base path; `srcset` is read as browsers read it; query strings are not shown; SVG titles do not count as the page title; error pages may be `noindex`.
+- Compatibility: a hosting profile without long-running processes makes a server application incompatible; an unknown runtime, an unstated `buildOnServer` or an unlisted external database no longer give wrong verdicts; `>3.8` ranges for Python and Composer include the 3.8 line.
+- Profiles: keys named like object built-ins are reported as unknown, text limits count characters as the schema does, and the schema allows `x-` keys in nested objects.
+- Advisor: answers are pruned in question order, unanswered questions count as "I don't know", and an unknown back end gives a tentative recommendation.
+- AI instructions quote every project value and use the prompt's language throughout; Markdown reports keep project text from adding headings or splitting tables.
+- Messages: `#` in argument values, Serbian totals for 21, 31, … files, and singular forms for one item.
+- Archives: an archive whose end record hides entries is refused, `./C:/` paths are refused, entries with control characters are skipped and reported, and Unicode-equivalent names count as colliding. Deployment ZIPs are written only with names the reader accepts.
+- Folders: only listed files can be read, names with control characters are skipped, and an archive given as a symbolic link opens.
+- Command line: `--app`, `--include` and ignore paths accept `.`, `./` and trailing slashes; the reason a package is refused is shown in the chosen language; the profile in `preflight.json` cannot reach outside the project through symbolic links.
+- Action: annotations for ZIP inputs no longer point at files that are not in the repository, errors name the input that is wrong, `report-path` cannot be written through a link that leaves the workspace, and failures other than invalid inputs exit with 3.
+- Web app: a package built while another analysis started contains the files of the project it was made for; dropped folders skip the same folders as the analysis and stop at the file limit.
+- Reports show the build command alone for builds without an output folder.
+
 ## [1.0.2] - 2026-12-05
 
 ### Fixed
