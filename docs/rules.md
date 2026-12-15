@@ -49,7 +49,7 @@ Values in ‹angle quotes› are filled in from the project. Severity is the hig
 | `deploy.provider-config`<br>Settings for one specific platform | low | confirmed | ‹files› configure ‹provider›. Redirects, headers and functions defined there are ignored by other hosting. | If you deploy elsewhere, recreate these settings with that host's tools. |
 | `deploy.dependencies-included`<br>Installed dependencies included | low | confirmed | ‹path› contains installed packages. They make the upload much larger and are normally installed on the server or bundled by the build. | Leave node_modules out of the archive or upload. |
 
-### Seo
+### SEO
 
 | Rule | Severity | Certainty | What it means | What to do |
 | --- | --- | --- | --- | --- |

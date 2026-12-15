@@ -55,9 +55,14 @@ export function renderRuleDocs({
     '## Findings',
     '',
   ];
-  const categories = ['security', 'deployment', 'seo', 'project'];
-  for (const category of categories) {
-    lines.push(`### ${category[0].toUpperCase()}${category.slice(1)}`, '');
+  const categories = {
+    security: 'Security',
+    deployment: 'Deployment',
+    seo: 'SEO',
+    project: 'Project',
+  };
+  for (const [category, heading] of Object.entries(categories)) {
+    lines.push(`### ${heading}`, '');
     lines.push(
       '| Rule | Severity | Certainty | What it means | What to do |',
       '| --- | --- | --- | --- | --- |',
