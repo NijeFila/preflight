@@ -254,6 +254,7 @@ function missingInformation(
   files: AppFiles,
   detection: Detection,
   directories: readonly string[],
+  role: AppRole,
 ): ReturnType<typeof explain>[] {
   const missing = manifests.unreadable.map((path) =>
     explain('missing.unreadable-manifest', { path }, [{ kind: 'file', path }]),
@@ -266,7 +267,8 @@ function missingInformation(
     manifests.cargo ??
     manifests.ruby ??
     manifests.dockerfile;
-  if (!hasAnyManifest) {
+  // The top of a monorepo needs no manifest of its own; its applications are analyzed separately.
+  if (!hasAnyManifest && role !== 'workspace') {
     const frontendSources = files.source(['jsx', 'tsx', 'vue', 'svelte', 'ts', 'js']).length;
     if (detection.primary === null && frontendSources > 0)
       missing.push(explain('missing.package-json', { count: frontendSources }));
@@ -402,7 +404,7 @@ export async function analyzeApp(
 
   const missing = [
     ...inspection.missing,
-    ...missingInformation(context, root, manifests, files, detection, directories),
+    ...missingInformation(context, root, manifests, files, detection, directories, role),
   ];
   const container =
     manifests.dockerfile || manifests.compose

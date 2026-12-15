@@ -69,7 +69,7 @@ Values in ‹angle quotes› are filled in from the project. Severity is the hig
 
 ## Framework detection
 
-Confidence comes from the signals that matched: high for two strong signals, or one strong and one supporting; medium for one strong signal or two supporting ones; low for a single supporting signal. When every matched signal is a dependency, confidence is at most medium, because a listed package is not proof that it is used.
+Confidence comes from the signals that matched: high for two strong signals, or one strong and one supporting; medium for one strong signal or two supporting ones; low for a single supporting signal. When every matched signal is a dependency, confidence is at most medium, because a listed package is not proof that it is used. A server framework listed only as a development dependency counts as a supporting signal, and code in test, mock and example folders is not read for signals.
 
 | Id | Name | Role | Strong signals | Supporting signals |
 | --- | --- | --- | --- | --- |

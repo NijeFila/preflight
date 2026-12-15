@@ -146,17 +146,18 @@ const DJANGO_ENGINES: Readonly<Record<string, string>> = {
   oracle: 'oracle',
 };
 
+/** Image names, with any registry or vendor prefix, followed by a tag, a digest or nothing. */
 const COMPOSE_IMAGES: readonly [RegExp, ServiceSpec][] = [
-  [/^(?:.*\/)?(postgres|postgis\/postgis)(:|$)/, ['database', 'postgresql']],
-  [/^(?:.*\/)?mysql(:|$)/, ['database', 'mysql']],
-  [/^(?:.*\/)?mariadb(:|$)/, ['database', 'mariadb']],
-  [/^(?:.*\/)?mongo(:|$)/, ['database', 'mongodb']],
-  [/^(?:.*\/)?(redis|valkey)(:|$)/, ['cache', 'redis']],
-  [/^(?:.*\/)?memcached(:|$)/, ['cache', 'memcached']],
-  [/^(?:.*\/)?rabbitmq(:|$)/, ['queue', 'rabbitmq']],
-  [/^(?:.*\/)?(elasticsearch|opensearch)(:|$)/, ['search', 'elasticsearch']],
-  [/^(?:.*\/)?meilisearch(:|$)/, ['search', 'meilisearch']],
-  [/^(?:.*\/)?minio(:|$)/, ['object-storage', 's3']],
+  [/^(?:.*\/)?(postgres(?:ql)?|postgis)([:@]|$)/, ['database', 'postgresql']],
+  [/^(?:.*\/)?mysql([:@]|$)/, ['database', 'mysql']],
+  [/^(?:.*\/)?mariadb([:@]|$)/, ['database', 'mariadb']],
+  [/^(?:.*\/)?mongo(?:db)?([:@]|$)/, ['database', 'mongodb']],
+  [/^(?:.*\/)?(redis|valkey|redis-stack(?:-server)?)([:@]|$)/, ['cache', 'redis']],
+  [/^(?:.*\/)?memcached([:@]|$)/, ['cache', 'memcached']],
+  [/^(?:.*\/)?rabbitmq([:@]|$)/, ['queue', 'rabbitmq']],
+  [/^(?:.*\/)?(elasticsearch|opensearch)([:@]|$)/, ['search', 'elasticsearch']],
+  [/^(?:.*\/)?meilisearch([:@]|$)/, ['search', 'meilisearch']],
+  [/^(?:.*\/)?minio([:@]|$)/, ['object-storage', 's3']],
 ];
 
 const PHP_DATABASE_CODE: readonly [RegExp, string][] = [

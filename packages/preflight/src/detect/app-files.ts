@@ -29,8 +29,10 @@ export class AppFiles {
       all.push(file.path);
       if (file.size > MAX_SOURCE_FILE_BYTES || /\.min\.[a-z]+$/.test(file.path)) continue;
       const segments = relative.split('/').slice(0, -1);
-      if (segments.some((segment) => NON_SOURCE_SEGMENT.test(segment))) continue;
       const extension = extensionOf(file.path);
+      // PHP in public/ is the site's code, served from the web root, not a published asset.
+      const servedCode = extension === 'php' && segments[0] === 'public';
+      if (!servedCode && segments.some((segment) => NON_SOURCE_SEGMENT.test(segment))) continue;
       const list = this.byExtension.get(extension);
       if (list) list.push(file.path);
       else this.byExtension.set(extension, [file.path]);

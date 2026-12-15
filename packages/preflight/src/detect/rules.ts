@@ -34,6 +34,8 @@ export interface FrameworkRule {
   signals: readonly Signal[];
   /** Frameworks this one builds on; they are not reported separately when this one is found. */
   supersedes?: readonly FrameworkId[];
+  /** Frameworks this one replaces only when one of the given packages is a dependency. */
+  supersedesWith?: { ecosystem: Ecosystem; names: readonly string[]; ids: readonly FrameworkId[] };
   /** Dependency whose declared version is reported as the framework version. */
   version?: { ecosystem: Ecosystem; name: string };
 }
@@ -189,6 +191,12 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     name: 'Angular',
     role: 'frontend',
     signals: [dep('npm', '@angular/core'), file('angular.json'), script(/\bng\s+(build|serve)\b/)],
+    // Angular's server-side rendering runs on an Express server that the project itself contains.
+    supersedesWith: {
+      ecosystem: 'npm',
+      names: ['@angular/ssr', '@nguniversal/express-engine'],
+      ids: ['express', 'node-http'],
+    },
     version: { ecosystem: 'npm', name: '@angular/core' },
   },
   {

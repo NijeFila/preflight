@@ -91,6 +91,15 @@ export function readToml(source: string): TomlDocument {
     const pair = /^("[^"]+"|'[^']+'|[A-Za-z0-9_.-]+)\s*=\s*(.*)$/.exec(line);
     if (!pair?.[1]) continue;
     let value = pair[2] ?? '';
+    // A multi-line string can contain lines that look like table headers; it ends at its quotes.
+    const triple = /^("""|''')/.exec(value)?.[1];
+    if (triple && !value.slice(3).includes(triple)) {
+      while (i + 1 < lines.length) {
+        const next = lines[++i] ?? '';
+        value += `\n${next}`;
+        if (next.includes(triple)) break;
+      }
+    }
     if (value.startsWith('[') && !balanced(value)) {
       while (i + 1 < lines.length && !balanced(value)) value += ` ${(lines[++i] ?? '').trim()}`;
     }
@@ -154,7 +163,8 @@ export function yamlList(source: string, key: string): string[] {
     const inline = (match[1] ?? '').trim();
     if (inline.startsWith('[')) return stringArray(inline).concat(plainFlowItems(inline));
     for (let j = i + 1; j < lines.length; j++) {
-      const item = /^\s+-\s*(.+?)\s*$/.exec(lines[j] ?? '');
+      // Block items may be indented or start at the key's own column.
+      const item = /^\s*-\s+(.+?)\s*$/.exec(lines[j] ?? '');
       if (item?.[1]) items.push(unquote(item[1]) ?? '');
       else if ((lines[j] ?? '').trim() !== '') break;
     }

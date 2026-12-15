@@ -56,11 +56,14 @@ export async function analyze(
     inventory.files.size > 0
       ? await discoverRoots(context)
       : { roots: [], monorepo: null, truncated: false };
+  // Only a real monorepo shares its top's lockfile, Node version and workspace role with the
+  // applications inside it; unrelated folders side by side share nothing.
+  const monorepoTop = discovery.monorepo ? (discovery.roots[0] ?? null) : null;
   const apps: AppReport[] = [];
   for (const root of discovery.roots) {
     throwIfAborted(signal);
     const nested = discovery.roots.filter((other) => other !== root && isWithin(other, root));
-    apps.push(await analyzeApp(context, root, nested, discovery.roots[0] ?? null));
+    apps.push(await analyzeApp(context, root, nested, monorepoTop));
   }
 
   const findings = await collectFindings(context, apps, onProgress);

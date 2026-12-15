@@ -84,9 +84,41 @@ export async function readProcfile(input: InspectorInput): Promise<Map<string, s
   return processes;
 }
 
+/** The import name of a Python file; a package's `__init__.py` is imported as the package. */
 function moduleName(input: InspectorInput, path: string): string {
   const relativePath = relativeTo(path, input.root) ?? path;
-  return relativePath.replace(/\.py$/, '').replaceAll('/', '.');
+  return relativePath
+    .replace(/\.py$/, '')
+    .replace(/(^|\/)__init__$/, '')
+    .replaceAll('/', '.');
+}
+
+/**
+ * How a WSGI or ASGI server finds the application in a module: a module-level variable such as
+ * `api = FastAPI()`, an application factory such as `create_app()`, or a `wsgi.py`/`asgi.py` entry
+ * point at the top of the project, which is where deployments usually start.
+ */
+async function appTarget(
+  input: InspectorInput,
+  python: readonly string[],
+  entry: string,
+  constructor: RegExp,
+  entryPoint: 'wsgi.py' | 'asgi.py',
+): Promise<string> {
+  const top = python.find((path) => path === relative(input, entryPoint));
+  const topText = top ? ((await input.context.readText(top)) ?? '') : '';
+  const exported = /^(app|application)\s*=/m.exec(topText)?.[1];
+  if (top && exported) return `${moduleName(input, top)}:${exported}`;
+
+  const text = (await input.context.readText(entry)) ?? '';
+  const module = moduleName(input, entry);
+  const variable = new RegExp(
+    `^([A-Za-z_]\\w*)\\s*(?::[^=\\n]+)?=\\s*${constructor.source}`,
+    'm',
+  ).exec(text)?.[1];
+  if (variable) return `${module}:${variable}`;
+  const factory = /^def\s+(create_app|make_app|create_application|get_app)\s*\(/m.exec(text)?.[1];
+  return factory ? `"${module}:${factory}()"` : `${module}:app`;
 }
 
 export async function inspectPython(
@@ -127,11 +159,15 @@ export async function inspectPython(
       command = wsgi ? `gunicorn ${prefix}wsgi` : `uvicorn ${prefix}asgi:application`;
     }
   } else if (framework.id === 'flask') {
-    entry = await firstMatch(input, python, /\bFlask\s*\(\s*__name__/);
-    if (!command && entry) command = `gunicorn ${moduleName(input, entry)}:app`;
+    const constructor = /Flask\s*\(\s*__name__/;
+    entry = await firstMatch(input, python, constructor);
+    if (!command && entry)
+      command = `gunicorn ${await appTarget(input, python, entry, constructor, 'wsgi.py')}`;
   } else if (framework.id === 'fastapi') {
-    entry = await firstMatch(input, python, /\bFastAPI\s*\(/);
-    if (!command && entry) command = `uvicorn ${moduleName(input, entry)}:app --host 0.0.0.0`;
+    const constructor = /FastAPI\s*\(/;
+    entry = await firstMatch(input, python, constructor);
+    if (!command && entry)
+      command = `uvicorn ${await appTarget(input, python, entry, constructor, 'asgi.py')} --host 0.0.0.0`;
   }
   const evidence: Evidence[] = entry ? [{ kind: 'file', path: entry }] : framework.evidence;
   setServer(

@@ -14,8 +14,33 @@ import {
   type InspectorInput,
 } from './inspection.js';
 
+const HTTP_METHOD = /\b(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b/g;
 const ROUTE_METHOD =
   /export\s+(?:async\s+)?function\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|export\s+const\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s*=/g;
+/** `export { handler as GET }` (NextAuth) and `export const { GET, POST } = handlers` (Auth.js). */
+const EXPORT_LIST = /export\s*(?:const\s*)?\{([^}]*)\}/g;
+/** The name of a GET handler's first parameter, in function or arrow form. */
+const GET_PARAMETER =
+  /function\s+GET\s*\(\s*([A-Za-z_$][\w$]*)|\bGET\s*=\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)/;
+
+/** HTTP methods a route module exports, however it exports them. */
+function routeMethods(text: string): string[] {
+  const methods = new Set<string>();
+  for (const match of text.matchAll(ROUTE_METHOD)) methods.add(match[1] ?? match[2] ?? '');
+  for (const list of text.matchAll(EXPORT_LIST)) {
+    for (const method of (list[1] ?? '').matchAll(HTTP_METHOD)) methods.add(method[1] ?? '');
+  }
+  return [...methods].filter(Boolean);
+}
+
+/** A GET handler that reads its request, by whatever name it gives the parameter. */
+function readsRequest(text: string): boolean {
+  if (/\brequest\b|\bheaders\(\)|\bcookies\(\)/.test(text)) return true;
+  const match = GET_PARAMETER.exec(text);
+  const name = match?.[1] ?? match?.[2];
+  return name !== undefined && new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\s*[.[]`).test(text);
+}
+
 const USE_SERVER = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use server['"]/;
 const INLINE_USE_SERVER = /\{\s*['"]use server['"]/;
 const DYNAMIC_API = /from\s+['"]next\/headers['"]/;
@@ -70,9 +95,15 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
     const isMiddleware =
       /^(middleware|proxy)\.(js|ts|mjs)$/.test(name) &&
       (parentOf(path) === root || parentOf(path) === relative(input, 'src'));
-    if (!inApp && !inPages && !isMiddleware) continue;
     const textOfFile = await context.readText(path);
     if (textOfFile === null) continue;
+    if (!inApp && !inPages && !isMiddleware) {
+      // Server Actions can live in any module marked 'use server', such as lib/actions.ts, or
+      // inside a component outside app/.
+      if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile))
+        blockers.push({ kind: 'server-action', path });
+      continue;
+    }
 
     if (isMiddleware) {
       blockers.push({ kind: 'middleware', path });
@@ -82,14 +113,10 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
 
     if (inApp) {
       if (/^route\.(js|ts|mjs)$/.test(name)) {
-        const methods = [...textOfFile.matchAll(ROUTE_METHOD)].map((m) => m[1] ?? m[2] ?? '');
-        const writes = methods.filter((m) => m !== 'GET' && m !== 'HEAD');
+        const writes = routeMethods(textOfFile).filter((m) => m !== 'GET' && m !== 'HEAD');
         if (writes.length > 0) {
           blockers.push({ kind: 'route-handler', path, detail: writes.join(', ') });
-        } else if (
-          !FORCE_STATIC.test(textOfFile) &&
-          /\brequest\b|\bheaders\(\)|\bcookies\(\)/.test(textOfFile)
-        ) {
+        } else if (!FORCE_STATIC.test(textOfFile) && readsRequest(textOfFile)) {
           blockers.push({ kind: 'route-handler', path, detail: 'GET (reads the request)' });
         }
         continue;

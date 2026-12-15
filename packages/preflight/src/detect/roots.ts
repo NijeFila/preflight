@@ -24,14 +24,18 @@ const ROOT_MARKERS = new Set([
   'wp-config.php',
   'wp-config-sample.php',
   'deno.json',
+  'pnpm-workspace.yaml',
 ]);
 
 /** Entry pages that make a directory a site root when nothing more specific claims it. */
 const PAGE_MARKERS = new Set(['index.html', 'index.htm', 'index.php']);
 
-/** Directories whose manifests describe tests, examples or generated output, not deployable apps. */
+/**
+ * Directories whose manifests describe tests, examples, development environments or generated
+ * output, not deployable apps.
+ */
 const NON_APP_SEGMENT =
-  /^(test|tests|__tests__|spec|specs|fixtures?|__fixtures__|__mocks__|e2e|cypress|playwright|examples?|samples?|stubs|dist|build|out|\.output|_site|public|storage|tmp|temp)$/i;
+  /^(test|tests|__tests__|spec|specs|fixtures?|__fixtures__|__mocks__|e2e|cypress|playwright|examples?|samples?|stubs|dist|build|out|\.output|_site|public|storage|tmp|temp|\.devcontainer|\.github)$/i;
 
 const MAX_ROOT_DEPTH = 4;
 const MAX_PAGE_ROOT_DEPTH = 3;

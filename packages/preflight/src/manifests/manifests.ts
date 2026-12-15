@@ -324,8 +324,9 @@ async function readPython(
     const text = await context.readText(file);
     if (text !== null) {
       files.push(file);
-      const block = /install_requires\s*=\s*\[([\s\S]*?)\]/.exec(text)?.[1];
-      for (const spec of stringArray(block ? `[${block}]` : undefined)) {
+      const start = /install_requires\s*=\s*\[/.exec(text);
+      const block = start ? bracketBlock(text, start.index + start[0].length - 1) : undefined;
+      for (const spec of stringArray(block)) {
         const parsed = parseRequirement(spec);
         if (parsed) add('pypi', parsed.name, parsed.version, false, file, parsed.extras);
       }
@@ -407,6 +408,24 @@ async function readGoMod(
   facts.go = { file, goVersion };
 }
 
+/** A bracketed list starting at `open`, read with nested brackets and quoted strings. */
+function bracketBlock(text: string, open: number): string | undefined {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = open; i < text.length; i++) {
+    const char = text.charAt(i);
+    if (quote !== null) {
+      if (char === '\\') i++;
+      else if (char === quote) quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'") quote = char;
+    else if (char === '[') depth++;
+    else if (char === ']' && --depth === 0) return text.slice(open, i + 1);
+  }
+  return undefined;
+}
+
 async function readCargo(
   context: AnalysisContext,
   root: string,
@@ -421,16 +440,21 @@ async function readCargo(
     return;
   }
   const toml = readToml(text);
+  const seen = new Set<string>();
   for (const [k, v] of toml.values) {
     for (const [section, dev] of [
       ['dependencies.', false],
       ['workspace.dependencies.', false],
       ['dev-dependencies.', true],
     ] as const) {
-      if (k.startsWith(section)) {
-        const name = k.slice(section.length);
-        if (!name.includes('.')) add('cargo', name, unquote(v) ?? '', dev, file);
-      }
+      if (!k.startsWith(section)) continue;
+      // `axum = "0.8"`, or dotted keys such as `axum.workspace = true` and `axum.version = "0.8"`.
+      const [name = '', property] = k.slice(section.length).split('.');
+      if (seen.has(`${section}${name}`)) continue;
+      seen.add(`${section}${name}`);
+      const version =
+        property === undefined ? unquote(v) : unquote(toml.values.get(`${section}${name}.version`));
+      add('cargo', name, version ?? '', dev, file);
     }
   }
   // `[dependencies.axum]` tables declare a dependency through the header itself.

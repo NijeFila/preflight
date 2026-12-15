@@ -49,7 +49,7 @@ const SPA_ROUTERS = [
   '@solidjs/router',
 ];
 const HISTORY_ROUTING =
-  /createBrowserRouter|<BrowserRouter|createWebHistory\s*\(|mode\s*:\s*['"]history['"]|createRootRoute|useLocation\s*\(|from\s+['"]wouter['"]/;
+  /createBrowserRouter|<BrowserRouter|createWebHistory\s*\(|mode\s*:\s*['"]history['"]|createRootRoute|from\s+['"]wouter['"]/;
 const HASH_ROUTING =
   /createHashRouter|<HashRouter|createWebHashHistory|withHashLocation|useHash\s*:\s*true|from\s+['"]svelte-spa-router['"]/;
 
@@ -77,9 +77,10 @@ export async function inspectSpaRouting(
   const vueRouter = getDependency(input.manifests, 'npm', 'vue-router');
   const legacyVueRouterDefaultsToHash =
     vueRouter !== undefined && /^[\^~]?3\./.test(vueRouter.version) && !history;
-  if (history || (router === '@angular/router' && !hash))
-    inspection.routing.spaFallback = 'required';
-  else if (hash || legacyVueRouterDefaultsToHash) inspection.routing.spaFallback = 'not-required';
+  // A hash router is chosen on purpose; the History API is the default of most routers.
+  if (hash || (legacyVueRouterDefaultsToHash && !history))
+    inspection.routing.spaFallback = 'not-required';
+  else if (history || router === '@angular/router') inspection.routing.spaFallback = 'required';
   else inspection.routing.spaFallback = 'unknown';
 
   if (
@@ -136,46 +137,71 @@ export async function inspectSpa(input: InspectorInput, inspection: Inspection):
 export async function inspectAngular(input: InspectorInput, inspection: Inspection): Promise<void> {
   const workspace = await input.context.readJson(relative(input, 'angular.json'));
   let outputDir = 'dist';
+  let base = 'dist';
   let ssr = false;
   if (typeof workspace === 'object' && workspace !== null) {
     const projects = (workspace as { projects?: Record<string, unknown> }).projects ?? {};
+    type Target = { builder?: string; options?: Record<string, unknown> };
     for (const [name, project] of Object.entries(projects)) {
-      const build = (
-        project as {
-          architect?: { build?: { builder?: string; options?: Record<string, unknown> } };
-        }
-      ).architect?.build;
-      if (!build) continue;
+      const typed = project as {
+        projectType?: string;
+        architect?: { build?: Target };
+        targets?: { build?: Target };
+      };
+      const build = typed.architect?.build ?? typed.targets?.build;
+      // Libraries are built for other projects and published, not deployed.
+      if (!build || typed.projectType === 'library' || /ng-packagr/.test(build.builder ?? ''))
+        continue;
       const options = build.options ?? {};
       const configured = options.outputPath;
-      const base =
+      const paths =
+        typeof configured === 'object' && configured !== null
+          ? (configured as { base?: unknown; browser?: unknown })
+          : {};
+      base =
         typeof configured === 'string'
           ? configured
-          : typeof configured === 'object' &&
-              configured !== null &&
-              typeof (configured as { base?: unknown }).base === 'string'
-            ? (configured as { base: string }).base
+          : typeof paths.base === 'string'
+            ? paths.base
             : `dist/${name}`;
+      const browser = typeof paths.browser === 'string' ? paths.browser : 'browser';
       const applicationBuilder = /:application$/.test(build.builder ?? '');
-      outputDir = applicationBuilder ? `${base}/browser` : base;
+      outputDir = applicationBuilder && browser !== '' ? `${base}/${browser}` : base;
       ssr = options.ssr !== undefined && options.ssr !== false && options.outputMode !== 'static';
       break;
     }
   }
   inspection.build.command = buildScript(input) ?? 'ng build';
-  if (ssr || getDependency(input.manifests, 'npm', '@nguniversal/express-engine')) {
+  if (
+    ssr ||
+    getDependency(input.manifests, 'npm', '@nguniversal/express-engine') ||
+    getDependency(input.manifests, 'npm', '@angular/ssr')
+  ) {
     setServer(inspection, 'persistent', 'likely', 'angular.server.ssr', {}, [
       { kind: 'file', path: relative(input, 'angular.json'), detail: 'ssr' },
     ]);
     inspection.build.required = true;
     inspection.static.status = 'after-changes';
     inspection.static.changes.push(explain('angular.change.static-output'));
-    inspection.server.startCommand = `node ${outputDir.replace(/\/browser$/, '')}/server/server.mjs`;
+    inspection.server.startCommand = `node ${base}/server/server.mjs`;
     return;
   }
   staticBuild(inspection, 'spa.server.none');
   await setOutput(input, inspection, outputDir);
   await inspectSpaRouting(input, inspection);
+}
+
+/** The text with the object literal after `key:` removed, braces matched. */
+function withoutBlock(text: string, key: string): string {
+  const start = new RegExp(`\\b${key}\\s*:\\s*\\{`).exec(text);
+  if (!start) return text;
+  let depth = 0;
+  for (let i = start.index + start[0].length - 1; i < text.length; i++) {
+    if (text[i] === '{') depth++;
+    else if (text[i] === '}' && --depth === 0)
+      return text.slice(0, start.index) + text.slice(i + 1);
+  }
+  return text.slice(0, start.index);
 }
 
 export async function inspectNuxt(input: InspectorInput, inspection: Inspection): Promise<void> {
@@ -184,9 +210,10 @@ export async function inspectNuxt(input: InspectorInput, inspection: Inspection)
   const scripts = input.manifests.npm?.scripts ?? {};
   const nuxtVersion = getDependency(input.manifests, 'npm', 'nuxt')?.version ?? '';
   const legacy = /^[\^~]?2\./.test(nuxtVersion);
-  const spa = /\bssr\s*:\s*false/.test(text);
+  // `routeRules` can turn server rendering off for some routes; only the top-level setting counts.
+  const spa = /\bssr\s*:\s*false/.test(withoutBlock(text, 'routeRules'));
   const staticPreset =
-    /preset\s*:\s*['"](static|github[-_]pages)['"]/.test(text) ||
+    /preset\s*:\s*['"](static|github[-_]pages|[a-z-]+[-_]static)['"]/.test(text) ||
     /\btarget\s*:\s*['"]static['"]/.test(text);
   const buildUsesGenerate = /\bnuxi?\s+generate\b/.test(scripts.build ?? '');
   const serverFiles = input.files.sourceUnder('server', JS_SOURCE_EXTENSIONS);
@@ -289,9 +316,11 @@ export async function inspectSvelteKit(
   }
 
   if (adapter === 'node') {
+    const out =
+      /\bout\s*:\s*(['"])([^'"]+)\1/.exec(text)?.[2]?.replace(/^\.\/|\/$/g, '') ?? 'build';
     setServer(inspection, 'persistent', 'confirmed', 'sveltekit.server.node', {}, evidence);
-    inspection.server.startCommand = 'node build';
-    inspection.build.outputDir = relative(input, 'build');
+    inspection.server.startCommand = `node ${out}`;
+    inspection.build.outputDir = relative(input, out);
   } else {
     const hasServerCode = serverEndpoints.length + serverLoads.length + hooks.length > 0;
     setServer(
@@ -483,6 +512,8 @@ export async function inspectReactRouter(
     return;
   }
 
+  // The server answers every route itself.
+  inspection.routing.spaFallback = 'not-required';
   const scripts = input.manifests.npm?.scripts ?? {};
   const serve = framework === 'react-router' ? 'react-router-serve' : 'remix-serve';
   inspection.server.startCommand =

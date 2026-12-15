@@ -70,6 +70,16 @@ export async function collectRuntimeVersions(
 
   const engines = manifests.npm?.engines.node;
   if (engines && manifests.npm) add('node', engines, manifests.npm.file);
+  // Workspace members usually leave the Node version to the top of the monorepo.
+  if (manifests.npm && monorepoTop !== null && monorepoTop !== manifests.root) {
+    const top = joinPath(monorepoTop, 'package.json');
+    const json = await context.readJson(top);
+    const node =
+      typeof json === 'object' && json !== null
+        ? (json as { engines?: { node?: unknown } }).engines?.node
+        : undefined;
+    if (typeof node === 'string' && node.trim() !== '') add('node', node, top);
+  }
   for (const directory of [manifests.root, monorepoTop]) {
     if (directory === null) continue;
     for (const name of ['.nvmrc', '.node-version']) {

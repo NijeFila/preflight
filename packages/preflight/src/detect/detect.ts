@@ -9,7 +9,7 @@ import type {
   FrameworkId,
   FrameworkRole,
 } from '../report/types.js';
-import { joinPath } from '../source/paths.js';
+import { joinPath, relativeTo } from '../source/paths.js';
 import type { AppFiles } from './app-files.js';
 import {
   EXCLUSIVE_ROLES,
@@ -35,6 +35,10 @@ export interface Detection {
 
 const CONFIDENCE_RANK: Record<Confidence, number> = { high: 3, medium: 2, low: 1 };
 
+/** Code in these folders tests, mocks or demonstrates the application; it is not the application. */
+const NOT_APPLICATION_CODE =
+  /(^|\/)(test|tests|__tests__|spec|specs|e2e|cypress|playwright|mocks?|__mocks__|fixtures?|examples?|stories)\//;
+
 /**
  * Confidence from the matched signals. A framework seen only through dependency declarations is
  * never more than `medium`: packages get installed and forgotten, and a dependency says nothing
@@ -53,6 +57,7 @@ export function confidenceOf(matches: readonly Match[]): Confidence | null {
 
 async function evaluateSignal(
   signal: Signal,
+  rule: FrameworkRule,
   context: AnalysisContext,
   manifests: ManifestFacts,
   files: AppFiles,
@@ -64,8 +69,11 @@ async function evaluateSignal(
         const found = getDependency(manifests, signal.ecosystem, name);
         if (found) {
           const detail = found.version ? `${found.name}@${found.version}` : found.name;
+          // A server framework installed only for development (a mock API, a test server) does
+          // not say that the application runs on it.
+          const devOnlyServer = found.dev && rule.role === 'backend';
           return {
-            strength: signal.strength,
+            strength: devOnlyServer ? 'supporting' : signal.strength,
             fromDependency: true,
             evidence: {
               kind: 'dependency',
@@ -129,6 +137,7 @@ async function evaluateSignal(
     }
     case 'code': {
       for (const path of files.source(signal.extensions)) {
+        if (NOT_APPLICATION_CODE.test(relativeTo(path, root) ?? path)) continue;
         const text = await context.readText(path);
         if (text !== null && signal.pattern.test(text)) {
           return {
@@ -151,7 +160,7 @@ async function evaluateRule(
 ): Promise<DetectedFramework | null> {
   const matches: Match[] = [];
   for (const signal of rule.signals) {
-    const match = await evaluateSignal(signal, context, manifests, files);
+    const match = await evaluateSignal(signal, rule, context, manifests, files);
     if (match) matches.push(match);
   }
   const confidence = confidenceOf(matches);
@@ -184,10 +193,15 @@ export async function detectFrameworks(
   for (const framework of found) {
     const rule = FRAMEWORK_RULES.find((r) => r.id === framework.id);
     for (const id of rule?.supersedes ?? []) superseded.add(id);
+    const conditional = rule?.supersedesWith;
+    if (conditional?.names.some((name) => getDependency(manifests, conditional.ecosystem, name))) {
+      for (const id of conditional.ids) superseded.add(id);
+    }
   }
   const frameworks = found.filter((f) => !superseded.has(f.id));
 
-  if (!frameworks.some((f) => f.role !== 'container' && f.role !== 'build-tool')) {
+  // A page next to a build tool's configuration is the build's input, not a finished site.
+  if (!frameworks.some((f) => f.role !== 'container')) {
     const page = context.inventory.firstFile(files.root, ['index.html', 'index.htm']);
     if (page) {
       frameworks.push({
