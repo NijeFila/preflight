@@ -36,6 +36,9 @@ inputs:
   report-path:
     description: Write the full JSON report to this file, relative to the workspace.
     default: ''
+  sarif-path:
+    description: Write the findings as SARIF to this file, relative to the workspace, for upload to code scanning.
+    default: ''
 
 outputs:
   passed:
@@ -50,6 +53,8 @@ outputs:
     description: Simplest built-in hosting category that fits the first deployable application.
   report-path:
     description: Path of the JSON report, when report-path was set.
+  sarif-path:
+    description: Path of the SARIF file, when sarif-path was set.
 
 runs:
   using: node24

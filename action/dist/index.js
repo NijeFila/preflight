@@ -8613,6 +8613,100 @@ function renderMarkdown(input2, options = {}) {
 `;
 }
 
+// ../packages/preflight/dist/report/sarif.js
+var RULES_URL = "https://github.com/NijeFila/preflight/blob/main/docs/rules.md";
+var LEVEL = {
+  critical: "error",
+  high: "error",
+  medium: "warning",
+  low: "note",
+  info: "note"
+};
+var SECURITY_SEVERITY = {
+  critical: "9.5",
+  high: "8.0",
+  medium: "5.5",
+  low: "3.0",
+  info: "0.0"
+};
+function renderSarif(input2, options = {}) {
+  const report = options.locale && options.locale !== input2.locale ? localizeReport(structuredClone(input2), options.locale) : input2;
+  const root = (options.root ?? "").replace(/\\/g, "/").replace(/^\.\/|\/+$/g, "");
+  const archive = report.source.kind === "archive";
+  const appRoots = new Set(report.apps.map((app) => app.root));
+  const ruleIds = [];
+  const rules = [];
+  const ruleIndex = (finding) => {
+    const known = ruleIds.indexOf(finding.id);
+    if (known !== -1)
+      return known;
+    ruleIds.push(finding.id);
+    const rule = FINDING_RULES[finding.id];
+    const severity = rule?.severity ?? finding.severity;
+    const category = rule?.category ?? finding.category;
+    rules.push({
+      id: finding.id,
+      name: finding.id,
+      shortDescription: { text: finding.title },
+      helpUri: `${RULES_URL}#${category}`,
+      defaultConfiguration: { level: LEVEL[severity] },
+      properties: {
+        tags: [category],
+        precision: (rule?.certainty ?? finding.certainty) === "confirmed" ? "high" : "medium",
+        ...category === "security" ? { "security-severity": SECURITY_SEVERITY[severity] } : {}
+      }
+    });
+    return ruleIds.length - 1;
+  };
+  const repositoryPath = (path) => root === "" ? path : path === "." || path === "" ? root : `${root}/${path}`;
+  const results = [];
+  for (const finding of report.findings) {
+    const index = ruleIndex(finding);
+    const locations = finding.locations.length > 0 ? finding.locations : [{ path: finding.app ?? "." }];
+    for (const location of locations) {
+      const folder = location.path === "." || appRoots.has(location.path);
+      const where = folder ? "" : `${location.path}${location.line ? `:${location.line}` : ""}: `;
+      const message = `${finding.detail} ${finding.fix}`;
+      results.push({
+        ruleId: finding.id,
+        ruleIndex: index,
+        level: LEVEL[finding.severity],
+        message: { text: archive ? `${where}${message}` : message },
+        locations: [
+          {
+            physicalLocation: {
+              artifactLocation: {
+                uri: archive ? root || report.source.name : repositoryPath(location.path || "."),
+                uriBaseId: "%SRCROOT%"
+              },
+              ...location.line && !archive ? { region: { startLine: location.line } } : {}
+            }
+          }
+        ]
+      });
+    }
+  }
+  const sarif = {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "Preflight",
+            version: VERSION,
+            informationUri: "https://github.com/NijeFila/preflight",
+            rules
+          }
+        },
+        results
+      }
+    ]
+  };
+  return `${JSON.stringify(sarif, null, 2)}
+`;
+}
+
 // ../packages/preflight/dist/cli/run.js
 import { readFile, realpath, stat as stat2, writeFile } from "node:fs/promises";
 import { basename as basename2, dirname, isAbsolute as isAbsolute2, join as join2, relative as relative3, resolve as resolve2, sep as sep2 } from "node:path";
@@ -8776,7 +8870,7 @@ Options for check, package and prompt:
   --max-size <mb>         Limit on the total analyzed size in MB (default 300)
 
 check:
-  --format <format>       text (default), json, markdown or html
+  --format <format>       text (default), json, markdown, html or sarif
   --output <file>         Write the report to a file instead of standard output
   --fail-on <severity>    Exit 1 when a finding has this severity or higher:
                           critical, high (default), medium, low, info or none
@@ -9065,6 +9159,12 @@ async function runAction(environment) {
       reportPath,
       `Input "report-path" must point inside the workspace: "${reportPath}".`
     ) : "";
+    const sarifInput = input(env, "sarif-path");
+    const sarifPath = sarifInput ? await confineToProject(
+      workspace,
+      sarifInput,
+      `Input "sarif-path" must point inside the workspace: "${sarifInput}".`
+    ) : "";
     if (annotate)
       for (const line of annotations(report, prefix, failure, isArchive ? prefix : null))
         stdout(`${line}
@@ -9078,6 +9178,10 @@ async function runAction(environment) {
       await writeFile2(writtenReport, `${JSON.stringify(report, null, 2)}
 `);
     }
+    if (sarifPath) {
+      await mkdir(dirname2(sarifPath), { recursive: true });
+      await writeFile2(sarifPath, renderSarif(report, { root: prefix }));
+    }
     const primary = report.apps.find((a) => a.root === (app ?? report.recommendations[0]?.app));
     await setOutputs(env.GITHUB_OUTPUT, {
       passed: String(reason === null),
@@ -9085,7 +9189,8 @@ async function runAction(environment) {
       findings: String(report.findings.length),
       verdict: report.compatibility.find((c) => c.app === (primary?.root ?? c.app))?.verdict ?? "",
       "recommended-category": report.recommendations.find((r) => r.app === primary?.root)?.category ?? "",
-      "report-path": writtenReport
+      "report-path": writtenReport,
+      "sarif-path": sarifPath
     });
     stdout(
       `Preflight: ${report.apps.length} application(s), ${report.findings.length} finding(s).

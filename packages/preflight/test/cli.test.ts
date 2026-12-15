@@ -391,4 +391,17 @@ describe('command line options and errors', () => {
     ) as { files: { path: string }[] };
     expect(manifest.files.map((f) => f.path).filter((path) => path.includes('deploy'))).toEqual([]);
   });
+
+  it('writes SARIF for code scanning', async () => {
+    const result = await cli(['check', 'static-broken', '--format', 'sarif', '--fail-on', 'none']);
+    expect(result.code).toBe(EXIT.ok);
+    const sarif = JSON.parse(result.stdout) as {
+      version: string;
+      runs: {
+        results: { locations: { physicalLocation: { artifactLocation: { uri: string } } }[] }[];
+      }[];
+    };
+    expect(sarif.version).toBe('2.1.0');
+    expect(sarif.runs[0]?.results.length).toBeGreaterThan(0);
+  });
 });

@@ -42,6 +42,7 @@ jobs:
 | `annotations`     | `true`         | Add findings as annotations: `critical` and `high` as errors, `medium` as warnings, `low` and `info` as notices. At most 10 of each, the limit GitHub shows for a step; the most severe come first. |
 | `summary`         | `true`         | Write the report as Markdown to the job summary.                                                                                                                                                    |
 | `report-path`     |                | Write the full JSON report to this file inside the workspace, for example to upload it as an artifact.                                                                                              |
+| `sarif-path`      |                | Write the findings as SARIF to this file inside the workspace, with paths relative to the repository, for [code scanning](#code-scanning).                                                          |
 
 A `preflight.json` in the project folder is read as with the command line ([cli.md](cli.md#configuration-file)); inputs take precedence. The defaults of `fail-on`, `fail-on-verdict` and `language` apply only when neither the workflow nor `preflight.json` sets them.
 
@@ -57,6 +58,30 @@ When `path` is a ZIP archive, annotations are not attached to files, which are n
 | `verdict`              | Compatibility verdict for the first application, when `target` or `profile` is set. |
 | `recommended-category` | Simplest built-in category that fits the first deployable application.              |
 | `report-path`          | Absolute path of the JSON report, when `report-path` is set.                        |
+| `sarif-path`           | Absolute path of the SARIF file, when `sarif-path` is set.                          |
+
+## Code scanning
+
+With `sarif-path`, findings can also be shown as code scanning alerts in the repository's Security tab and on pull requests. Uploading needs the `security-events: write` permission, and the upload step should run even when Preflight fails the job:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+
+steps:
+  - uses: actions/checkout@v7
+    with:
+      persist-credentials: false
+  - uses: NijeFila/preflight@v1
+    with:
+      sarif-path: preflight.sarif
+  - uses: github/codeql-action/upload-sarif@v4
+    if: ${{ !cancelled() }}
+    with:
+      sarif_file: preflight.sarif
+      category: preflight
+```
 
 ## Exit status
 
@@ -65,7 +90,7 @@ The step fails when a threshold is reached (exit code 1), when an input or `pref
 ## Security notes
 
 - Run it on `pull_request`, not `pull_request_target`. The action only reads files, so it needs nothing that `pull_request` does not provide, and `permissions: contents: read` is enough.
-- Project files are never executed, imported or installed. `preflight.json` is read as JSON only, and paths in it cannot leave the project folder. `profile` and `report-path` cannot leave the workspace, also through symbolic links.
+- Project files are never executed, imported or installed. `preflight.json` is read as JSON only, and paths in it cannot leave the project folder. `profile`, `report-path` and `sarif-path` cannot leave the workspace, also through symbolic links.
 - Text from the project (file names, finding details) is escaped before it is written as a workflow command, so a crafted file name cannot start a new command.
 - Detected secrets appear masked in annotations, the summary and the JSON report.
 - The action runs on Node.js 24 from a single bundled file, `action/dist/index.js`, which is built from the sources in this repository. CI rebuilds it and fails when the committed file differs.

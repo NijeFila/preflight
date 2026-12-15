@@ -6,6 +6,7 @@ import {
   isPreflightError,
   PreflightError,
   renderMarkdown,
+  renderSarif,
   type Report,
   type Severity,
 } from '@nijefila/preflight';
@@ -191,6 +192,14 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
           `Input "report-path" must point inside the workspace: "${reportPath}".`,
         )
       : '';
+    const sarifInput = input(env, 'sarif-path');
+    const sarifPath = sarifInput
+      ? await confineToProject(
+          workspace,
+          sarifInput,
+          `Input "sarif-path" must point inside the workspace: "${sarifInput}".`,
+        )
+      : '';
 
     if (annotate)
       for (const line of annotations(report, prefix, failure, isArchive ? prefix : null))
@@ -202,6 +211,10 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
       await mkdir(dirname(writtenReport), { recursive: true });
       await writeFile(writtenReport, `${JSON.stringify(report, null, 2)}\n`);
     }
+    if (sarifPath) {
+      await mkdir(dirname(sarifPath), { recursive: true });
+      await writeFile(sarifPath, renderSarif(report, { root: prefix }));
+    }
 
     const primary = report.apps.find((a) => a.root === (app ?? report.recommendations[0]?.app));
     await setOutputs(env.GITHUB_OUTPUT, {
@@ -212,6 +225,7 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
       'recommended-category':
         report.recommendations.find((r) => r.app === primary?.root)?.category ?? '',
       'report-path': writtenReport,
+      'sarif-path': sarifPath,
     });
 
     stdout(

@@ -22,6 +22,7 @@ import {
   type PromptTemplateId,
 } from '../prompts/prompts.js';
 import { renderHtml, renderMarkdown } from '../report/render.js';
+import { renderSarif } from '../report/sarif.js';
 import type { Locale, Report, Severity, Verdict } from '../report/types.js';
 import { optionPath } from '../source/paths.js';
 
@@ -69,7 +70,7 @@ Options for check, package and prompt:
   --max-size <mb>         Limit on the total analyzed size in MB (default 300)
 
 check:
-  --format <format>       text (default), json, markdown or html
+  --format <format>       text (default), json, markdown, html or sarif
   --output <file>         Write the report to a file instead of standard output
   --fail-on <severity>    Exit 1 when a finding has this severity or higher:
                           critical, high (default), medium, low, info or none
@@ -530,6 +531,9 @@ async function checkCommand(
     case 'html':
       output = renderHtml(report);
       break;
+    case 'sarif':
+      output = renderSarif(report);
+      break;
     case 'text':
       output = renderText(
         report,
@@ -538,7 +542,10 @@ async function checkCommand(
       );
       break;
     default:
-      throw new PreflightError('options-invalid', '--format must be text, json, markdown or html.');
+      throw new PreflightError(
+        'options-invalid',
+        '--format must be text, json, markdown, html or sarif.',
+      );
   }
   if (values.output) await writeOutput(resolve(io.cwd, values.output), output);
   else io.stdout(output);

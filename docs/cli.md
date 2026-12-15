@@ -19,21 +19,21 @@ preflight check . --profile host.json --format json --output report.json
 preflight check . --app apps/web --lang sr   # one app of a monorepo, Serbian messages
 ```
 
-| Option                        | Meaning                                                                                                                                                  |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--target <category>`         | Check against a built-in hosting category: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` or `vps`.                                 |
-| `--profile <file>`            | Check against a [hosting profile](hosting-profiles.md). Use either `--target` or `--profile`.                                                            |
-| `--app <folder>`              | Limit the compatibility check to one application, given as its folder relative to the project (`.` is the top).                                          |
-| `--format <format>`           | `text` (default), `json`, `markdown` or `html`. JSON follows the [report schema](report-schema.md); the HTML file is self-contained and loads nothing.   |
-| `--output <file>`             | Write the report to a file instead of standard output.                                                                                                   |
-| `--fail-on <severity>`        | Exit with 1 when a finding has this severity or a higher one: `critical`, `high` (default), `medium`, `low`, `info` or `none`.                           |
-| `--fail-on-verdict <verdict>` | Exit with 1 when a compatibility result is this bad or worse: `incompatible` (default), `insufficient-information`, `compatible-with-changes` or `none`. |
-| `--lang <en\|sr>`             | Language of all messages. Default `en`.                                                                                                                  |
-| `--verbose`                   | Show passing checks and more finding locations.                                                                                                          |
-| `--no-color`                  | Plain text output. Color is also off when output is not a terminal or `NO_COLOR` is set.                                                                 |
-| `--max-files <n>`             | Stop listing after this many files (default 20,000). Dependency and cache folders do not count.                                                          |
-| `--max-size <mb>`             | Leave out files once the total reaches this size in MB (default 300).                                                                                    |
-| `--config <file>`             | Read options from this file instead of `preflight.json` in the project.                                                                                  |
+| Option                        | Meaning                                                                                                                                                                                                                                            |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--target <category>`         | Check against a built-in hosting category: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` or `vps`.                                                                                                                           |
+| `--profile <file>`            | Check against a [hosting profile](hosting-profiles.md). Use either `--target` or `--profile`.                                                                                                                                                      |
+| `--app <folder>`              | Limit the compatibility check to one application, given as its folder relative to the project (`.` is the top).                                                                                                                                    |
+| `--format <format>`           | `text` (default), `json`, `markdown`, `html` or `sarif`. JSON follows the [report schema](report-schema.md); the HTML file is self-contained and loads nothing. SARIF 2.1.0 is for code scanning tools, with paths relative to the project folder. |
+| `--output <file>`             | Write the report to a file instead of standard output.                                                                                                                                                                                             |
+| `--fail-on <severity>`        | Exit with 1 when a finding has this severity or a higher one: `critical`, `high` (default), `medium`, `low`, `info` or `none`.                                                                                                                     |
+| `--fail-on-verdict <verdict>` | Exit with 1 when a compatibility result is this bad or worse: `incompatible` (default), `insufficient-information`, `compatible-with-changes` or `none`.                                                                                           |
+| `--lang <en\|sr>`             | Language of all messages. Default `en`.                                                                                                                                                                                                            |
+| `--verbose`                   | Show passing checks and more finding locations.                                                                                                                                                                                                    |
+| `--no-color`                  | Plain text output. Color is also off when output is not a terminal or `NO_COLOR` is set.                                                                                                                                                           |
+| `--max-files <n>`             | Stop listing after this many files (default 20,000). Dependency and cache folders do not count.                                                                                                                                                    |
+| `--max-size <mb>`             | Leave out files once the total reaches this size in MB (default 300).                                                                                                                                                                              |
+| `--config <file>`             | Read options from this file instead of `preflight.json` in the project.                                                                                                                                                                            |
 
 ### `package`
 

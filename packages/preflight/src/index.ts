@@ -85,4 +85,5 @@ export {
   type DeploymentManifest,
 } from './package/package.js';
 export { renderHtml, renderMarkdown } from './report/render.js';
+export { renderSarif, type SarifOptions } from './report/sarif.js';
 export { writeZip, type ZipInput } from './archive/zip-writer.js';

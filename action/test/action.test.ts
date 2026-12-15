@@ -256,4 +256,24 @@ describe('GitHub Action on a runner', () => {
     expect(lines[0]).toMatch(/^::error title=Preflight::Failing because/);
     expect(lines.filter((line) => line.startsWith('::error'))).toHaveLength(10);
   });
+
+  it('writes SARIF with paths relative to the repository', async () => {
+    const result = await action({
+      path: 'fixtures/static-broken',
+      'fail-on': 'none',
+      'sarif-path': 'test-results/preflight.sarif',
+    });
+    expect(result.code).toBe(0);
+    expect(result.outputs['sarif-path']).toBe(join(REPO, 'test-results', 'preflight.sarif'));
+    const sarif = JSON.parse(await readFile(result.outputs['sarif-path'] ?? '', 'utf8')) as {
+      runs: {
+        results: { locations: { physicalLocation: { artifactLocation: { uri: string } } }[] }[];
+      }[];
+    };
+    const uris = sarif.runs[0]?.results.map(
+      (r) => r.locations[0]?.physicalLocation.artifactLocation.uri,
+    );
+    expect(uris?.length).toBeGreaterThan(0);
+    for (const uri of uris ?? []) expect(uri).toMatch(/^fixtures\/static-broken(\/|$)/);
+  });
 });

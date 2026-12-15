@@ -59,7 +59,7 @@ jobs:
           fail-on: high
 ```
 
-The action needs no token or secret and sends nothing anywhere. Findings appear as annotations and in the job summary. See [docs/github-action.md](docs/github-action.md).
+The action needs no token or secret and sends nothing anywhere. Findings appear as annotations and in the job summary, and can be written as SARIF for code scanning. See [docs/github-action.md](docs/github-action.md).
 
 ### As a library
 

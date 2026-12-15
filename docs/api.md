@@ -142,6 +142,7 @@ const { zip, sha256, manifest } = await buildPackage(source, plan, report, { loc
 
 - `renderMarkdown(report, { locale, maxFindings })`: Markdown summary, as used for job summaries.
 - `renderHtml(report, { locale })`: self-contained HTML with escaped content and a content security policy that blocks scripts and requests.
+- `renderSarif(report, { locale, root })`: SARIF 2.1.0 for code scanning, one result for each finding location. `root` is the analyzed folder's path in the repository; for a ZIP archive, the archive's path, which the results then point at.
 - `localizeReport(report, locale)`: re-renders every message of a report in place.
 - `translate(locale, key, params)` and `messageIn(explanation, locale)`: single messages.
 
