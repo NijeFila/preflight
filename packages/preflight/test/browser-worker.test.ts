@@ -1,3 +1,4 @@
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it, vi } from 'vitest';
 import { AnalysisClient, serveAnalysisWorker, type AnalysisInput } from '../src/browser/worker.js';
 import { analyze } from '../src/analyze.js';
@@ -106,5 +107,60 @@ describe('analysis worker progress', () => {
     );
     await finished;
     expect([...new Set(phases)]).toEqual(['reading', 'analyzing', 'scanning', 'finishing']);
+  });
+});
+
+/** A file that takes a while to read, as a large file does. */
+class SlowBlob extends Blob {
+  constructor(
+    parts: BlobPart[],
+    private readonly delay: number,
+  ) {
+    super(parts);
+  }
+  override async arrayBuffer(): Promise<ArrayBuffer> {
+    await new Promise((resolve) => setTimeout(resolve, this.delay));
+    return super.arrayBuffer();
+  }
+}
+
+describe('analysis worker', () => {
+  it('packages the project it analyzed even when another analysis starts meanwhile', async () => {
+    let listener: ((event: MessageEvent) => void) | undefined;
+    const waiting = new Map<number, (message: { type: string }) => void>();
+    serveAnalysisWorker({
+      addEventListener(_type, handler) {
+        listener = handler;
+      },
+      postMessage(message: { type: string; id: number }) {
+        if (message.type !== 'progress') waiting.get(message.id)?.(message);
+      },
+    });
+    const send = <T>(data: { id: number; [key: string]: unknown }) =>
+      new Promise<T>((resolve) => {
+        waiting.set(data.id, resolve as (message: { type: string }) => void);
+        listener?.(new MessageEvent('message', { data }));
+      });
+    const page = (text: string) => `<!doctype html><title>${text}</title><p>${text}</p>`;
+    const project = (text: string, delay: number) => ({
+      kind: 'files',
+      selection: {
+        name: 'site',
+        skipped: [],
+        files: ['index.html', 'about.html'].map((path) => ({
+          path,
+          file: new SlowBlob([page(text)], delay),
+        })),
+      },
+    });
+
+    await send({ type: 'analyze', id: 1, input: project('first', 100), options: {} });
+    const [built] = await Promise.all([
+      send<{ type: string; result: { zip: Uint8Array } }>({ type: 'build', id: 2, options: {} }),
+      send({ type: 'analyze', id: 3, input: project('second', 0), options: {} }),
+    ]);
+    expect(built).toMatchObject({ type: 'built' });
+    const contents = Object.values(unzipSync(built.result.zip)).map((data) => strFromU8(data));
+    expect(contents.every((text) => text.includes('first'))).toBe(true);
   });
 });

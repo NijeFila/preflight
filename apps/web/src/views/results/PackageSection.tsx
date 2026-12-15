@@ -31,6 +31,14 @@ export function PackageSection({ app, stem }: { app: AppReport; stem: string }) 
   const [filesOpen, setFilesOpen] = useState(false);
   const [buildFailed, setBuildFailed] = useState(false);
   const hash = useRef<HTMLElement>(null);
+  // A build can finish after the user has moved on to another project; it is not saved then.
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
   const built = cache?.include === include && cache.locale === locale ? cache.result : null;
 
   useEffect(() => {
@@ -71,13 +79,13 @@ export function PackageSection({ app, stem }: { app: AppReport; stem: string }) 
 
   const saveZip = async (): Promise<void> => {
     const result = await ensureBuilt();
-    if (result)
+    if (result && mounted.current)
       download(result.zip as Uint8Array<ArrayBuffer>, `${stem}-deploy.zip`, 'application/zip');
   };
 
   const saveManifest = async (): Promise<void> => {
     const result = await ensureBuilt();
-    if (result)
+    if (result && mounted.current)
       download(
         JSON.stringify(result.manifest, null, 2),
         `${stem}-deploy-manifest.json`,

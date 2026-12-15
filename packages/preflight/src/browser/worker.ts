@@ -62,9 +62,9 @@ const PROGRESS_INTERVAL_MS = 100;
 export function serveAnalysisWorker(
   scope: WorkerScope = globalThis as unknown as WorkerScope,
 ): void {
-  let source: ProjectSource | null = null;
-  let report: Report | null = null;
-  let limits: Partial<Limits> | undefined;
+  // The last analysis, replaced as a whole so a package is always built from one project even
+  // when a new analysis starts while it is being built.
+  let last: { source: ProjectSource; report: Report; limits?: Partial<Limits> } | null = null;
 
   const fail = (id: number, error: unknown): void => {
     const code = isPreflightError(error) ? error.code : 'internal';
@@ -77,7 +77,7 @@ export function serveAnalysisWorker(
     void (async () => {
       try {
         if (request.type === 'analyze') {
-          limits = request.options.limits;
+          const limits = request.options.limits;
           const opened =
             request.input.kind === 'files'
               ? sourceFromFiles(request.input.selection)
@@ -88,7 +88,7 @@ export function serveAnalysisWorker(
                     limits ? { limits } : {},
                   )
                 : sourceFromDirectoryHandle(request.input.handle);
-          let last = 0;
+          let lastSent = 0;
           let lastPhase: Progress['phase'] | undefined;
           const result = await analyze(opened, {
             ...request.options,
@@ -96,22 +96,22 @@ export function serveAnalysisWorker(
               const now = Date.now();
               if (
                 progress.phase === lastPhase &&
-                now - last < PROGRESS_INTERVAL_MS &&
+                now - lastSent < PROGRESS_INTERVAL_MS &&
                 (progress.total === undefined || progress.done < progress.total)
               )
                 return;
-              last = now;
+              lastSent = now;
               lastPhase = progress.phase;
               scope.postMessage({ type: 'progress', id: request.id, progress });
             },
           });
-          source = opened;
-          report = result;
+          last = { source: opened, report: result, ...(limits ? { limits } : {}) };
           scope.postMessage({ type: 'report', id: request.id, report: result });
           return;
         }
-        if (!source || !report)
+        if (!last)
           throw new PreflightError('options-invalid', 'Analyze a project before packaging it.');
+        const { source, report, limits } = last;
         const plan = await planPackage(source, report, {
           ...request.options,
           ...(limits ? { limits } : {}),
