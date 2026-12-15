@@ -55,17 +55,38 @@ function lineStartsOf(text: string): number[] {
   return starts;
 }
 
-function splitSrcset(value: string): string[] {
-  return value
-    .split(',')
-    .map((candidate) => candidate.trim().split(/\s+/)[0] ?? '')
-    .filter((url) => url !== '');
+/**
+ * URLs of a `srcset`, read the way browsers do: a URL runs to the next whitespace (so it may
+ * contain commas, as data: URLs and image CDN paths do), and its descriptors run to the next
+ * comma.
+ */
+export function splitSrcset(value: string): string[] {
+  const urls: string[] = [];
+  let i = 0;
+  while (i < value.length) {
+    while (i < value.length && /[\s,]/.test(value.charAt(i))) i++;
+    const start = i;
+    while (i < value.length && !/\s/.test(value.charAt(i))) i++;
+    const raw = value.slice(start, i);
+    const url = raw.replace(/,+$/, '');
+    if (url !== '') urls.push(url);
+    if (url !== raw) continue;
+    let depth = 0;
+    for (; i < value.length; i++) {
+      const char = value.charAt(i);
+      if (char === '(') depth++;
+      else if (char === ')') depth = Math.max(0, depth - 1);
+      else if (char === ',' && depth === 0) break;
+    }
+  }
+  return urls;
 }
 
 export function readPage(html: string): PageFacts {
   const lines = lineStartsOf(html);
   const facts: PageFacts = {
-    title: /<title[^>]*>\s*[^<\s][^<]*<\/title>/i.test(html),
+    // An SVG can hold its own <title>, which names the graphic, not the page.
+    title: /<title[^>]*>\s*[^<\s][^<]*<\/title>/i.test(html.replace(/<svg\b[\s\S]*?<\/svg>/gi, '')),
     description: false,
     lang: false,
     viewport: false,

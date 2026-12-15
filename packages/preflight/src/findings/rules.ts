@@ -15,6 +15,7 @@ export const FINDING_RULES = {
   'secret.assignment': { category: 'security', severity: 'medium', certainty: 'heuristic' },
   'secret.env-file': { category: 'security', severity: 'critical', certainty: 'confirmed' },
   'secret.public-variable': { category: 'security', severity: 'medium', certainty: 'heuristic' },
+  'secret.browser-key': { category: 'security', severity: 'medium', certainty: 'heuristic' },
   'exposure.vcs-metadata': { category: 'security', severity: 'high', certainty: 'confirmed' },
   'exposure.database-dump': { category: 'security', severity: 'high', certainty: 'confirmed' },
   'exposure.backup-file': { category: 'security', severity: 'high', certainty: 'confirmed' },
@@ -45,7 +46,7 @@ export const FINDING_RULES = {
   'deploy.provider-config': { category: 'deployment', severity: 'low', certainty: 'confirmed' },
   'deploy.dependencies-included': {
     category: 'deployment',
-    severity: 'low',
+    severity: 'medium',
     certainty: 'confirmed',
   },
   'seo.missing-title': { category: 'seo', severity: 'medium', certainty: 'confirmed' },

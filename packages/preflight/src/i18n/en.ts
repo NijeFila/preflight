@@ -334,6 +334,8 @@ const core = {
   'package.blocked.incomplete':
     'The analysis did not include every file (a limit was reached), so a complete package cannot be guaranteed.',
   'package.blocked.too-large': 'The output is larger than the packaging limits.',
+  'package.blocked.index-excluded':
+    '{path} was left out because a credential was found in it, so the package would not work. Remove the credential from the source and build again.',
   'package.warning.not-built-here':
     'Preflight packages the files as they are and does not build anything. Make sure the build is current.',
   'package.warning.inferred-output':
@@ -346,6 +348,10 @@ const core = {
     'The output contains addresses pointing to localhost; requests to them will fail for visitors.',
   'package.warning.dotfiles':
     'These hidden files are included because they may be needed: {files}. Remove them if they are not.',
+  'package.warning.secret-exclusions':
+    '{count, plural, one {One file was} other {# files were}} left out because a credential was found: {files}. The site may not work without {count, plural, one {it} other {them}}. Remove the credential and build again; if a match is a false alarm and marked optional, put the file back.',
+  'package.warning.unscanned':
+    'Too large to check for credentials, so check these by hand: {files}.',
   'package.note.static-only':
     'This package contains static files only and was not built by Preflight.',
   'package.note.server-validation':
@@ -421,6 +427,11 @@ const core = {
     '{name} has a prefix that copies its value into browser code at build time, but the name suggests a secret.',
   'finding.secret.public-variable.fix':
     'Rename it without the public prefix and read it only in server code, or confirm the value is meant to be public.',
+  'finding.secret.browser-key.title': '{kind} in the project',
+  'finding.secret.browser-key.detail':
+    'A {kind} appears {count, plural, one {once} other {# times}}, first in {path}. Keys used in web pages, for example for Maps or Firebase, are public by design and are protected only by their restrictions. Keys for server APIs must stay secret.',
+  'finding.secret.browser-key.fix':
+    'If the key is used in the browser, restrict it to your sites and to the APIs it needs. If it is used on a server, revoke it and load a new one from an environment variable.',
   'finding.exposure.vcs-metadata.title': 'Version control folder in a public folder',
   'finding.exposure.vcs-metadata.detail':
     '{path} would be published. It can expose the whole source history, including credentials that were deleted later.',
@@ -464,7 +475,7 @@ const core = {
     'Replace links with the files they point to before you create the archive.',
   'finding.archive.unreadable-entry.title': 'Archive entries that could not be read',
   'finding.archive.unreadable-entry.detail':
-    '{count, plural, one {One entry is} other {# entries are}} encrypted or use an unsupported compression method, first: {path}. They were not analyzed.',
+    '{count, plural, one {One entry is encrypted or uses an unsupported compression method and was} other {# entries are encrypted or use an unsupported compression method and were}} not analyzed, first: {path}.',
   'finding.archive.unreadable-entry.fix':
     'Create the archive again without a password and with standard ZIP compression.',
   'finding.archive.compression-bomb.title': 'Entry with suspicious compression',

@@ -106,27 +106,56 @@ export const TOKEN_PATTERNS: readonly SecretPattern[] = [
   {
     id: 'sendgrid-key',
     label: 'SendGrid API key',
-    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g,
+    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
     prefix: 'SG.',
     certainty: 'confirmed',
     severity: 'high',
   },
+];
+
+/**
+ * Keys that browser code is meant to contain, such as Google Maps and Firebase keys. They are
+ * protected by restricting where and for which APIs they work, not by secrecy, so they are
+ * reported separately and do not keep files out of deployment packages.
+ */
+export const BROWSER_KEY_PATTERNS: readonly SecretPattern[] = [
   {
     id: 'google-api-key',
     label: 'Google API key',
-    pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g,
+    pattern: /\bAIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,
     prefix: 'AIza',
     certainty: 'heuristic',
     severity: 'medium',
   },
 ];
 
+const BROWSER_KEY_VALUES = BROWSER_KEY_PATTERNS.map(
+  (entry) => new RegExp(`^(?:${entry.pattern.source})$`),
+);
+
+/** True when a whole value is a key meant for browsers, such as a Firebase `apiKey`. */
+export function isBrowserKey(value: string): boolean {
+  return BROWSER_KEY_VALUES.some((pattern) => pattern.test(value));
+}
+
+/** Values in documentation, such as AWS's `AKIAIOSFODNN7EXAMPLE`, are not credentials. */
+export function isDocumentedExample(token: string): boolean {
+  return token.includes('EXAMPLE');
+}
+
+/**
+ * A PEM private key: the BEGIN line (group 1), optional header lines, then the start of a base64
+ * body. Line breaks may be real or written as `\n` inside a string. A BEGIN line on its own, as in
+ * libraries that assemble PEM text, is not a key.
+ */
 export const PRIVATE_KEY =
-  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/g;
+  /(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----)(?:\s|\\[rn])+(?:[A-Za-z-]+: [^\r\n\\]*(?:\s|\\[rn])+)*[A-Za-z0-9+/]{40}/g;
+/** Scheme (group 1), with an optional driver such as `+pymysql`, user (2) and password (3). */
 export const CONNECTION_STRING =
-  /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/([^:\s/@'"`]+):([^@\s'"`]+)@/g;
+  /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)(?:\+[a-z0-9]+)?:\/\/([^:\s/@'"`]*):([^@\s'"`]+)@/g;
+/** A secret-like name (group 1), possibly with a prefix such as `JWT_` or `admin`, and its value (2). */
 export const ASSIGNMENT =
-  /\b(password|passwd|db_pass(?:word)?|secret|secret_key|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)\b["']?\s*[:=]>?\s*["']([^"'\s]{8,})["']/gi;
+  /(?<![A-Za-z0-9_-])([A-Za-z0-9_-]*?(?:password|passwd|db_pass|secret(?:[_-]?access)?(?:[_-]?key)?|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret))\b["']?\s*[:=]>?\s*["']([^"'\s]{8,})["']/gi;
 export const NPMRC_TOKEN = /_authToken\s*=\s*([^\s$][^\s]*)/g;
 
 const PLACEHOLDER =
@@ -141,6 +170,15 @@ export function isPlaceholder(value: string): boolean {
   return false;
 }
 
+/**
+ * True when an assigned value looks like a credential rather than a word or a rule: translations
+ * such as "Passwort" and validation rules such as `required|min:8` are not.
+ */
+export function looksLikeSecretValue(value: string): boolean {
+  if (value.includes('|')) return false;
+  return /\d/.test(value) || /[^\p{L}\p{N}]/u.test(value) || value.length >= 20;
+}
+
 export function mask(prefix: string, matchLength: number): string {
   return `${prefix}${'*'.repeat(Math.min(Math.max(matchLength - prefix.length, 4), 16))}`;
 }
@@ -149,6 +187,28 @@ export function lineOf(text: string, index: number): number {
   let line = 1;
   for (let i = 0; i < index && i < text.length; i++) if (text.charCodeAt(i) === 10) line++;
   return line;
+}
+
+/**
+ * Line numbers for many positions in one text. The line starts are found once, on first use, and
+ * each lookup is a binary search, so a file with many matches is still read in linear time.
+ */
+export function lineLocator(text: string): (index: number) => number {
+  let starts: number[] | null = null;
+  return (index) => {
+    if (starts === null) {
+      starts = [0];
+      for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
+    }
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if ((starts[mid] ?? 0) <= index) low = mid;
+      else high = mid - 1;
+    }
+    return low + 1;
+  };
 }
 
 const SECRET_NAME = /(SECRET|PASSWORD|PASSWD|PRIVATE|TOKEN|API_KEY|APIKEY|ACCESS_KEY|CREDENTIAL)/i;

@@ -337,6 +337,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'package.blocked.incomplete':
     'Analiza nije obuhvatila sve fajlove (dostignuto je neko ograničenje), pa potpun paket ne može da se garantuje.',
   'package.blocked.too-large': 'Izlaz je veći od ograničenja za pakovanje.',
+  'package.blocked.index-excluded':
+    '{path} je izostavljen jer je u njemu pronađen pristupni podatak, pa paket ne bi radio. Uklonite pristupni podatak iz izvornog koda i ponovo pokrenite build.',
   'package.warning.not-built-here':
     'Preflight pakuje fajlove onakve kakvi jesu i ništa ne pravi. Proverite da je build ažuran.',
   'package.warning.inferred-output':
@@ -349,6 +351,10 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     'Izlaz sadrži adrese koje pokazuju na localhost; zahtevi ka njima posetiocima neće uspeti.',
   'package.warning.dotfiles':
     'Ovi skriveni fajlovi su uključeni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.',
+  'package.warning.secret-exclusions':
+    '{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je pronađen pristupni podatak: {files}. Sajt možda neće raditi bez {count, plural, one {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje lažna uzbuna i označeno je kao opciono, vratite fajl.',
+  'package.warning.unscanned':
+    'Ovi fajlovi su preveliki da bi se proverili na pristupne podatke, pa ih proverite ručno: {files}.',
   'package.note.static-only':
     'Ovaj paket sadrži samo statičke fajlove i Preflight ga nije napravio build-om.',
   'package.note.server-validation':
@@ -424,6 +430,11 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     '{name} ima prefiks zbog kog se njena vrednost tokom build-a upisuje u kod za pregledač, a naziv ukazuje na tajnu.',
   'finding.secret.public-variable.fix':
     'Preimenujte je bez javnog prefiksa i čitajte je samo u serverskom kodu, ili potvrdite da vrednost treba da bude javna.',
+  'finding.secret.browser-key.title': '{kind} u projektu',
+  'finding.secret.browser-key.detail':
+    '{kind} se pojavljuje {count, plural, one {# put} few {# puta} other {# puta}}, prvi put u {path}. Ključevi koji se koriste na veb stranicama, na primer za Maps ili Firebase, javni su po zamisli i štite ih samo njihova ograničenja. Ključevi za serverske API-je moraju da ostanu tajni.',
+  'finding.secret.browser-key.fix':
+    'Ako se ključ koristi u pregledaču, ograničite ga na svoje sajtove i na API-je koji su mu potrebni. Ako se koristi na serveru, opozovite ga i učitavajte novi iz promenljive okruženja.',
   'finding.exposure.vcs-metadata.title': 'Folder sistema za kontrolu verzija u javnom folderu',
   'finding.exposure.vcs-metadata.detail':
     '{path} bi bio objavljen. Može da otkrije celu istoriju izvornog koda, uključujući pristupne podatke koji su kasnije obrisani.',

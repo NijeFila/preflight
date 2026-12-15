@@ -5,15 +5,27 @@ import { translate, type MessageKey } from '../i18n/messages.js';
 import type { Progress } from '../inventory/walk.js';
 import { readDotenv } from '../manifests/text.js';
 import type { AppReport, Finding, FindingLocation, Params, Severity } from '../report/types.js';
-import { baseName, extensionOf, isWithin, joinPath, resolveReference } from '../source/paths.js';
+import {
+  baseName,
+  extensionOf,
+  isWithin,
+  joinPath,
+  relativeTo,
+  resolveReference,
+} from '../source/paths.js';
 import { isLocalReference, readPage, readStylesheet, referencePath } from './html.js';
 import { FINDING_RULES, severityRank, type FindingId } from './rules.js';
 import {
   ASSIGNMENT,
+  BROWSER_KEY_PATTERNS,
   CONNECTION_STRING,
+  isBrowserKey,
+  isDocumentedExample,
   isLeakyPublicVariable,
   isPlaceholder,
+  lineLocator,
   lineOf,
+  looksLikeSecretValue,
   mask,
   NPMRC_TOKEN,
   PRIVATE_KEY,
@@ -27,11 +39,16 @@ const LARGE_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_PAGES = 300;
 const TEST_PATH =
   /(^|\/)(test|tests|__tests__|spec|fixtures?|__fixtures__|__mocks__|e2e|examples?)\//i;
-const ENV_FILE = /^\.env(\..+)?$/;
+const ENV_FILE = /^(\.env(\..+)?|\.envrc|\.dev\.vars)$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist|defaults|schema)$/;
 const BACKUP_FILE = /(\.(bak|backup|old|orig|save|swp|swo|tmp)|~)$/i;
 const ARCHIVE_FILE = /\.(zip|tar|tgz|tar\.gz|rar|7z)$/i;
 const DUMP_FILE = /\.(sql|sql\.gz|dump|sqlite3?|db)$/i;
+/** Source maps of scripts and stylesheets, including ES and CommonJS modules. */
+export const SOURCE_MAP = /\.(?:[cm]?js|css)\.map$/i;
+/** Pages that are meant to stay out of search results. */
+const ERROR_PAGE = /(^|\/)(404|500)(\/index)?\.html?$/i;
+const MAX_SHOWN_REFERENCE = 200;
 const DEV_FILES = new Set([
   '.DS_Store',
   'Thumbs.db',
@@ -40,9 +57,19 @@ const DEV_FILES = new Set([
   'docker-compose.override.yml',
 ]);
 
+/**
+ * Findings whose files are left out of deployment packages. Keys meant for browsers and
+ * variables that only look secret by name are reported, but do not remove files.
+ */
+export function excludesFromPackage(id: string): boolean {
+  return id.startsWith('secret.') && id !== 'secret.public-variable' && id !== 'secret.browser-key';
+}
+
 interface Draft {
   id: FindingId;
   app: string | null;
+  /** Keeps findings of one rule apart when they describe different things, such as two providers. */
+  group?: string;
   severity?: Severity;
   certainty?: 'confirmed' | 'heuristic';
   location?: FindingLocation;
@@ -52,17 +79,19 @@ interface Draft {
 class FindingSet {
   private readonly findings = new Map<string, Finding>();
 
-  constructor(private readonly onSecretPath?: (path: string) => void) {}
+  constructor(
+    private readonly onSecretPath?: (path: string, certainty: 'confirmed' | 'heuristic') => void,
+  ) {}
 
   add(draft: Draft): void {
-    if (draft.location && draft.id.startsWith('secret.') && draft.id !== 'secret.public-variable')
-      this.onSecretPath?.(draft.location.path);
     const rule = FINDING_RULES[draft.id];
     const severity = draft.severity ?? rule.severity;
     const certainty = draft.certainty ?? rule.certainty;
+    if (draft.location && excludesFromPackage(draft.id))
+      this.onSecretPath?.(draft.location.path, certainty);
     // Different kinds of token are separate findings, so each is named in its title.
-    const kind = draft.params?.kind ?? '';
-    const key = `${draft.id}|${draft.app ?? ''}|${severity}|${certainty}|${kind}`;
+    const group = draft.group ?? draft.params?.kind ?? '';
+    const key = `${draft.id}|${draft.app ?? ''}|${severity}|${certainty}|${group}`;
     let finding = this.findings.get(key);
     if (!finding) {
       finding = {
@@ -174,10 +203,17 @@ export async function collectFindings(
   return set.list();
 }
 
-/** All files with detected secrets, independent of the report's location limit or filters. */
-export async function collectSecretPaths(context: AnalysisContext): Promise<Set<string>> {
-  const paths = new Set<string>();
-  const set = new FindingSet((path) => paths.add(path));
+/**
+ * All files with detected secrets and how sure the match is, independent of the report's location
+ * limit or filters. A confirmed match in a file outweighs heuristic ones.
+ */
+export async function collectSecretPaths(
+  context: AnalysisContext,
+): Promise<Map<string, 'confirmed' | 'heuristic'>> {
+  const paths = new Map<string, 'confirmed' | 'heuristic'>();
+  const set = new FindingSet((path, certainty) => {
+    if (paths.get(path) !== 'confirmed') paths.set(path, certainty);
+  });
   await scanFiles(context, { apps: [], publicRoots: [], staticOutputs: [] }, set);
   return paths;
 }
@@ -193,30 +229,31 @@ async function scanFiles(
   );
   let done = 0;
   for (const file of files) {
-    if (done % 100 === 0) {
-      throwIfAborted(context.signal);
-      onProgress?.({ phase: 'scanning', done, total: files.length });
-    }
+    throwIfAborted(context.signal);
+    if (done % 100 === 0) onProgress?.({ phase: 'scanning', done, total: files.length });
     done++;
     const text = await context.readText(file.path);
     if (text === null) continue;
     const app = appOf(scope.apps, file.path);
-    const inTests = TEST_PATH.test(file.path);
     const exposed = isPublic(scope, file.path);
+    // Test and example code often holds sample credentials; in a public folder it is still served.
+    const lowered = TEST_PATH.test(file.path) && !exposed;
     const name = baseName(file.path);
+    const lineAt = lineLocator(text);
 
     for (const match of text.matchAll(PRIVATE_KEY)) {
       set.add({
         id: 'secret.private-key',
         app,
-        ...(inTests ? { severity: 'medium', certainty: 'heuristic' } : {}),
-        location: { path: file.path, line: lineOf(text, match.index), redacted: match[0] },
+        ...(lowered ? { severity: 'medium', certainty: 'heuristic' } : {}),
+        location: { path: file.path, line: lineAt(match.index), redacted: match[1] ?? '' },
       });
     }
 
     for (const pattern of TOKEN_PATTERNS) {
       for (const match of text.matchAll(pattern.pattern)) {
-        const severity: Severity = inTests
+        if (isDocumentedExample(match[0])) continue;
+        const severity: Severity = lowered
           ? 'low'
           : exposed && pattern.severity !== 'low'
             ? 'critical'
@@ -225,11 +262,27 @@ async function scanFiles(
           id: 'secret.token',
           app,
           severity,
-          certainty: inTests ? 'heuristic' : pattern.certainty,
+          certainty: lowered ? 'heuristic' : pattern.certainty,
           params: { kind: pattern.label },
           location: {
             path: file.path,
-            line: lineOf(text, match.index),
+            line: lineAt(match.index),
+            redacted: mask(pattern.prefix, match[0].length),
+          },
+        });
+      }
+    }
+
+    for (const pattern of BROWSER_KEY_PATTERNS) {
+      for (const match of text.matchAll(pattern.pattern)) {
+        set.add({
+          id: 'secret.browser-key',
+          app,
+          ...(lowered ? { severity: 'low' } : {}),
+          params: { kind: pattern.label },
+          location: {
+            path: file.path,
+            line: lineAt(match.index),
             redacted: mask(pattern.prefix, match[0].length),
           },
         });
@@ -242,10 +295,10 @@ async function scanFiles(
       set.add({
         id: 'secret.connection-string',
         app,
-        ...(inTests ? { severity: 'low', certainty: 'heuristic' } : {}),
+        ...(lowered ? { severity: 'low', certainty: 'heuristic' } : {}),
         location: {
           path: file.path,
-          line: lineOf(text, match.index),
+          line: lineAt(match.index),
           redacted: `${match[1] ?? ''}://****:****@`,
         },
       });
@@ -260,29 +313,31 @@ async function scanFiles(
           params: { kind: 'npm registry token' },
           location: {
             path: file.path,
-            line: lineOf(text, match.index),
+            line: lineAt(match.index),
             redacted: '_authToken=****',
           },
         });
       }
     }
 
+    // Hashed bundle names such as `index-Dx8f2kL1.js` contain digits; `db-connection.js` does not.
     const minified =
-      /\.min\.|[.-][A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) ||
+      /\.min\.|[.-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) ||
       (text.length > 5000 && !text.slice(0, 5000).includes('\n'));
     const isEnvFile = ENV_FILE.test(name);
     if (!minified && !isEnvFile && !/\.(md|txt|html?)$/i.test(name)) {
       for (const match of text.matchAll(ASSIGNMENT)) {
         const value = match[2] ?? '';
         if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value)) continue;
+        if (!looksLikeSecretValue(value) || isBrowserKey(value)) continue;
         set.add({
           id: 'secret.assignment',
           app,
-          ...(inTests ? { severity: 'low' } : {}),
+          ...(lowered ? { severity: 'low' } : {}),
           params: { name: (match[1] ?? '').toLowerCase() },
           location: {
             path: file.path,
-            line: lineOf(text, match.index),
+            line: lineAt(match.index),
             redacted: `${match[1] ?? ''} = "****"`,
           },
         });
@@ -323,14 +378,14 @@ function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): v
     }
     if (skipped.reason === 'dependencies' && baseName(skipped.path) === 'node_modules') {
       if (isPublic(scope, skipped.path))
+        set.add({ id: 'deploy.dependencies-included', app, location: { path: skipped.path } });
+      else if (context.source.kind === 'archive')
         set.add({
           id: 'deploy.dependencies-included',
           app,
-          severity: 'medium',
+          severity: 'low',
           location: { path: skipped.path },
         });
-      else if (context.source.kind === 'archive')
-        set.add({ id: 'deploy.dependencies-included', app, location: { path: skipped.path } });
     }
   }
 
@@ -340,7 +395,9 @@ function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): v
     const app = appOf(scope.apps, file.path);
     const location = { path: file.path };
     if (exposed) {
-      if (DUMP_FILE.test(name)) set.add({ id: 'exposure.database-dump', app, location });
+      if (DEV_FILES.has(name) || name.startsWith('._'))
+        set.add({ id: 'exposure.dev-files', app, location });
+      else if (DUMP_FILE.test(name)) set.add({ id: 'exposure.database-dump', app, location });
       else if (BACKUP_FILE.test(name)) set.add({ id: 'exposure.backup-file', app, location });
       else if (ARCHIVE_FILE.test(name))
         set.add({
@@ -351,10 +408,7 @@ function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): v
           location,
         });
       else if (/\.log$/i.test(name)) set.add({ id: 'exposure.log-file', app, location });
-      else if (/\.(js|css)\.map$/i.test(name))
-        set.add({ id: 'exposure.source-map', app, location });
-      else if (DEV_FILES.has(name) || name.startsWith('._'))
-        set.add({ id: 'exposure.dev-files', app, location });
+      else if (SOURCE_MAP.test(name)) set.add({ id: 'exposure.source-map', app, location });
     } else if (
       DUMP_FILE.test(name) &&
       !TEST_PATH.test(file.path) &&
@@ -506,6 +560,7 @@ async function checkConfiguration(
       set.add({
         id: 'deploy.provider-config',
         app: app.root,
+        group: provider.provider,
         params: {
           provider: provider.provider,
           files: provider.evidence.map((e) => e.detail ?? e.path).join(', '),
@@ -610,29 +665,38 @@ async function checkStaticOutputs(
       viewport: [],
     };
 
+    const exists = (target: string): boolean =>
+      context.inventory.hasFile(target) ||
+      context.inventory.hasFile(joinPath(target, 'index.html')) ||
+      context.inventory.hasDirectory(target) ||
+      // The walk does not list skipped folders such as vendor/, so their files cannot be checked.
+      context.inventory.skipped.some((skipped) => isWithin(target, skipped.path));
+
     const checkReference = (from: string, value: string, line: number): void => {
       if (!isLocalReference(value)) return;
-      const target = resolveReference(from, referencePath(value), root);
-      if (target === null || target === '') return;
-      if (
-        context.inventory.hasFile(target) ||
-        context.inventory.hasFile(joinPath(target, 'index.html'))
-      )
-        return;
-      if (context.inventory.hasDirectory(target)) return;
+      const path = referencePath(value);
+      const target = resolveReference(from, path, root);
+      if (target === null || target === '' || exists(target)) return;
+      // Sites served from a sub-folder (`base: '/my-app/'`) refer to their files with that prefix.
+      const inRoot = relativeTo(target, root);
+      if (path.startsWith('/') && inRoot !== null && inRoot.includes('/')) {
+        if (exists(joinPath(root, inRoot.slice(inRoot.indexOf('/') + 1)))) return;
+      }
+      // Query strings can carry tokens; only the path is shown.
+      const shown = path.slice(0, MAX_SHOWN_REFERENCE);
       const caseVariant = lowerIndex.get(target.toLowerCase());
       if (caseVariant) {
         set.add({
           id: 'deploy.case-mismatch',
           app: app.root,
-          params: { reference: value, actual: caseVariant },
+          params: { reference: shown, actual: caseVariant },
           location: { path: from, line },
         });
-      } else if (isWithin(target, root)) {
+      } else if (isWithin(target, root) && context.inventory.complete) {
         set.add({
           id: 'deploy.broken-reference',
           app: app.root,
-          params: { reference: value },
+          params: { reference: shown },
           location: { path: from, line },
         });
       }
@@ -649,7 +713,7 @@ async function checkStaticOutputs(
         if (!facts.lang) missing.lang.push(page.path);
         if (!facts.viewport) missing.viewport.push(page.path);
       }
-      if (facts.noindex)
+      if (facts.noindex && !ERROR_PAGE.test(page.path))
         set.add({ id: 'seo.noindex', app: app.root, location: { path: page.path } });
       for (const insecure of facts.insecure.slice(0, 5)) {
         set.add({

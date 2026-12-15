@@ -2,12 +2,12 @@ import { writeZip } from '../archive/zip-writer.js';
 import { isDeployable } from '../compat/evaluate.js';
 import { AnalysisContext } from '../context.js';
 import { PreflightError, throwIfAborted } from '../errors.js';
-import { collectSecretPaths } from '../findings/collect.js';
+import { collectSecretPaths, excludesFromPackage, SOURCE_MAP } from '../findings/collect.js';
 import { explain, relocalize, translate } from '../i18n/messages.js';
 import { Inventory } from '../inventory/inventory.js';
 import { resolveLimits, type Limits } from '../limits.js';
 import type { AppReport, Explanation, Locale, Report } from '../report/types.js';
-import { baseName, joinPath, relativeTo } from '../source/paths.js';
+import { baseName, extensionOf, joinPath, relativeTo } from '../source/paths.js';
 import type { ProjectSource } from '../source/source.js';
 import { VERSION } from '../version.js';
 
@@ -76,24 +76,49 @@ export interface BuiltPackage {
 
 const ALWAYS: readonly [RegExp, ExclusionReason][] = [
   [/(^|\/)\.(git|svn|hg|bzr)(\/|$)/, 'version-control'],
-  [/(^|\/)\.env(\.[^/]*)?$/, 'environment-file'],
-  [/(^|\/)(id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|\.npmrc|\.pypirc|\.netrc|\.htpasswd)$/, 'credential'],
+  [/(^|\/)(\.env(\.[^/]*)?|\.envrc|\.dev\.vars)$/, 'environment-file'],
+  [
+    /(^|\/)(id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|\.npmrc|\.pypirc|\.netrc|\.htpasswd|\.git-credentials|\.pgpass|\.my\.cnf)$/,
+    'credential',
+  ],
+  [/(^|\/)\.(aws|ssh|gnupg)(\/|$)/, 'credential'],
+  // PKCS #12 bundles normally hold a private key together with its certificate.
+  [/\.(p12|pfx)$/i, 'credential'],
 ];
 
 const OPTIONAL: readonly [RegExp, ExclusionReason][] = [
-  [/\.(js|mjs|css)\.map$/i, 'source-map'],
+  [SOURCE_MAP, 'source-map'],
   [/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\._[^/]*)$/, 'system-file'],
   [/(\.(bak|backup|old|orig|save|swp|swo|tmp)|~)$/i, 'backup'],
   [/\.log$/i, 'log'],
   [/(^|\/)node_modules(\/|$)/, 'dependencies'],
   [/(^|\/)\.(vscode|idea)(\/|$)/, 'editor'],
   [/\.(sql|sql\.gz|dump)$/i, 'database-dump'],
-  [/\.(pem|key|p12|pfx)$/i, 'credential'],
+  [/\.(pem|key)$/i, 'credential'],
   [
     /(^|\/)(\.gitignore|\.gitattributes|\.editorconfig|\.prettierrc[^/]*|\.eslintrc[^/]*|package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/,
     'development-config',
   ],
 ];
+
+/** Text formats that can hold a credential; larger ones than the text limit are not checked. */
+const TEXT_EXTENSIONS = new Set([
+  'html',
+  'htm',
+  'js',
+  'mjs',
+  'cjs',
+  'css',
+  'json',
+  'map',
+  'txt',
+  'xml',
+  'svg',
+  'md',
+  'csv',
+  'webmanifest',
+]);
+const MAX_LISTED = 5;
 
 /** Dot-files that static hosts read and that must be kept. */
 const KEEP = /(^|\/)(\.htaccess|\.well-known(\/.*)?|_redirects|_headers|\.nojekyll|CNAME)$/;
@@ -152,11 +177,6 @@ export async function planPackage(
 
   const root = artifact.path;
   const include = new Set(options.include ?? []);
-  const secretPaths = new Set(
-    report.findings
-      .filter((f) => f.id.startsWith('secret.') && f.id !== 'secret.public-variable')
-      .flatMap((f) => f.locations.map((l) => l.path)),
-  );
 
   let files: PlannedFile[] = [];
   const excluded: ExcludedEntry[] = [];
@@ -176,10 +196,6 @@ export async function planPackage(
       const always = ALWAYS.find(([pattern]) => pattern.test(probe));
       if (always) {
         excluded.push({ path, reason: always[1], optional: false });
-        continue;
-      }
-      if (entry.kind === 'file' && secretPaths.has(full)) {
-        excluded.push({ path, reason: 'secret-finding', optional: false });
         continue;
       }
       const optional = KEEP.test(path)
@@ -212,19 +228,62 @@ export async function planPackage(
     symlinks: [],
     omissions: [],
   });
-  const detectedSecrets = await collectSecretPaths(
-    new AnalysisContext(source, inventory, limits, options.signal),
-  );
+  // Files are checked again here, so exclusions do not depend on shortened or ignored findings.
+  const scan = new AnalysisContext(source, inventory, limits, options.signal);
+  const secrets = await collectSecretPaths(scan);
+  for (const finding of report.findings) {
+    if (!excludesFromPackage(finding.id)) continue;
+    for (const location of finding.locations) {
+      if (secrets.get(location.path) !== 'confirmed') secrets.set(location.path, finding.certainty);
+    }
+  }
+  const secretExclusions: string[] = [];
   files = files.filter((file) => {
-    if (!detectedSecrets.has(joinPath(root, file.path))) return true;
-    excluded.push({ path: file.path, reason: 'secret-finding', optional: false });
+    const certainty = secrets.get(joinPath(root, file.path));
+    if (certainty === undefined) return true;
+    // A pattern match that may be a false alarm can be put back; a confirmed credential cannot.
+    const optional = certainty === 'heuristic';
+    if (optional && include.has(file.path)) return true;
+    excluded.push({ path: file.path, reason: 'secret-finding', optional });
+    secretExclusions.push(file.path);
     totalBytes -= file.size;
     return false;
   });
   files.sort((a, b) => (a.path < b.path ? -1 : 1));
   excluded.sort((a, b) => (a.path < b.path ? -1 : 1));
+  secretExclusions.sort();
+
+  const index = excluded.find(
+    (entry) =>
+      (entry.path === 'index.html' || entry.path === 'index.htm') &&
+      entry.reason === 'secret-finding' &&
+      !entry.optional,
+  );
+  if (index)
+    return blockedPlan(
+      app.root,
+      root,
+      explain('package.blocked.index-excluded', { path: joinPath(root, index.path) }),
+    );
 
   const warnings: Explanation[] = [explain('package.warning.not-built-here')];
+  if (secretExclusions.length > 0)
+    warnings.push(
+      explain('package.warning.secret-exclusions', {
+        count: secretExclusions.length,
+        files: secretExclusions.slice(0, MAX_LISTED).join(', '),
+      }),
+    );
+  const unscanned = files
+    .filter((file) => {
+      const path = joinPath(root, file.path);
+      return scan.unreadable.get(path) === 'too-large' && TEXT_EXTENSIONS.has(extensionOf(path));
+    })
+    .map((file) => file.path);
+  if (unscanned.length > 0)
+    warnings.push(
+      explain('package.warning.unscanned', { files: unscanned.slice(0, MAX_LISTED).join(', ') }),
+    );
   const conventional =
     artifact.generator !== null ||
     app.role === 'build-output' ||
