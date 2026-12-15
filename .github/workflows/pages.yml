@@ -2,7 +2,8 @@ name: Web app on GitHub Pages
 
 on:
   push:
-    tags: ['v*']
+    # Release tags only; moving the v1 tag of the action must not deploy again.
+    tags: ['v*.*.*']
   workflow_dispatch:
 
 permissions:

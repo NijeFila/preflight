@@ -19,14 +19,14 @@ inputs:
     description: Only this application, as a folder relative to path (for monorepos).
     default: ''
   fail-on:
-    description: Fail when a finding has this severity or higher (critical, high, medium, low, info or none).
-    default: high
+    description: Fail when a finding has this severity or higher (critical, high, medium, low, info or none). Default failOn from preflight.json, otherwise high.
+    default: ''
   fail-on-verdict:
-    description: Fail when compatibility is this bad or worse (incompatible, insufficient-information, compatible-with-changes or none).
-    default: incompatible
+    description: Fail when compatibility is this bad or worse (incompatible, insufficient-information, compatible-with-changes or none). Default failOnVerdict from preflight.json, otherwise incompatible.
+    default: ''
   language:
-    description: Language of the messages (en or sr).
-    default: en
+    description: Language of the messages (en or sr). Default lang from preflight.json, otherwise en.
+    default: ''
   annotations:
     description: Add findings as annotations on the changed files.
     default: 'true'

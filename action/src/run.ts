@@ -1,18 +1,19 @@
-import { appendFile, mkdir, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import {
   analyze,
   isLocale,
   isPreflightError,
+  PreflightError,
   renderMarkdown,
-  type Finding,
   type Report,
   type Severity,
 } from '@nijefila/preflight';
 import {
   applyIgnores,
-  insideProject,
+  confineToProject,
   loadConfig,
+  optionPath,
   parseThresholds,
   resolveProfile,
   thresholdReached,
@@ -25,7 +26,8 @@ export interface ActionEnvironment {
   stdout: (text: string) => void;
 }
 
-const MAX_ANNOTATIONS = 50;
+/** GitHub shows at most 10 annotations of each level for a step and drops the rest. */
+const MAX_PER_LEVEL = 10;
 
 function input(env: ActionEnvironment['env'], name: string, fallback = ''): string {
   return (env[`INPUT_${name.replace(/ /g, '_').toUpperCase()}`] ?? '').trim() || fallback;
@@ -36,7 +38,7 @@ function booleanInput(env: ActionEnvironment['env'], name: string, fallback: boo
   if (value === '') return fallback;
   if (['true', 'yes', '1'].includes(value)) return true;
   if (['false', 'no', '0'].includes(value)) return false;
-  throw new Error(`Input "${name}" must be true or false.`);
+  throw new PreflightError('options-invalid', `Input "${name}" must be true or false.`);
 }
 
 /** Workflow commands are line based: escaping stops project text from starting a new command. */
@@ -53,26 +55,46 @@ function level(severity: Severity): 'error' | 'warning' | 'notice' {
   return severity === 'medium' ? 'warning' : 'notice';
 }
 
-function annotations(report: Report, prefix: string): string[] {
+/**
+ * Workflow commands for the findings, most severe first, with the reason the step fails (if it
+ * does) ahead of them so GitHub's per-level limit cannot drop it. Files inside a ZIP archive are
+ * not in the repository: their path goes into the title instead of `file=`.
+ */
+export function annotations(
+  report: Report,
+  prefix: string,
+  failure: string | null = null,
+  archive: string | null = null,
+): string[] {
   const lines: string[] = [];
-  const add = (finding: Finding, path: string | null, line: number | undefined): void => {
-    const properties = [`title=${escapeProperty(`${finding.title} [${finding.id}]`)}`];
-    if (path !== null)
-      properties.unshift(`file=${escapeProperty(prefix ? `${prefix}/${path}` : path)}`);
-    if (path !== null && line !== undefined) properties.splice(1, 0, `line=${line}`);
-    lines.push(
-      `::${level(finding.severity)} ${properties.join(',')}::${escapeData(`${finding.detail} ${finding.fix}`)}`,
-    );
-  };
+  const counts = { error: 0, warning: 0, notice: 0 };
+  if (failure !== null) {
+    lines.push(`::error title=Preflight::${escapeData(failure)}`);
+    counts.error++;
+  }
   for (const finding of report.findings) {
-    if (lines.length >= MAX_ANNOTATIONS) break;
+    const kind = level(finding.severity);
+    if (counts[kind] >= MAX_PER_LEVEL) continue;
+    counts[kind]++;
     const location = finding.locations[0];
     // Folder-level findings ('.' or an app root) are annotated without a file.
-    const isFile =
+    const path =
       location !== undefined &&
       location.path !== '.' &&
-      !report.apps.some((app) => app.root === location.path);
-    add(finding, isFile ? location.path : null, isFile ? location.line : undefined);
+      !report.apps.some((app) => app.root === location.path)
+        ? location.path
+        : null;
+    let title = `${finding.title} [${finding.id}]`;
+    const properties: string[] = [];
+    if (path !== null && archive !== null) title += ` (${archive}: ${path})`;
+    else if (path !== null) {
+      properties.push(`file=${escapeProperty(prefix ? `${prefix}/${path}` : path)}`);
+      if (location?.line !== undefined) properties.push(`line=${location.line}`);
+    }
+    properties.push(`title=${escapeProperty(title)}`);
+    lines.push(
+      `::${kind} ${properties.join(',')}::${escapeData(`${finding.detail} ${finding.fix}`)}`,
+    );
   }
   return lines;
 }
@@ -98,19 +120,33 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
     const projectPath = resolve(workspace, path);
     const prefix = relative(workspace, projectPath).replace(/\\/g, '/');
     if (prefix === '..' || prefix.startsWith('../') || isAbsolute(prefix))
-      throw new Error(`Input "path" must point inside the workspace: "${path}".`);
+      throw new PreflightError(
+        'options-invalid',
+        `Input "path" must point inside the workspace: "${path}".`,
+      );
+    const isArchive = await stat(projectPath).then(
+      (info) => info.isFile(),
+      () => false,
+    );
 
+    // The runner passes an empty string for inputs the workflow leaves out, so preflight.json
+    // can supply them.
     const config = await loadConfig(undefined, projectPath);
     const language = input(env, 'language', config.lang ?? 'en');
-    if (!isLocale(language)) throw new Error('Input "language" must be "en" or "sr".');
+    if (!isLocale(language))
+      throw new PreflightError('options-invalid', 'Input "language" must be "en" or "sr".');
     const targetInput = input(env, 'target');
     const profileInput = input(env, 'profile');
     const explicitHosting = targetInput !== '' || profileInput !== '';
     const target = targetInput || (explicitHosting ? undefined : config.target);
     const profilePath = profileInput
-      ? insideProject(workspace, profileInput)
+      ? await confineToProject(
+          workspace,
+          profileInput,
+          `Input "profile" must point inside the workspace: "${profileInput}".`,
+        )
       : !explicitHosting && config.profile
-        ? insideProject(projectPath, config.profile)
+        ? await confineToProject(projectPath, config.profile)
         : undefined;
     const profile = await resolveProfile(target, profilePath);
     const { failOn, failOnVerdict } = parseThresholds(
@@ -132,28 +168,41 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
     } finally {
       await source.close?.();
     }
-    const app = input(env, 'app') || config.app;
-    if (app) {
+    const chosen = input(env, 'app') || config.app;
+    const app = chosen ? optionPath(chosen) : undefined;
+    if (app !== undefined) {
       if (!report.apps.some((a) => a.root === app))
-        throw new Error(
+        throw new PreflightError(
+          'options-invalid',
           `No application at "${app}". Found: ${report.apps.map((a) => a.root || '.').join(', ')}.`,
         );
       report.compatibility = report.compatibility.filter((c) => c.app === app);
     }
 
-    if (booleanInput(env, 'annotations', true))
-      for (const line of annotations(report, prefix === '' ? '' : prefix)) stdout(`${line}\n`);
-    if (booleanInput(env, 'summary', true) && env.GITHUB_STEP_SUMMARY)
-      await appendFile(env.GITHUB_STEP_SUMMARY, renderMarkdown(report));
+    const reason = thresholdReached(report, failOn, failOnVerdict);
+    const failure = reason ? `Failing because of ${reason}.` : null;
+    const annotate = booleanInput(env, 'annotations', true);
+    const summarize = booleanInput(env, 'summary', true);
     const reportPath = input(env, 'report-path');
-    let writtenReport = '';
-    if (reportPath) {
-      writtenReport = insideProject(workspace, reportPath);
+    const writtenReport = reportPath
+      ? await confineToProject(
+          workspace,
+          reportPath,
+          `Input "report-path" must point inside the workspace: "${reportPath}".`,
+        )
+      : '';
+
+    if (annotate)
+      for (const line of annotations(report, prefix, failure, isArchive ? prefix : null))
+        stdout(`${line}\n`);
+    else if (failure) stdout(`::error title=Preflight::${escapeData(failure)}\n`);
+    if (summarize && env.GITHUB_STEP_SUMMARY)
+      await appendFile(env.GITHUB_STEP_SUMMARY, renderMarkdown(report));
+    if (writtenReport) {
       await mkdir(dirname(writtenReport), { recursive: true });
       await writeFile(writtenReport, `${JSON.stringify(report, null, 2)}\n`);
     }
 
-    const reason = thresholdReached(report, failOn, failOnVerdict);
     const primary = report.apps.find((a) => a.root === (app ?? report.recommendations[0]?.app));
     await setOutputs(env.GITHUB_OUTPUT, {
       passed: String(reason === null),
@@ -168,19 +217,14 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
     stdout(
       `Preflight: ${report.apps.length} application(s), ${report.findings.length} finding(s).\n`,
     );
-    if (reason) {
-      stdout(`::error title=Preflight::${escapeData(`Failing because of ${reason}.`)}\n`);
-      return 1;
-    }
-    return 0;
+    return reason ? 1 : 0;
   } catch (error) {
-    const message =
-      isPreflightError(error) || error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error);
     stdout(`::error title=Preflight::${escapeData(message)}\n`);
+    // Invalid inputs and configuration are 2, like the CLI; anything else that went wrong is 3.
     return isPreflightError(error) &&
-      error.code !== 'options-invalid' &&
-      error.code !== 'profile-invalid'
-      ? 3
-      : 2;
+      (error.code === 'options-invalid' || error.code === 'profile-invalid')
+      ? 2
+      : 3;
   }
 }

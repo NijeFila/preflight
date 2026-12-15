@@ -1,6 +1,6 @@
 // src/run.ts
-import { appendFile, mkdir, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname, isAbsolute as isAbsolute3, relative as relative4, resolve as resolve3 } from "node:path";
+import { appendFile, mkdir, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname2, isAbsolute as isAbsolute3, relative as relative4, resolve as resolve3 } from "node:path";
 
 // ../packages/preflight/dist/i18n/en-advisor.js
 var enAdvisor = {
@@ -345,7 +345,7 @@ var core = {
   "next.blocker.server-function": "A custom server is started from package.json ({detail}).",
   "next.blocker.incremental-regeneration": "{path} uses revalidation (ISR), which needs a server to regenerate pages.",
   "next.change.enable-export": "Set `output: 'export'` in next.config so the build produces static files.",
-  "next.change.images-unoptimized": "The project uses next/image. Set `images: { unoptimized: true }` or a custom image loader, because a static export has no image optimization server.",
+  "next.change.images-unoptimized": "The project uses next/image. Set `images.unoptimized` to `true` or use a custom image loader, because a static export has no image optimization server.",
   "next.change.generate-static-params": "Add generateStaticParams to the dynamic route {path} so all its pages are generated at build time.",
   "next.change.config-routing": "`{feature}` in next.config does not apply to a static export; recreate these rules in the hosting configuration.",
   "next.change.output-computed": "The `output` setting in next.config is computed when the build runs; check which value production uses.",
@@ -374,6 +374,12 @@ var core = {
   "gatsby.blocker.function": "Gatsby Function {path} runs on the server.",
   "gatsby.blocker.ssr": "{path} uses getServerData (server-side rendering).",
   "gatsby.blocker.dsg": "{path} defers page generation to request time (DSG).",
+  "react-router.server.spa": "SPA mode (`ssr: false`) is set; the build writes static files and no server runs in production.",
+  "react-router.server.ssr": "{framework} renders pages on a Node.js server at request time.",
+  "react-router.blocker.server-export": "{path} exports a loader or an action, which runs on the server for every request.",
+  "react-router.blocker.spa-export": "{path} exports a loader or an action, which SPA mode does not allow; use clientLoader and clientAction instead.",
+  "react-router.change.spa-mode": "Set `ssr: false` in {config} to build a single-page app that needs no server.",
+  "react-router.change.remix-vite": "Move to the Remix Vite plugin and set `ssr: false` (SPA mode) to build static files.",
   "ssg.server.none": "The site generator writes static files; no server runs in production.",
   "static.server.none": "These are finished files; they can be uploaded as they are.",
   "wordpress.server": "WordPress runs on PHP with a MySQL or MariaDB database.",
@@ -386,6 +392,7 @@ var core = {
   "python.server": "{framework} runs as a long-running Python process (WSGI or ASGI).",
   "python.server.generic": "The Python code appears to start a web server.",
   "compiled.server": "{framework} compiles to a program that runs as a long-running process.",
+  "rails.server": "Rails runs as a long-running Ruby process (Puma or another Rack server).",
   "container.server": "The application is described only by its container image.",
   "server.blocker.process": "The application is a server program; it cannot be turned into static files.",
   "library.not-deployable": "This package is a library used by other packages; it is not deployed on its own.",
@@ -422,6 +429,7 @@ var core = {
   "compat.static.unknown": "The profile does not say whether static files are served.",
   "compat.build.local": "This hosting does not build projects: run {command} on your computer or in CI and upload the result.",
   "compat.build.on-server": "The build ({command}) can run during deployment.",
+  "compat.build.unknown": "The profile does not say whether builds run during deployment; you can always run {command} on your computer or in CI and upload the result.",
   "compat.runtime.any-version": "{runtime, ref, runtime} is available; the project declares no version constraint.",
   "compat.runtime.verify-version": "{runtime, ref, runtime} is available, but the profile lists no versions. Confirm that a version matching {range} is offered.",
   "compat.runtime.unparsed-range": "The version constraint {range} for {runtime, ref, runtime} could not be interpreted; check it manually.",
@@ -431,6 +439,7 @@ var core = {
   "compat.runtime.unknown": "The profile does not say whether {runtime, ref, runtime} is available.",
   "compat.process.unsupported": "This hosting does not run long-running {runtime, select, - {server} other {{runtime, ref, runtime}}} processes.",
   "compat.process.unknown": "The profile does not say whether long-running processes are allowed.",
+  "compat.process.unknown-runtime": "The language the server runs on is not known, so it cannot be checked against this hosting.",
   "compat.process.container": "Runs as a container built from the project's Dockerfile.",
   "compat.process.containerize": "Possible once the application is packaged as a container image.",
   "compat.process.static-alternative": "This hosting cannot run a {runtime, select, - {server} other {{runtime, ref, runtime}}} process, but the project can be changed to produce static files.",
@@ -442,6 +451,7 @@ var core = {
   "compat.database.external": "{engine, ref, engine} is not offered here; the application would need an external {engine, ref, engine} service.",
   "compat.change.external-database": "Use a managed {engine, ref, engine} service and pass its connection details as environment variables.",
   "compat.database.unmet": "{engine, ref, engine} is not available.",
+  "compat.database.unlisted": "{engine, ref, engine} is not listed, and the profile does not say whether a database hosted elsewhere can be used.",
   "compat.database.unknown": "The profile does not list the available databases.",
   "compat.websockets.met": "WebSocket connections are supported.",
   "compat.websockets.unmet": "WebSocket connections are not supported.",
@@ -477,7 +487,7 @@ var core = {
   "compat.disk.unmet": "Needs about {needed} MB, more than the {limit} MB quota.",
   "compat.files.met": "{count, plural, one {# file fits} other {# files fit}} within the limit of {limit}.",
   "compat.files.unmet": "{count, plural, one {# file exceeds} other {# files exceed}} the limit of {limit}.",
-  "compat.extensions.met": "All {count} required PHP extensions are available.",
+  "compat.extensions.met": "{count, plural, one {The required PHP extension is} other {All # required PHP extensions are}} available.",
   "compat.extensions.unmet": "Missing PHP extensions: {names}.",
   "compat.extensions.verify": "Confirm that these PHP extensions are enabled: {names}.",
   "compat.verdict.compatible": "Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.",
@@ -491,24 +501,28 @@ var core = {
   "providers.services": "The project uses {provider, ref, provider} services ({files}); elsewhere they work only with network access and credentials.",
   "limitation.static-analysis": "Preflight read the files without installing dependencies, building or running anything. It cannot confirm that the project builds or works.",
   "limitation.no-guarantee": "The security checks look for common mistakes only. Finding nothing is not a security guarantee.",
-  "limitation.max-files": "The file limit was reached; at least {files} more files were not analyzed.",
+  "limitation.max-files": "The file limit was reached; at least {files, plural, one {one more file was} other {# more files were}} not analyzed.",
   "limitation.max-total-bytes": "{files, plural, one {One file} other {# files}} ({bytes, size}) were left out because the total size limit was reached.",
   "limitation.max-depth": "{files, plural, one {One folder was} other {# folders were}} nested too deeply and not analyzed.",
   "limitation.text-too-large": "{count, plural, one {One text file is} other {# text files are}} larger than {limit, size} and {count, plural, one {was} other {were}} not inspected.",
   "limitation.unreadable": "{count, plural, one {One file} other {# files}} could not be read.",
   "limitation.unsafe-entries": "{count, plural, one {One archive entry} other {# archive entries}} expanded beyond the declared size and {count, plural, one {was} other {were}} skipped.",
+  "limitation.unreadable-directory": "{files, plural, one {One folder} other {# folders}} could not be opened and {files, plural, one {was} other {were}} left out.",
   "limitation.max-roots": "The project contains more applications than Preflight analyzes at once; only the first 40 are included.",
   "package.blocked.no-app": "There is no static application with build output to package.",
   "package.blocked.server": "This application needs a server at request time, so it cannot be uploaded as a folder of files. Packaging is only for static output.",
   "package.blocked.no-output": "The build output {output} does not exist or has no index.html. Run the build first; Preflight does not build projects.",
   "package.blocked.incomplete": "The analysis did not include every file (a limit was reached), so a complete package cannot be guaranteed.",
   "package.blocked.too-large": "The output is larger than the packaging limits.",
+  "package.blocked.index-excluded": "{path} was left out because a credential was found in it, so the package would not work. Remove the credential from the source and build again.",
   "package.warning.not-built-here": "Preflight packages the files as they are and does not build anything. Make sure the build is current.",
   "package.warning.inferred-output": "The output folder was inferred, not taken from a known framework convention. Check the file list before uploading.",
   "package.warning.spa-fallback": "The app routes in the browser. The hosting must answer unknown paths with index.html, or direct links will return 404.",
   "package.warning.static-blockers": "Some features need a server at request time and will not work from these files.",
   "package.warning.localhost": "The output contains addresses pointing to localhost; requests to them will fail for visitors.",
   "package.warning.dotfiles": "These hidden files are included because they may be needed: {files}. Remove them if they are not.",
+  "package.warning.secret-exclusions": "{count, plural, one {One file was} other {# files were}} left out because a credential was found: {files}. The site may not work without {count, plural, one {it} other {them}}. Remove the credential and build again; if a match is a false alarm and marked optional, put the file back.",
+  "package.warning.unscanned": "Too large to check for credentials, so check these by hand: {files}.",
   "package.note.static-only": "This package contains static files only and was not built by Preflight.",
   "package.note.server-validation": "The hosting platform that receives this package should validate it again on its side.",
   "exclusion.version-control": "version control data",
@@ -521,6 +535,7 @@ var core = {
   "exclusion.log": "log file",
   "exclusion.dependencies": "installed dependencies",
   "exclusion.editor": "editor settings",
+  "exclusion.deployment-package": "earlier deployment package",
   "exclusion.database-dump": "database export",
   "exclusion.development-config": "development configuration",
   "exclusion.symlink": "symbolic link or special file",
@@ -531,6 +546,7 @@ var core = {
   "report.server": "On the server",
   "report.build": "Build: {command}, output in {output}",
   "report.build-label": "Build",
+  "report.build-command": "Build: {command}",
   "report.recommended": "Suggested hosting",
   "report.requirements": "Requirements",
   "report.findings": "Findings",
@@ -565,6 +581,9 @@ var core = {
   "finding.secret.public-variable.title": "Secret-looking variable exposed to browsers",
   "finding.secret.public-variable.detail": "{name} has a prefix that copies its value into browser code at build time, but the name suggests a secret.",
   "finding.secret.public-variable.fix": "Rename it without the public prefix and read it only in server code, or confirm the value is meant to be public.",
+  "finding.secret.browser-key.title": "{kind} in the project",
+  "finding.secret.browser-key.detail": "A {kind} appears {count, plural, one {once} other {# times}}, first in {path}. Keys used in web pages, for example for Maps or Firebase, are public by design and are protected only by their restrictions. Keys for server APIs must stay secret.",
+  "finding.secret.browser-key.fix": "If the key is used in the browser, restrict it to your sites and to the APIs it needs. If it is used on a server, revoke it and load a new one from an environment variable.",
   "finding.exposure.vcs-metadata.title": "Version control folder in a public folder",
   "finding.exposure.vcs-metadata.detail": "{path} would be published. It can expose the whole source history, including credentials that were deleted later.",
   "finding.exposure.vcs-metadata.fix": "Leave version control folders out of the upload.",
@@ -593,8 +612,8 @@ var core = {
   "finding.archive.symlink.detail": "{count, plural, one {One symbolic link} other {# symbolic links}}, first: {path}. Links were not followed. Hosting platforms often reject archives with links, because links can point outside the upload folder.",
   "finding.archive.symlink.fix": "Replace links with the files they point to before you create the archive.",
   "finding.archive.unreadable-entry.title": "Archive entries that could not be read",
-  "finding.archive.unreadable-entry.detail": "{count, plural, one {One entry is} other {# entries are}} encrypted or use an unsupported compression method, first: {path}. They were not analyzed.",
-  "finding.archive.unreadable-entry.fix": "Create the archive again without a password and with standard ZIP compression.",
+  "finding.archive.unreadable-entry.detail": "{reason, select, invalid-name {{count, plural, one {One entry has a name} other {# entries have names}} with control characters} other {{count, plural, one {One entry is encrypted or uses} other {# entries are encrypted or use}} an unsupported compression method}} and {count, plural, one {was} other {were}} not analyzed, first: {path}.",
+  "finding.archive.unreadable-entry.fix": "{reason, select, invalid-name {Rename these files or leave them out of the archive; names with control characters cannot be uploaded reliably.} other {Create the archive again without a password and with standard ZIP compression.}}",
   "finding.archive.compression-bomb.title": "Entry with suspicious compression",
   "finding.archive.compression-bomb.detail": "{path} expands far more than ordinary files do, or beyond its declared size. It was skipped to protect this device.",
   "finding.archive.compression-bomb.fix": "If the file is legitimate, analyze the folder instead of the archive or store the file without compression.",
@@ -632,7 +651,7 @@ var core = {
   "finding.deploy.spa-fallback.detail": "The app changes the address in the browser. Opening such an address directly or reloading the page returns 404 unless the server answers with index.html.",
   "finding.deploy.spa-fallback.fix": "Add a fallback rule (for example an .htaccess rewrite to /index.html) or turn on your hosting's SPA option.",
   "finding.deploy.large-file.title": "Very large file",
-  "finding.deploy.large-file.detail": "{path} is {size} MB{count, plural, one {} other { (# large files in total)}}. Uploads and some platforms limit file size.",
+  "finding.deploy.large-file.detail": "{path} is {size} MB{count, plural, =1 {} other { (# large files in total)}}. Uploads and some platforms limit file size.",
   "finding.deploy.large-file.fix": "Serve large media from a storage or video service, or check your host's limits.",
   "finding.deploy.provider-config.title": "Settings for one specific platform",
   "finding.deploy.provider-config.detail": "{files} configure {provider, ref, provider}. Redirects, headers and functions defined there are ignored by other hosting.",
@@ -721,13 +740,25 @@ function formatArgument(body, params, locale, resolve4) {
       pluralRules.set(locale, rules);
     }
     const branch = branches.get(`=${count}`) ?? branches.get(rules.select(count)) ?? branches.get("other") ?? "";
-    return formatMessage(branch, params, locale, resolve4).replaceAll("#", String(count));
+    return formatMessage(countSigns(branch, count), params, locale, resolve4);
   }
   if (type === "select") {
     const branch = branches.get(String(value)) ?? branches.get("other") ?? "";
     return formatMessage(branch, params, locale, resolve4);
   }
   throw new Error(`Unsupported message argument type "${type}"`);
+}
+function countSigns(branch, count) {
+  let depth = 0;
+  let output = "";
+  for (const char of branch) {
+    if (char === "{")
+      depth++;
+    else if (char === "}")
+      depth--;
+    output += char === "#" && depth === 0 ? String(count) : char;
+  }
+  return output;
 }
 function parseBranches(text2) {
   const branches = /* @__PURE__ */ new Map();
@@ -1106,7 +1137,7 @@ var core2 = {
   "next.blocker.server-function": "Iz package.json se pokre\u0107e sopstveni server ({detail}).",
   "next.blocker.incremental-regeneration": "{path} koristi revalidaciju (ISR), za koju je potreban server koji ponovo generi\u0161e stranice.",
   "next.change.enable-export": "Postavite `output: 'export'` u next.config da bi build napravio stati\u010Dke fajlove.",
-  "next.change.images-unoptimized": "Projekat koristi next/image. Postavite `images: { unoptimized: true }` ili sopstveni loader slika, jer stati\u010Dki izvoz nema server za optimizaciju slika.",
+  "next.change.images-unoptimized": "Projekat koristi next/image. Postavite `images.unoptimized` na `true` ili koristite sopstveni loader slika, jer stati\u010Dki izvoz nema server za optimizaciju slika.",
   "next.change.generate-static-params": "Dodajte generateStaticParams u dinami\u010Dku rutu {path} kako bi se sve njene stranice napravile tokom build-a.",
   "next.change.config-routing": "`{feature}` iz next.config ne va\u017Ei za stati\u010Dki izvoz; ta pravila treba podesiti u konfiguraciji hostinga.",
   "next.change.output-computed": "Pode\u0161avanje `output` u next.config se izra\u010Dunava tokom build-a; proverite koja vrednost va\u017Ei za produkciju.",
@@ -1135,6 +1166,12 @@ var core2 = {
   "gatsby.blocker.function": "Gatsby Function {path} se izvr\u0161ava na serveru.",
   "gatsby.blocker.ssr": "{path} koristi getServerData (renderovanje na serveru).",
   "gatsby.blocker.dsg": "{path} odla\u017Ee generisanje stranica do trenutka zahteva (DSG).",
+  "react-router.server.spa": "Pode\u0161en je SPA re\u017Eim (`ssr: false`); build pravi stati\u010Dke fajlove i u produkciji ne radi nikakav server.",
+  "react-router.server.ssr": "{framework} renderuje stranice na Node.js serveru u trenutku zahteva.",
+  "react-router.blocker.server-export": "{path} izvozi loader ili action, koji se izvr\u0161ava na serveru pri svakom zahtevu.",
+  "react-router.blocker.spa-export": "{path} izvozi loader ili action, \u0161to SPA re\u017Eim ne dozvoljava; umesto njih koristite clientLoader i clientAction.",
+  "react-router.change.spa-mode": "Podesite `ssr: false` u {config} da biste napravili aplikaciju na jednoj stranici kojoj nije potreban server.",
+  "react-router.change.remix-vite": "Pre\u0111ite na Remix Vite dodatak i podesite `ssr: false` (SPA re\u017Eim) da biste dobili stati\u010Dke fajlove.",
   "ssg.server.none": "Generator sajta pravi stati\u010Dke fajlove; u produkciji ne radi nikakav server.",
   "static.server.none": "Ovo su gotovi fajlovi; mogu da se postave takvi kakvi jesu.",
   "wordpress.server": "WordPress radi na PHP-u, sa MySQL ili MariaDB bazom.",
@@ -1147,6 +1184,7 @@ var core2 = {
   "python.server": "{framework} radi kao Python proces koji je stalno pokrenut (WSGI ili ASGI).",
   "python.server.generic": "Izgleda da Python kod pokre\u0107e veb server.",
   "compiled.server": "{framework} se kompajlira u program koji radi kao stalno pokrenut proces.",
+  "rails.server": "Rails radi kao Ruby proces koji je stalno pokrenut (Puma ili drugi Rack server).",
   "container.server": "Aplikacija je opisana samo kontejnerskom slikom.",
   "server.blocker.process": "Aplikacija je serverski program; ne mo\u017Ee da se pretvori u stati\u010Dke fajlove.",
   "library.not-deployable": "Ovaj paket je biblioteka koju koriste drugi paketi; ne postavlja se samostalno.",
@@ -1183,6 +1221,7 @@ var core2 = {
   "compat.static.unknown": "Profil ne navodi da li se stati\u010Dki fajlovi slu\u017Ee.",
   "compat.build.local": "Ovaj hosting ne pokre\u0107e build: pokrenite {command} na svom ra\u010Dunaru ili u CI-ju i otpremite rezultat.",
   "compat.build.on-server": "Build ({command}) mo\u017Ee da se pokrene tokom postavljanja.",
+  "compat.build.unknown": "Profil ne navodi da li se build pokre\u0107e tokom postavljanja; {command} uvek mo\u017Eete da pokrenete na svom ra\u010Dunaru ili u CI-ju i otpremite rezultat.",
   "compat.runtime.any-version": "{runtime, ref, runtime} je dostupan; projekat ne navodi ograni\u010Denje verzije.",
   "compat.runtime.verify-version": "{runtime, ref, runtime} je dostupan, ali profil ne navodi verzije. Proverite da li je ponu\u0111ena verzija koja odgovara {range}.",
   "compat.runtime.unparsed-range": "Ograni\u010Denje verzije {range} za {runtime, ref, runtime} nije mogu\u0107e protuma\u010Diti; proverite ga ru\u010Dno.",
@@ -1192,6 +1231,7 @@ var core2 = {
   "compat.runtime.unknown": "Profil ne navodi da li je {runtime, ref, runtime} dostupan.",
   "compat.process.unsupported": "Ovaj hosting ne pokre\u0107e stalne {runtime, select, - {serverske} other {{runtime, ref, runtime}}} procese.",
   "compat.process.unknown": "Profil ne navodi da li su dozvoljeni stalno pokrenuti procesi.",
+  "compat.process.unknown-runtime": "Nije poznato na kom jeziku radi server, pa ne mo\u017Ee da se proveri sa ovim hostingom.",
   "compat.process.container": "Radi kao kontejner napravljen iz Dockerfile-a projekta.",
   "compat.process.containerize": "Mogu\u0107e je kada se aplikacija spakuje u kontejnersku sliku.",
   "compat.process.static-alternative": "Ovaj hosting ne mo\u017Ee da pokrene {runtime, select, - {serverski} other {{runtime, ref, runtime}}} proces, ali projekat mo\u017Ee da se izmeni tako da pravi stati\u010Dke fajlove.",
@@ -1203,6 +1243,7 @@ var core2 = {
   "compat.database.external": "{engine, ref, engine} ovde nije ponu\u0111en; aplikacija bi morala da koristi spoljni {engine, ref, engine} servis.",
   "compat.change.external-database": "Koristite upravljani {engine, ref, engine} servis i prosledite podatke za povezivanje kroz promenljive okru\u017Eenja.",
   "compat.database.unmet": "{engine, ref, engine} nije dostupan.",
+  "compat.database.unlisted": "{engine, ref, engine} nije naveden, a profil ne navodi da li mo\u017Ee da se koristi baza sme\u0161tena na drugom mestu.",
   "compat.database.unknown": "Profil ne navodi koje su baze podataka dostupne.",
   "compat.websockets.met": "WebSocket veze su podr\u017Eane.",
   "compat.websockets.unmet": "WebSocket veze nisu podr\u017Eane.",
@@ -1238,7 +1279,7 @@ var core2 = {
   "compat.disk.unmet": "Potrebno je oko {needed} MB, vi\u0161e od dostupnih {limit} MB.",
   "compat.files.met": "{count, plural, one {# fajl staje} few {# fajla staju} other {# fajlova staje}} u ograni\u010Denje od {limit}.",
   "compat.files.unmet": "{count, plural, one {# fajl prema\u0161uje} few {# fajla prema\u0161uju} other {# fajlova prema\u0161uje}} ograni\u010Denje od {limit}.",
-  "compat.extensions.met": "Sve potrebne PHP ekstenzije ({count}) su dostupne.",
+  "compat.extensions.met": "{count, plural, one {Potrebna PHP ekstenzija je dostupna} few {Sve potrebne PHP ekstenzije (#) su dostupne} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.",
   "compat.extensions.unmet": "Nedostaju PHP ekstenzije: {names}.",
   "compat.extensions.verify": "Proverite da li su uklju\u010Dene ove PHP ekstenzije: {names}.",
   "compat.verdict.compatible": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.",
@@ -1252,24 +1293,28 @@ var core2 = {
   "providers.services": "Projekat koristi servise platforme {provider, ref, provider} ({files}); na drugom mestu rade samo uz mre\u017Eni pristup i pristupne podatke.",
   "limitation.static-analysis": "Preflight je pro\u010Ditao fajlove bez instaliranja zavisnosti, build-a i pokretanja bilo \u010Dega. Ne mo\u017Ee da potvrdi da se projekat uspe\u0161no pravi i da radi.",
   "limitation.no-guarantee": "Bezbednosne provere tra\u017Ee samo \u010Deste gre\u0161ke. To \u0161to ni\u0161ta nije prona\u0111eno nije garancija bezbednosti.",
-  "limitation.max-files": "Dostignuto je ograni\u010Denje broja fajlova; jo\u0161 najmanje {files} fajlova nije analizirano.",
+  "limitation.max-files": "Dostignuto je ograni\u010Denje broja fajlova; jo\u0161 najmanje {files, plural, one {# fajl nije analiziran} few {# fajla nisu analizirana} other {# fajlova nije analizirano}}.",
   "limitation.max-total-bytes": "{files, plural, one {# fajl ({bytes, size}) je izostavljen} few {# fajla ({bytes, size}) su izostavljena} other {# fajlova ({bytes, size}) je izostavljeno}} jer je dostignuto ograni\u010Denje ukupne veli\u010Dine.",
   "limitation.max-depth": "{files, plural, one {# folder je} few {# foldera su} other {# foldera je}} previ\u0161e duboko ugne\u017E\u0111eno i nije analizirano.",
   "limitation.text-too-large": "{count, plural, one {# tekstualni fajl je ve\u0107i} few {# tekstualna fajla su ve\u0107a} other {# tekstualnih fajlova je ve\u0107e}} od {limit, size} i nije pregledan sadr\u017Eaj.",
   "limitation.unreadable": "{count, plural, one {# fajl nije mogu\u0107e pro\u010Ditati} few {# fajla nije mogu\u0107e pro\u010Ditati} other {# fajlova nije mogu\u0107e pro\u010Ditati}}.",
   "limitation.unsafe-entries": "{count, plural, one {# stavka arhive se raspakovala} few {# stavke arhive su se raspakovale} other {# stavki arhive se raspakovalo}} preko navedene veli\u010Dine i presko\u010Deno je.",
+  "limitation.unreadable-directory": "{files, plural, one {# folder nije mogao da se otvori i izostavljen je} few {# foldera nisu mogla da se otvore i izostavljena su} other {# foldera nije moglo da se otvori i izostavljeno je}}.",
   "limitation.max-roots": "Projekat sadr\u017Ei vi\u0161e aplikacija nego \u0161to Preflight analizira odjednom; uklju\u010Deno je samo prvih 40.",
   "package.blocked.no-app": "Nema stati\u010Dke aplikacije sa izlazom build-a koja mo\u017Ee da se spakuje.",
   "package.blocked.server": "Ovoj aplikaciji je potreban server u trenutku zahteva, pa ne mo\u017Ee da se otpremi kao folder sa fajlovima. Pakovanje je samo za stati\u010Dki izlaz.",
   "package.blocked.no-output": "Izlaz build-a {output} ne postoji ili nema index.html. Prvo pokrenite build; Preflight ne pravi build projekata.",
   "package.blocked.incomplete": "Analiza nije obuhvatila sve fajlove (dostignuto je neko ograni\u010Denje), pa potpun paket ne mo\u017Ee da se garantuje.",
   "package.blocked.too-large": "Izlaz je ve\u0107i od ograni\u010Denja za pakovanje.",
+  "package.blocked.index-excluded": "{path} je izostavljen jer je u njemu prona\u0111en pristupni podatak, pa paket ne bi radio. Uklonite pristupni podatak iz izvornog koda i ponovo pokrenite build.",
   "package.warning.not-built-here": "Preflight pakuje fajlove onakve kakvi jesu i ni\u0161ta ne pravi. Proverite da je build a\u017Euran.",
   "package.warning.inferred-output": "Izlazni folder je pretpostavljen, a ne preuzet iz poznate konvencije okvira. Proverite spisak fajlova pre otpremanja.",
   "package.warning.spa-fallback": "Aplikacija rutira u pregleda\u010Du. Hosting mora da na nepoznate putanje odgovara stranicom index.html, ina\u010De \u0107e direktni linkovi vra\u0107ati 404.",
   "package.warning.static-blockers": "Za neke funkcije je potreban server u trenutku zahteva i ne\u0107e raditi iz ovih fajlova.",
   "package.warning.localhost": "Izlaz sadr\u017Ei adrese koje pokazuju na localhost; zahtevi ka njima posetiocima ne\u0107e uspeti.",
   "package.warning.dotfiles": "Ovi skriveni fajlovi su uklju\u010Deni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.",
+  "package.warning.secret-exclusions": "{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je prona\u0111en pristupni podatak: {files}. Sajt mo\u017Eda ne\u0107e raditi bez {count, plural, one {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje la\u017Ena uzbuna i ozna\u010Deno je kao opciono, vratite fajl.",
+  "package.warning.unscanned": "Ovi fajlovi su preveliki da bi se proverili na pristupne podatke, pa ih proverite ru\u010Dno: {files}.",
   "package.note.static-only": "Ovaj paket sadr\u017Ei samo stati\u010Dke fajlove i Preflight ga nije napravio build-om.",
   "package.note.server-validation": "Hosting platforma koja prima ovaj paket treba ponovo da ga proveri na svojoj strani.",
   "exclusion.version-control": "podaci sistema za kontrolu verzija",
@@ -1282,6 +1327,7 @@ var core2 = {
   "exclusion.log": "log fajl",
   "exclusion.dependencies": "instalirane zavisnosti",
   "exclusion.editor": "pode\u0161avanja editora",
+  "exclusion.deployment-package": "raniji paket za postavljanje",
   "exclusion.database-dump": "izvoz baze podataka",
   "exclusion.development-config": "razvojna konfiguracija",
   "exclusion.symlink": "simboli\u010Dka veza ili poseban fajl",
@@ -1292,6 +1338,7 @@ var core2 = {
   "report.server": "Na serveru",
   "report.build": "Build: {command}, izlaz u {output}",
   "report.build-label": "Build",
+  "report.build-command": "Build: {command}",
   "report.recommended": "Predlo\u017Eeni hosting",
   "report.requirements": "Zahtevi",
   "report.findings": "Nalazi",
@@ -1326,6 +1373,9 @@ var core2 = {
   "finding.secret.public-variable.title": "Promenljiva koja li\u010Di na tajnu dostupna je pregleda\u010Du",
   "finding.secret.public-variable.detail": "{name} ima prefiks zbog kog se njena vrednost tokom build-a upisuje u kod za pregleda\u010D, a naziv ukazuje na tajnu.",
   "finding.secret.public-variable.fix": "Preimenujte je bez javnog prefiksa i \u010Ditajte je samo u serverskom kodu, ili potvrdite da vrednost treba da bude javna.",
+  "finding.secret.browser-key.title": "{kind} u projektu",
+  "finding.secret.browser-key.detail": "{kind} se pojavljuje {count, plural, one {# put} few {# puta} other {# puta}}, prvi put u {path}. Klju\u010Devi koji se koriste na veb stranicama, na primer za Maps ili Firebase, javni su po zamisli i \u0161tite ih samo njihova ograni\u010Denja. Klju\u010Devi za serverske API-je moraju da ostanu tajni.",
+  "finding.secret.browser-key.fix": "Ako se klju\u010D koristi u pregleda\u010Du, ograni\u010Dite ga na svoje sajtove i na API-je koji su mu potrebni. Ako se koristi na serveru, opozovite ga i u\u010Ditavajte novi iz promenljive okru\u017Eenja.",
   "finding.exposure.vcs-metadata.title": "Folder sistema za kontrolu verzija u javnom folderu",
   "finding.exposure.vcs-metadata.detail": "{path} bi bio objavljen. Mo\u017Ee da otkrije celu istoriju izvornog koda, uklju\u010Duju\u0107i pristupne podatke koji su kasnije obrisani.",
   "finding.exposure.vcs-metadata.fix": "Ne otpremajte foldere sistema za kontrolu verzija.",
@@ -1354,8 +1404,8 @@ var core2 = {
   "finding.archive.symlink.detail": "{count, plural, one {# simboli\u010Dka veza} few {# simboli\u010Dke veze} other {# simboli\u010Dkih veza}}, prva: {path}. Veze nisu pra\u0107ene. Hosting platforme \u010Desto odbijaju arhive sa vezama, jer veza mo\u017Ee da pokazuje van foldera za otpremanje.",
   "finding.archive.symlink.fix": "Pre pravljenja arhive zamenite veze fajlovima na koje pokazuju.",
   "finding.archive.unreadable-entry.title": "Stavke arhive koje nije mogu\u0107e pro\u010Ditati",
-  "finding.archive.unreadable-entry.detail": "{count, plural, one {# stavka je \u0161ifrovana ili koristi} few {# stavke su \u0161ifrovane ili koriste} other {# stavki je \u0161ifrovano ili koristi}} nepodr\u017Eanu kompresiju, prva: {path}. Nisu analizirane.",
-  "finding.archive.unreadable-entry.fix": "Napravite arhivu ponovo, bez lozinke i sa standardnom ZIP kompresijom.",
+  "finding.archive.unreadable-entry.detail": "{reason, select, invalid-name {{count, plural, one {# stavka ima naziv} few {# stavke imaju nazive} other {# stavki ima nazive}} sa kontrolnim znakovima} other {{count, plural, one {# stavka je \u0161ifrovana ili koristi} few {# stavke su \u0161ifrovane ili koriste} other {# stavki je \u0161ifrovano ili koristi}} nepodr\u017Eanu kompresiju}}, prva: {path}. {count, plural, one {Nije analizirana} few {Nisu analizirane} other {Nisu analizirane}}.",
+  "finding.archive.unreadable-entry.fix": "{reason, select, invalid-name {Preimenujte ove fajlove ili ih izostavite iz arhive; nazivi sa kontrolnim znakovima ne mogu pouzdano da se otpreme.} other {Napravite arhivu ponovo, bez lozinke i sa standardnom ZIP kompresijom.}}",
   "finding.archive.compression-bomb.title": "Stavka sa sumnjivom kompresijom",
   "finding.archive.compression-bomb.detail": "{path} se raspakuje mnogo vi\u0161e nego obi\u010Dni fajlovi ili preko navedene veli\u010Dine. Presko\u010Dena je radi za\u0161tite ovog ure\u0111aja.",
   "finding.archive.compression-bomb.fix": "Ako je fajl ispravan, analizirajte folder umesto arhive ili sa\u010Duvajte fajl bez kompresije.",
@@ -1393,7 +1443,7 @@ var core2 = {
   "finding.deploy.spa-fallback.detail": "Aplikacija menja adresu u pregleda\u010Du. Direktno otvaranje takve adrese ili osve\u017Eavanje stranice vra\u0107a 404, osim ako server ne odgovori stranicom index.html.",
   "finding.deploy.spa-fallback.fix": "Dodajte rezervno pravilo (na primer .htaccess preusmeravanje na /index.html) ili uklju\u010Dite SPA opciju na hostingu.",
   "finding.deploy.large-file.title": "Veoma veliki fajl",
-  "finding.deploy.large-file.detail": "{path} ima {size} MB{count, plural, one {} few { (ukupno # velika fajla)} other { (ukupno # velikih fajlova)}}. Otpremanje i neke platforme ograni\u010Davaju veli\u010Dinu fajla.",
+  "finding.deploy.large-file.detail": "{path} ima {size} MB{count, plural, =1 {} one { (ukupno # veliki fajl)} few { (ukupno # velika fajla)} other { (ukupno # velikih fajlova)}}. Otpremanje i neke platforme ograni\u010Davaju veli\u010Dinu fajla.",
   "finding.deploy.large-file.fix": "Velike medijske fajlove slu\u017Eite iz servisa za skladi\u0161tenje ili video, ili proverite ograni\u010Denja hostinga.",
   "finding.deploy.provider-config.title": "Pode\u0161avanja za jednu odre\u0111enu platformu",
   "finding.deploy.provider-config.detail": "{files} pode\u0161ava {provider, ref, provider}. Preusmeravanja, zaglavlja i funkcije definisani tamo drugi hosting ignori\u0161e.",
@@ -1764,7 +1814,7 @@ function comparator(token, flavor) {
     case ">=":
       return { low: low(version), high: INFINITY };
     case ">":
-      return { low: nextAfter(version), high: INFINITY };
+      return { low: flavor === "npm" ? nextAfter(version) : low(version) + 1, high: INFINITY };
     case "<=":
       return { low: 0, high: nextAfter(version) };
     case "<":
@@ -1899,11 +1949,14 @@ function checkRequirement(requirement, app, profile) {
       return check(id, supported ? "met" : "unmet", supported ? "compat.static.met" : "compat.static.unmet");
     }
     case "build-step": {
-      const onServer = profile.deployment?.buildOnServer === true;
+      const onServer = profile.deployment?.buildOnServer;
       const support = requirement.runtime ? runtimeSupport(profile, requirement.runtime) : void 0;
-      if (onServer && support?.supported)
-        return check(id, "met", "compat.build.on-server", { command: app.build.command ?? "-" });
-      return check(id, "met", "compat.build.local", { command: app.build.command ?? "-" });
+      const command = app.build.command ?? "-";
+      if (onServer === true && support?.supported)
+        return check(id, "met", "compat.build.on-server", { command });
+      if (onServer === void 0)
+        return check(id, "met", "compat.build.unknown", { command });
+      return check(id, "met", "compat.build.local", { command });
     }
     case "runtime":
     case "persistent-process": {
@@ -1919,12 +1972,16 @@ function checkRequirement(requirement, app, profile) {
       if (requirement.alternatives.length > 0 && profile.static?.supported) {
         return check(id, "change-required", "compat.process.static-alternative", { runtime: runtime2 ?? "-" }, requirement.alternatives);
       }
+      if (needsProcess && processes === false)
+        return check(id, "unmet", "compat.process.unsupported", { runtime: runtime2 ?? "-" });
       if (needsProcess && processes === void 0 && (support?.supported || !runtime2)) {
         return check(id, "unknown", "compat.process.unknown", { runtime: runtime2 ?? "-" });
       }
-      if (runtime2 && support === void 0)
+      if (!runtime2)
+        return check(id, "unknown", "compat.process.unknown-runtime");
+      if (support === void 0)
         return check(id, "unknown", "compat.runtime.unknown", { runtime: runtime2 });
-      return check(id, "unmet", needsProcess ? "compat.process.unsupported" : "compat.runtime.unsupported", { runtime: runtime2 ?? "-" });
+      return check(id, "unmet", "compat.runtime.unsupported", { runtime: runtime2 });
     }
     case "database": {
       const engine = requirement.engine ?? "";
@@ -1945,6 +2002,8 @@ function checkRequirement(requirement, app, profile) {
           explain("compat.change.external-database", { engine })
         ]);
       }
+      if (profile.databases.external === void 0)
+        return check(id, "unknown", "compat.database.unlisted", { engine });
       return check(id, "unmet", "compat.database.unmet", { engine });
     }
     case "php-extension":
@@ -2195,8 +2254,11 @@ var boolean = (value, path, issues) => {
   if (typeof value !== "boolean")
     issues.push({ path, message: "must be true or false" });
 };
+function codePoints(value) {
+  return value.length - (value.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0);
+}
 var text = (max2 = 2e3) => (value, path, issues) => {
-  if (typeof value !== "string" || value.trim() === "" || value.length > max2) {
+  if (typeof value !== "string" || value.trim() === "" || codePoints(value) > max2) {
     issues.push({ path, message: `must be a non-empty string of at most ${max2} characters` });
   }
 };
@@ -2236,10 +2298,10 @@ function object(shape, required = []) {
       return;
     }
     for (const key2 of required)
-      if (!(key2 in value))
+      if (!Object.hasOwn(value, key2))
         issues.push({ path: `${path}.${key2}`, message: "is required" });
     for (const [key2, entry] of Object.entries(value)) {
-      const validate = shape[key2];
+      const validate = Object.hasOwn(shape, key2) ? shape[key2] : void 0;
       if (validate)
         validate(entry, `${path}.${key2}`, issues);
       else if (!key2.startsWith("x-"))
@@ -2372,6 +2434,10 @@ var AnalysisContext = class {
       this.unreadable.set(path, unsafe2 ? "unsafe" : "unreadable");
       return null;
     }
+    if (bytes[0] === 255 && bytes[1] === 254)
+      return new TextDecoder("utf-16le").decode(bytes);
+    if (bytes[0] === 254 && bytes[1] === 255)
+      return new TextDecoder("utf-16be").decode(bytes);
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) {
       this.unreadable.set(path, "binary");
       return null;
@@ -2458,6 +2524,16 @@ function readToml(source) {
     if (!pair?.[1])
       continue;
     let value = pair[2] ?? "";
+    const triple = /^("""|''')/.exec(value)?.[1];
+    if (triple && !value.slice(3).includes(triple)) {
+      while (i2 + 1 < lines.length) {
+        const next = lines[++i2] ?? "";
+        value += `
+${next}`;
+        if (next.includes(triple))
+          break;
+      }
+    }
     if (value.startsWith("[") && !balanced(value)) {
       while (i2 + 1 < lines.length && !balanced(value))
         value += ` ${(lines[++i2] ?? "").trim()}`;
@@ -2520,7 +2596,7 @@ function yamlList(source, key2) {
     if (inline.startsWith("["))
       return stringArray(inline).concat(plainFlowItems(inline));
     for (let j = i2 + 1; j < lines.length; j++) {
-      const item = /^\s+-\s*(.+?)\s*$/.exec(lines[j] ?? "");
+      const item = /^\s*-\s+(.+?)\s*$/.exec(lines[j] ?? "");
       if (item?.[1])
         items.push(unquote(item[1]) ?? "");
       else if ((lines[j] ?? "").trim() !== "")
@@ -2569,9 +2645,10 @@ var CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 function normalizeEntryPath(raw) {
   if (raw.length === 0)
     return { ok: false, reason: "empty" };
-  if (raw.length > MAX_PATH_LENGTH || CONTROL_CHARACTERS.test(raw)) {
+  if (raw.length > MAX_PATH_LENGTH)
     return { ok: false, reason: "invalid" };
-  }
+  if (CONTROL_CHARACTERS.test(raw))
+    return { ok: false, reason: "control-character" };
   const unified = raw.replaceAll("\\", "/");
   if (unified.startsWith("/") || /^[A-Za-z]:/.test(unified)) {
     return { ok: false, reason: "absolute" };
@@ -2589,7 +2666,13 @@ function normalizeEntryPath(raw) {
   }
   if (segments.length === 0)
     return { ok: false, reason: "empty" };
+  if (/^[A-Za-z]:/.test(segments[0] ?? ""))
+    return { ok: false, reason: "absolute" };
   return { ok: true, path: segments.join("/"), directory };
+}
+function optionPath(raw) {
+  const normalized = normalizeEntryPath(raw.trim());
+  return normalized.ok ? normalized.path : raw.trim() === "." || raw.trim() === "./" ? "" : raw;
 }
 function joinPath(directory, name) {
   return directory === "" ? name : `${directory}/${name}`;
@@ -2657,10 +2740,11 @@ var ROOT_MARKERS = /* @__PURE__ */ new Set([
   "Containerfile",
   "wp-config.php",
   "wp-config-sample.php",
-  "deno.json"
+  "deno.json",
+  "pnpm-workspace.yaml"
 ]);
 var PAGE_MARKERS = /* @__PURE__ */ new Set(["index.html", "index.htm", "index.php"]);
-var NON_APP_SEGMENT = /^(test|tests|__tests__|spec|specs|fixtures?|__fixtures__|__mocks__|e2e|cypress|playwright|examples?|samples?|stubs|dist|build|out|\.output|_site|public|storage|tmp|temp)$/i;
+var NON_APP_SEGMENT = /^(test|tests|__tests__|spec|specs|fixtures?|__fixtures__|__mocks__|e2e|cypress|playwright|examples?|samples?|stubs|dist|build|out|\.output|_site|public|storage|tmp|temp|\.devcontainer|\.github)$/i;
 var MAX_ROOT_DEPTH = 4;
 var MAX_PAGE_ROOT_DEPTH = 3;
 var MAX_ROOTS = 40;
@@ -2813,12 +2897,38 @@ function lineStartsOf(text2) {
   return starts;
 }
 function splitSrcset(value) {
-  return value.split(",").map((candidate) => candidate.trim().split(/\s+/)[0] ?? "").filter((url) => url !== "");
+  const urls = [];
+  let i2 = 0;
+  while (i2 < value.length) {
+    while (i2 < value.length && /[\s,]/.test(value.charAt(i2)))
+      i2++;
+    const start = i2;
+    while (i2 < value.length && !/\s/.test(value.charAt(i2)))
+      i2++;
+    const raw = value.slice(start, i2);
+    const url = raw.replace(/,+$/, "");
+    if (url !== "")
+      urls.push(url);
+    if (url !== raw)
+      continue;
+    let depth = 0;
+    for (; i2 < value.length; i2++) {
+      const char = value.charAt(i2);
+      if (char === "(")
+        depth++;
+      else if (char === ")")
+        depth = Math.max(0, depth - 1);
+      else if (char === "," && depth === 0)
+        break;
+    }
+  }
+  return urls;
 }
 function readPage(html) {
   const lines = lineStartsOf(html);
   const facts = {
-    title: /<title[^>]*>\s*[^<\s][^<]*<\/title>/i.test(html),
+    // An SVG can hold its own <title>, which names the graphic, not the page.
+    title: /<title[^>]*>\s*[^<\s][^<]*<\/title>/i.test(html.replace(/<svg\b[\s\S]*?<\/svg>/gi, "")),
     description: false,
     lang: false,
     viewport: false,
@@ -2902,6 +3012,7 @@ var FINDING_RULES = {
   "secret.assignment": { category: "security", severity: "medium", certainty: "heuristic" },
   "secret.env-file": { category: "security", severity: "critical", certainty: "confirmed" },
   "secret.public-variable": { category: "security", severity: "medium", certainty: "heuristic" },
+  "secret.browser-key": { category: "security", severity: "medium", certainty: "heuristic" },
   "exposure.vcs-metadata": { category: "security", severity: "high", certainty: "confirmed" },
   "exposure.database-dump": { category: "security", severity: "high", certainty: "confirmed" },
   "exposure.backup-file": { category: "security", severity: "high", certainty: "confirmed" },
@@ -2932,7 +3043,7 @@ var FINDING_RULES = {
   "deploy.provider-config": { category: "deployment", severity: "low", certainty: "confirmed" },
   "deploy.dependencies-included": {
     category: "deployment",
-    severity: "low",
+    severity: "medium",
     certainty: "confirmed"
   },
   "seo.missing-title": { category: "seo", severity: "medium", certainty: "confirmed" },
@@ -3041,23 +3152,32 @@ var TOKEN_PATTERNS = [
   {
     id: "sendgrid-key",
     label: "SendGrid API key",
-    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g,
+    pattern: /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
     prefix: "SG.",
     certainty: "confirmed",
     severity: "high"
-  },
+  }
+];
+var BROWSER_KEY_PATTERNS = [
   {
     id: "google-api-key",
     label: "Google API key",
-    pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g,
+    pattern: /\bAIza[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])/g,
     prefix: "AIza",
     certainty: "heuristic",
     severity: "medium"
   }
 ];
-var PRIVATE_KEY = /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/g;
-var CONNECTION_STRING = /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/([^:\s/@'"`]+):([^@\s'"`]+)@/g;
-var ASSIGNMENT = /\b(password|passwd|db_pass(?:word)?|secret|secret_key|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)\b["']?\s*[:=]>?\s*["']([^"'\s]{8,})["']/gi;
+var BROWSER_KEY_VALUES = BROWSER_KEY_PATTERNS.map((entry) => new RegExp(`^(?:${entry.pattern.source})$`));
+function isBrowserKey(value) {
+  return BROWSER_KEY_VALUES.some((pattern) => pattern.test(value));
+}
+function isDocumentedExample(token) {
+  return token.includes("EXAMPLE");
+}
+var PRIVATE_KEY = /(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----)(?:\s|\\[rn])+(?:[A-Za-z-]+: [^\r\n\\]*(?:\s|\\[rn])+)*[A-Za-z0-9+/]{40}/g;
+var CONNECTION_STRING = /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)(?:\+[a-z0-9]+)?:\/\/([^:\s/@'"`]*):([^@\s'"`]+)@/g;
+var ASSIGNMENT = /(?<![A-Za-z0-9_-])([A-Za-z0-9_-]*?(?:password|passwd|db_pass|secret(?:[_-]?access)?(?:[_-]?key)?|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret))\b["']?\s*[:=]>?\s*["']([^"'\s]{8,})["']/gi;
 var NPMRC_TOKEN = /_authToken\s*=\s*([^\s$][^\s]*)/g;
 var PLACEHOLDER = /^(?:x+|\*+|\.+|-+|0+|changeme|change[-_]?me|placeholder|example|sample|secret|password|passw0rd|test|testing|dummy|null|none|undefined|todo|fixme|your[-_].*|my[-_].*|<.*>|\{.*\}|\[.*\]|.*_here|!changeme!|.*example.*|.*\$\{.*|%env\(.*|process\.env.*|env\(.*)$/i;
 function isPlaceholder(value) {
@@ -3070,6 +3190,11 @@ function isPlaceholder(value) {
     return true;
   return false;
 }
+function looksLikeSecretValue(value) {
+  if (value.includes("|"))
+    return false;
+  return /\d/.test(value) || /[^\p{L}\p{N}]/u.test(value) || value.length >= 20;
+}
 function mask(prefix, matchLength) {
   return `${prefix}${"*".repeat(Math.min(Math.max(matchLength - prefix.length, 4), 16))}`;
 }
@@ -3079,6 +3204,27 @@ function lineOf(text2, index) {
     if (text2.charCodeAt(i2) === 10)
       line++;
   return line;
+}
+function lineLocator(text2) {
+  let starts = null;
+  return (index) => {
+    if (starts === null) {
+      starts = [0];
+      for (let i2 = 0; i2 < text2.length; i2++)
+        if (text2.charCodeAt(i2) === 10)
+          starts.push(i2 + 1);
+    }
+    let low2 = 0;
+    let high = starts.length - 1;
+    while (low2 < high) {
+      const mid = Math.ceil((low2 + high) / 2);
+      if ((starts[mid] ?? 0) <= index)
+        low2 = mid;
+      else
+        high = mid - 1;
+    }
+    return low2 + 1;
+  };
 }
 var SECRET_NAME = /(SECRET|PASSWORD|PASSWD|PRIVATE|TOKEN|API_KEY|APIKEY|ACCESS_KEY|CREDENTIAL)/i;
 var PUBLIC_BY_DESIGN = /(PUBLISHABLE|PUBLIC_KEY|ANON_KEY|SITE_KEY|_PUBLIC_TOKEN$)/i;
@@ -3095,11 +3241,14 @@ var MAX_LOCATIONS = 20;
 var LARGE_FILE_BYTES = 25 * 1024 * 1024;
 var MAX_PAGES = 300;
 var TEST_PATH = /(^|\/)(test|tests|__tests__|spec|fixtures?|__fixtures__|__mocks__|e2e|examples?)\//i;
-var ENV_FILE = /^\.env(\..+)?$/;
+var ENV_FILE = /^(\.env(\..+)?|\.envrc|\.dev\.vars)$/;
 var ENV_TEMPLATE = /\.(example|sample|template|dist|defaults|schema)$/;
 var BACKUP_FILE = /(\.(bak|backup|old|orig|save|swp|swo|tmp)|~)$/i;
 var ARCHIVE_FILE = /\.(zip|tar|tgz|tar\.gz|rar|7z)$/i;
 var DUMP_FILE = /\.(sql|sql\.gz|dump|sqlite3?|db)$/i;
+var SOURCE_MAP = /\.(?:[cm]?js|css)\.map$/i;
+var ERROR_PAGE = /(^|\/)(404|500)(\/index)?\.html?$/i;
+var MAX_SHOWN_REFERENCE = 200;
 var DEV_FILES = /* @__PURE__ */ new Set([
   ".DS_Store",
   "Thumbs.db",
@@ -3107,6 +3256,9 @@ var DEV_FILES = /* @__PURE__ */ new Set([
   ".editorconfig",
   "docker-compose.override.yml"
 ]);
+function excludesFromPackage(id) {
+  return id.startsWith("secret.") && id !== "secret.public-variable" && id !== "secret.browser-key";
+}
 var FindingSet = class {
   onSecretPath;
   findings = /* @__PURE__ */ new Map();
@@ -3114,13 +3266,13 @@ var FindingSet = class {
     this.onSecretPath = onSecretPath;
   }
   add(draft) {
-    if (draft.location && draft.id.startsWith("secret.") && draft.id !== "secret.public-variable")
-      this.onSecretPath?.(draft.location.path);
     const rule = FINDING_RULES[draft.id];
     const severity = draft.severity ?? rule.severity;
     const certainty = draft.certainty ?? rule.certainty;
-    const kind = draft.params?.kind ?? "";
-    const key2 = `${draft.id}|${draft.app ?? ""}|${severity}|${certainty}|${kind}`;
+    if (draft.location && excludesFromPackage(draft.id))
+      this.onSecretPath?.(draft.location.path, certainty);
+    const group = draft.group ?? draft.params?.kind ?? "";
+    const key2 = `${draft.id}|${draft.app ?? ""}|${severity}|${certainty}|${group}`;
     let finding = this.findings.get(key2);
     if (!finding) {
       finding = {
@@ -3208,38 +3360,55 @@ async function scanFiles(context, scope, set, onProgress) {
   const files = [...context.inventory.files.values()].filter((file2) => !SECRET_SCAN_EXCLUDED.test(file2.path));
   let done = 0;
   for (const file2 of files) {
-    if (done % 100 === 0) {
-      throwIfAborted(context.signal);
+    throwIfAborted(context.signal);
+    if (done % 100 === 0)
       onProgress?.({ phase: "scanning", done, total: files.length });
-    }
     done++;
     const text2 = await context.readText(file2.path);
     if (text2 === null)
       continue;
     const app = appOf(scope.apps, file2.path);
-    const inTests = TEST_PATH.test(file2.path);
     const exposed = isPublic(scope, file2.path);
+    const lowered = TEST_PATH.test(file2.path) && !exposed;
     const name = baseName(file2.path);
+    const lineAt2 = lineLocator(text2);
     for (const match of text2.matchAll(PRIVATE_KEY)) {
       set.add({
         id: "secret.private-key",
         app,
-        ...inTests ? { severity: "medium", certainty: "heuristic" } : {},
-        location: { path: file2.path, line: lineOf(text2, match.index), redacted: match[0] }
+        ...lowered ? { severity: "medium", certainty: "heuristic" } : {},
+        location: { path: file2.path, line: lineAt2(match.index), redacted: match[1] ?? "" }
       });
     }
     for (const pattern of TOKEN_PATTERNS) {
       for (const match of text2.matchAll(pattern.pattern)) {
-        const severity = inTests ? "low" : exposed && pattern.severity !== "low" ? "critical" : pattern.severity;
+        if (isDocumentedExample(match[0]))
+          continue;
+        const severity = lowered ? "low" : exposed && pattern.severity !== "low" ? "critical" : pattern.severity;
         set.add({
           id: "secret.token",
           app,
           severity,
-          certainty: inTests ? "heuristic" : pattern.certainty,
+          certainty: lowered ? "heuristic" : pattern.certainty,
           params: { kind: pattern.label },
           location: {
             path: file2.path,
-            line: lineOf(text2, match.index),
+            line: lineAt2(match.index),
+            redacted: mask(pattern.prefix, match[0].length)
+          }
+        });
+      }
+    }
+    for (const pattern of BROWSER_KEY_PATTERNS) {
+      for (const match of text2.matchAll(pattern.pattern)) {
+        set.add({
+          id: "secret.browser-key",
+          app,
+          ...lowered ? { severity: "low" } : {},
+          params: { kind: pattern.label },
+          location: {
+            path: file2.path,
+            line: lineAt2(match.index),
             redacted: mask(pattern.prefix, match[0].length)
           }
         });
@@ -3252,10 +3421,10 @@ async function scanFiles(context, scope, set, onProgress) {
       set.add({
         id: "secret.connection-string",
         app,
-        ...inTests ? { severity: "low", certainty: "heuristic" } : {},
+        ...lowered ? { severity: "low", certainty: "heuristic" } : {},
         location: {
           path: file2.path,
-          line: lineOf(text2, match.index),
+          line: lineAt2(match.index),
           redacted: `${match[1] ?? ""}://****:****@`
         }
       });
@@ -3269,27 +3438,29 @@ async function scanFiles(context, scope, set, onProgress) {
           params: { kind: "npm registry token" },
           location: {
             path: file2.path,
-            line: lineOf(text2, match.index),
+            line: lineAt2(match.index),
             redacted: "_authToken=****"
           }
         });
       }
     }
-    const minified = /\.min\.|[.-][A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) || text2.length > 5e3 && !text2.slice(0, 5e3).includes("\n");
+    const minified = /\.min\.|[.-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) || text2.length > 5e3 && !text2.slice(0, 5e3).includes("\n");
     const isEnvFile = ENV_FILE.test(name);
     if (!minified && !isEnvFile && !/\.(md|txt|html?)$/i.test(name)) {
       for (const match of text2.matchAll(ASSIGNMENT)) {
         const value = match[2] ?? "";
         if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value))
           continue;
+        if (!looksLikeSecretValue(value) || isBrowserKey(value))
+          continue;
         set.add({
           id: "secret.assignment",
           app,
-          ...inTests ? { severity: "low" } : {},
+          ...lowered ? { severity: "low" } : {},
           params: { name: (match[1] ?? "").toLowerCase() },
           location: {
             path: file2.path,
-            line: lineOf(text2, match.index),
+            line: lineAt2(match.index),
             redacted: `${match[1] ?? ""} = "****"`
           }
         });
@@ -3327,14 +3498,14 @@ function checkLayout(context, scope, set) {
     }
     if (skipped.reason === "dependencies" && baseName(skipped.path) === "node_modules") {
       if (isPublic(scope, skipped.path))
+        set.add({ id: "deploy.dependencies-included", app, location: { path: skipped.path } });
+      else if (context.source.kind === "archive")
         set.add({
           id: "deploy.dependencies-included",
           app,
-          severity: "medium",
+          severity: "low",
           location: { path: skipped.path }
         });
-      else if (context.source.kind === "archive")
-        set.add({ id: "deploy.dependencies-included", app, location: { path: skipped.path } });
     }
   }
   for (const file2 of inventory.files.values()) {
@@ -3343,7 +3514,9 @@ function checkLayout(context, scope, set) {
     const app = appOf(scope.apps, file2.path);
     const location = { path: file2.path };
     if (exposed) {
-      if (DUMP_FILE.test(name))
+      if (DEV_FILES.has(name) || name.startsWith("._"))
+        set.add({ id: "exposure.dev-files", app, location });
+      else if (DUMP_FILE.test(name))
         set.add({ id: "exposure.database-dump", app, location });
       else if (BACKUP_FILE.test(name))
         set.add({ id: "exposure.backup-file", app, location });
@@ -3357,10 +3530,8 @@ function checkLayout(context, scope, set) {
         });
       else if (/\.log$/i.test(name))
         set.add({ id: "exposure.log-file", app, location });
-      else if (/\.(js|css)\.map$/i.test(name))
+      else if (SOURCE_MAP.test(name))
         set.add({ id: "exposure.source-map", app, location });
-      else if (DEV_FILES.has(name) || name.startsWith("._"))
-        set.add({ id: "exposure.dev-files", app, location });
     } else if (DUMP_FILE.test(name) && !TEST_PATH.test(file2.path) && !/\.(sqlite3?|db)$/i.test(name)) {
       set.add({ id: "exposure.database-dump", app, severity: "medium", location });
     }
@@ -3387,8 +3558,9 @@ function checkLayout(context, scope, set) {
       set.add({ id: "archive.compression-bomb", app, location });
     else if (issue.code === "case-collision")
       set.add({ id: "archive.case-collision", app, location });
-    else if (issue.code === "encrypted-entry" || issue.code === "unsupported-compression") {
-      set.add({ id: "archive.unreadable-entry", app, params: { reason: issue.code }, location });
+    else if (issue.code === "encrypted-entry" || issue.code === "unsupported-compression" || issue.code === "invalid-name") {
+      const reason = issue.code === "invalid-name" ? "invalid-name" : "format";
+      set.add({ id: "archive.unreadable-entry", app, group: reason, params: { reason }, location });
     }
   }
   for (const [path, reason] of context.unreadable) {
@@ -3489,6 +3661,7 @@ async function checkConfiguration(context, scope, set) {
       set.add({
         id: "deploy.provider-config",
         app: app.root,
+        group: provider.provider,
         params: {
           provider: provider.provider,
           files: provider.evidence.map((e) => e.detail ?? e.path).join(", ")
@@ -3568,29 +3741,34 @@ async function checkStaticOutputs(context, scope, set) {
       lang: [],
       viewport: []
     };
+    const exists = (target) => context.inventory.hasFile(target) || context.inventory.hasFile(joinPath(target, "index.html")) || context.inventory.hasDirectory(target) || // The walk does not list skipped folders such as vendor/, so their files cannot be checked.
+    context.inventory.skipped.some((skipped) => isWithin(target, skipped.path));
     const checkReference = (from, value, line) => {
       if (!isLocalReference(value))
         return;
-      const target = resolveReference(from, referencePath(value), root);
-      if (target === null || target === "")
+      const path = referencePath(value);
+      const target = resolveReference(from, path, root);
+      if (target === null || target === "" || exists(target))
         return;
-      if (context.inventory.hasFile(target) || context.inventory.hasFile(joinPath(target, "index.html")))
-        return;
-      if (context.inventory.hasDirectory(target))
-        return;
+      const inRoot = relativeTo(target, root);
+      if (path.startsWith("/") && inRoot !== null && inRoot.includes("/")) {
+        if (exists(joinPath(root, inRoot.slice(inRoot.indexOf("/") + 1))))
+          return;
+      }
+      const shown = path.slice(0, MAX_SHOWN_REFERENCE);
       const caseVariant = lowerIndex.get(target.toLowerCase());
       if (caseVariant) {
         set.add({
           id: "deploy.case-mismatch",
           app: app.root,
-          params: { reference: value, actual: caseVariant },
+          params: { reference: shown, actual: caseVariant },
           location: { path: from, line }
         });
-      } else if (isWithin(target, root)) {
+      } else if (isWithin(target, root) && context.inventory.complete) {
         set.add({
           id: "deploy.broken-reference",
           app: app.root,
-          params: { reference: value },
+          params: { reference: shown },
           location: { path: from, line }
         });
       }
@@ -3611,7 +3789,7 @@ async function checkStaticOutputs(context, scope, set) {
         if (!facts.viewport)
           missing.viewport.push(page.path);
       }
-      if (facts.noindex)
+      if (facts.noindex && !ERROR_PAGE.test(page.path))
         set.add({ id: "seo.noindex", app: app.root, location: { path: page.path } });
       for (const insecure of facts.insecure.slice(0, 5)) {
         set.add({
@@ -3817,6 +3995,7 @@ var SKIPPED_BY_NAME = {
   ".wrangler": "provider-cache",
   ".firebase": "provider-cache"
 };
+var SKIPPED_DIRECTORY_NAMES = new Set(Object.keys(SKIPPED_BY_NAME));
 function skipReason(name, siblings) {
   const byName = Object.hasOwn(SKIPPED_BY_NAME, name) ? SKIPPED_BY_NAME[name] : void 0;
   if (byName)
@@ -3845,14 +4024,23 @@ async function walkSource(source, options) {
   walk: for (let head = 0; head < queue.length; head++) {
     throwIfAborted(signal);
     const directory = queue[head] ?? "";
-    const entries = (await source.list(directory)).sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    let listing;
+    try {
+      listing = await source.list(directory);
+    } catch (error) {
+      if (directory === "" || signal?.aborted || isPreflightError(error))
+        throw error;
+      omit("unreadable-directory", 0);
+      continue;
+    }
+    const entries = listing.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     for (const entry of entries) {
       const path = joinPath(directory, entry.name);
       switch (entry.kind) {
         case "directory": {
           let reason = skipReason(entry.name, entries);
           if (!reason && (entry.name === "venv" || entry.name === "env")) {
-            const inside = await source.list(path);
+            const inside = await source.list(path).catch(() => []);
             if (inside.some((child) => child.name === "pyvenv.cfg"))
               reason = "virtual-environment";
           }
@@ -3971,9 +4159,10 @@ var AppFiles = class {
       if (file2.size > MAX_SOURCE_FILE_BYTES || /\.min\.[a-z]+$/.test(file2.path))
         continue;
       const segments = relative5.split("/").slice(0, -1);
-      if (segments.some((segment) => NON_SOURCE_SEGMENT.test(segment)))
-        continue;
       const extension = extensionOf(file2.path);
+      const servedCode = extension === "php" && segments[0] === "public";
+      if (!servedCode && segments.some((segment) => NON_SOURCE_SEGMENT.test(segment)))
+        continue;
       const list = this.byExtension.get(extension);
       if (list)
         list.push(file2.path);
@@ -4193,8 +4382,9 @@ async function readPython(context, root, facts, add, has) {
     const text2 = await context.readText(file2);
     if (text2 !== null) {
       files.push(file2);
-      const block = /install_requires\s*=\s*\[([\s\S]*?)\]/.exec(text2)?.[1];
-      for (const spec of stringArray(block ? `[${block}]` : void 0)) {
+      const start = /install_requires\s*=\s*\[/.exec(text2);
+      const block = start ? bracketBlock(text2, start.index + start[0].length - 1) : void 0;
+      for (const spec of stringArray(block)) {
         const parsed = parseRequirement(spec);
         if (parsed)
           add("pypi", parsed.name, parsed.version, false, file2, parsed.extras);
@@ -4262,6 +4452,27 @@ async function readGoMod(context, root, facts, add) {
   }
   facts.go = { file: file2, goVersion };
 }
+function bracketBlock(text2, open2) {
+  let depth = 0;
+  let quote = null;
+  for (let i2 = open2; i2 < text2.length; i2++) {
+    const char = text2.charAt(i2);
+    if (quote !== null) {
+      if (char === "\\")
+        i2++;
+      else if (char === quote)
+        quote = null;
+      continue;
+    }
+    if (char === '"' || char === "'")
+      quote = char;
+    else if (char === "[")
+      depth++;
+    else if (char === "]" && --depth === 0)
+      return text2.slice(open2, i2 + 1);
+  }
+  return void 0;
+}
 async function readCargo(context, root, facts, add) {
   const file2 = joinPath(root, "Cargo.toml");
   if (!context.inventory.hasFile(file2))
@@ -4272,17 +4483,21 @@ async function readCargo(context, root, facts, add) {
     return;
   }
   const toml = readToml(text2);
+  const seen = /* @__PURE__ */ new Set();
   for (const [k, v] of toml.values) {
     for (const [section, dev] of [
       ["dependencies.", false],
       ["workspace.dependencies.", false],
       ["dev-dependencies.", true]
     ]) {
-      if (k.startsWith(section)) {
-        const name = k.slice(section.length);
-        if (!name.includes("."))
-          add("cargo", name, unquote(v) ?? "", dev, file2);
-      }
+      if (!k.startsWith(section))
+        continue;
+      const [name = "", property] = k.slice(section.length).split(".");
+      if (seen.has(`${section}${name}`))
+        continue;
+      seen.add(`${section}${name}`);
+      const version = property === void 0 ? unquote(v) : unquote(toml.values.get(`${section}${name}.version`));
+      add("cargo", name, version ?? "", dev, file2);
     }
   }
   for (const table of toml.tables) {
@@ -4452,10 +4667,41 @@ var FRAMEWORK_RULES = [
     version: { ecosystem: "npm", name: "gatsby" }
   },
   {
+    id: "react-router",
+    name: "React Router",
+    role: "meta-framework",
+    signals: [
+      dep("npm", "@react-router/dev"),
+      file(configFiles("react-router.config", JS)),
+      script(/\breact-router\s+(build|dev)\b/)
+    ],
+    supersedes: ["react", "vite", "node-http"],
+    version: { ecosystem: "npm", name: "@react-router/dev" }
+  },
+  {
+    id: "remix",
+    name: "Remix",
+    role: "meta-framework",
+    signals: [
+      dep("npm", ["@remix-run/dev", "@remix-run/react"]),
+      file(configFiles("remix.config", JS)),
+      content(configFiles("vite.config", JS), /@remix-run\/dev/, "vite.config uses the Remix plugin"),
+      script(/\bremix\s+(vite:)?(build|dev)\b/)
+    ],
+    supersedes: ["react", "vite", "node-http"],
+    version: { ecosystem: "npm", name: "@remix-run/react" }
+  },
+  {
     id: "angular",
     name: "Angular",
     role: "frontend",
     signals: [dep("npm", "@angular/core"), file("angular.json"), script(/\bng\s+(build|serve)\b/)],
+    // Angular's server-side rendering runs on an Express server that the project itself contains.
+    supersedesWith: {
+      ecosystem: "npm",
+      names: ["@angular/ssr", "@nguniversal/express-engine"],
+      ids: ["express", "node-http"]
+    },
     version: { ecosystem: "npm", name: "@angular/core" }
   },
   {
@@ -4557,6 +4803,30 @@ var FRAMEWORK_RULES = [
       script(/\beleventy\b/)
     ],
     version: { ecosystem: "npm", name: "@11ty/eleventy" }
+  },
+  {
+    id: "docusaurus",
+    name: "Docusaurus",
+    role: "static-site-generator",
+    signals: [
+      dep("npm", "@docusaurus/core"),
+      file(configFiles("docusaurus.config", JS)),
+      script(/\bdocusaurus\s+(build|start)\b/)
+    ],
+    supersedes: ["react"],
+    version: { ecosystem: "npm", name: "@docusaurus/core" }
+  },
+  {
+    id: "vitepress",
+    name: "VitePress",
+    role: "static-site-generator",
+    signals: [
+      dep("npm", "vitepress"),
+      dir([".vitepress", "docs/.vitepress", "src/.vitepress"], "strong"),
+      script(/\bvitepress\s+(build|dev)\b/)
+    ],
+    supersedes: ["vue", "vite"],
+    version: { ecosystem: "npm", name: "vitepress" }
   },
   {
     id: "wordpress",
@@ -4709,6 +4979,17 @@ var FRAMEWORK_RULES = [
     ]
   },
   {
+    id: "rails",
+    name: "Ruby on Rails",
+    role: "backend",
+    signals: [
+      dep("gem", "rails"),
+      file(["bin/rails", "config/application.rb"]),
+      file("config.ru", "supporting")
+    ],
+    version: { ecosystem: "gem", name: "rails" }
+  },
+  {
     id: "gin",
     name: "Gin",
     role: "backend",
@@ -4822,6 +5103,7 @@ var EXCLUSIVE_ROLES = /* @__PURE__ */ new Set([
 
 // ../packages/preflight/dist/detect/detect.js
 var CONFIDENCE_RANK = { high: 3, medium: 2, low: 1 };
+var NOT_APPLICATION_CODE = /(^|\/)(test|tests|__tests__|spec|specs|e2e|cypress|playwright|mocks?|__mocks__|fixtures?|examples?|stories)\//;
 function confidenceOf(matches) {
   const strong = matches.filter((m) => m.strength === "strong").length;
   const supporting = matches.length - strong;
@@ -4836,7 +5118,7 @@ function confidenceOf(matches) {
     confidence = "medium";
   return confidence;
 }
-async function evaluateSignal(signal, context, manifests, files) {
+async function evaluateSignal(signal, rule, context, manifests, files) {
   const root = files.root;
   switch (signal.type) {
     case "dependency": {
@@ -4844,8 +5126,9 @@ async function evaluateSignal(signal, context, manifests, files) {
         const found = getDependency(manifests, signal.ecosystem, name);
         if (found) {
           const detail = found.version ? `${found.name}@${found.version}` : found.name;
+          const devOnlyServer = found.dev && rule.role === "backend";
           return {
-            strength: signal.strength,
+            strength: devOnlyServer ? "supporting" : signal.strength,
             fromDependency: true,
             evidence: {
               kind: "dependency",
@@ -4907,6 +5190,8 @@ async function evaluateSignal(signal, context, manifests, files) {
     }
     case "code": {
       for (const path of files.source(signal.extensions)) {
+        if (NOT_APPLICATION_CODE.test(relativeTo(path, root) ?? path))
+          continue;
         const text2 = await context.readText(path);
         if (text2 !== null && signal.pattern.test(text2)) {
           return {
@@ -4923,7 +5208,7 @@ async function evaluateSignal(signal, context, manifests, files) {
 async function evaluateRule(rule, context, manifests, files) {
   const matches = [];
   for (const signal of rule.signals) {
-    const match = await evaluateSignal(signal, context, manifests, files);
+    const match = await evaluateSignal(signal, rule, context, manifests, files);
     if (match)
       matches.push(match);
   }
@@ -4952,9 +5237,14 @@ async function detectFrameworks(context, manifests, files) {
     const rule = FRAMEWORK_RULES.find((r) => r.id === framework.id);
     for (const id of rule?.supersedes ?? [])
       superseded.add(id);
+    const conditional = rule?.supersedesWith;
+    if (conditional?.names.some((name) => getDependency(manifests, conditional.ecosystem, name))) {
+      for (const id of conditional.ids)
+        superseded.add(id);
+    }
   }
   const frameworks = found.filter((f) => !superseded.has(f.id));
-  if (!frameworks.some((f) => f.role !== "container" && f.role !== "build-tool")) {
+  if (!frameworks.some((f) => f.role !== "container")) {
     const page = context.inventory.firstFile(files.root, ["index.html", "index.htm"]);
     if (page) {
       frameworks.push({
@@ -5019,6 +5309,8 @@ var GENERATOR_META = [
   [/content=["']Eleventy\b/i, "eleventy"],
   [/content=["']Astro\b/i, "astro"],
   [/content=["']Gatsby\b/i, "gatsby"],
+  [/content=["']Docusaurus\b/i, "docusaurus"],
+  [/content=["']VitePress\b/i, "vitepress"],
   [/content=["']WordPress\b/i, "wordpress"]
 ];
 async function describeArtifact(context, directory) {
@@ -5157,7 +5449,7 @@ var SPA_ROUTERS = [
   "preact-router",
   "@solidjs/router"
 ];
-var HISTORY_ROUTING = /createBrowserRouter|<BrowserRouter|createWebHistory\s*\(|mode\s*:\s*['"]history['"]|createRootRoute|useLocation\s*\(|from\s+['"]wouter['"]/;
+var HISTORY_ROUTING = /createBrowserRouter|<BrowserRouter|createWebHistory\s*\(|mode\s*:\s*['"]history['"]|createRootRoute|from\s+['"]wouter['"]/;
 var HASH_ROUTING = /createHashRouter|<HashRouter|createWebHashHistory|withHashLocation|useHash\s*:\s*true|from\s+['"]svelte-spa-router['"]/;
 async function inspectSpaRouting(input2, inspection) {
   const router = hasAnyDependency(input2.manifests, "npm", SPA_ROUTERS);
@@ -5178,10 +5470,10 @@ async function inspectSpaRouting(input2, inspection) {
   }
   const vueRouter = getDependency(input2.manifests, "npm", "vue-router");
   const legacyVueRouterDefaultsToHash = vueRouter !== void 0 && /^[\^~]?3\./.test(vueRouter.version) && !history;
-  if (history || router === "@angular/router" && !hash)
-    inspection.routing.spaFallback = "required";
-  else if (hash || legacyVueRouterDefaultsToHash)
+  if (hash || legacyVueRouterDefaultsToHash && !history)
     inspection.routing.spaFallback = "not-required";
+  else if (history || router === "@angular/router")
+    inspection.routing.spaFallback = "required";
   else
     inspection.routing.spaFallback = "unknown";
   if (inspection.routing.spaFallback !== "not-required" && await hasFallbackConfig(input2, inspection)) {
@@ -5230,36 +5522,53 @@ async function inspectSpa(input2, inspection) {
 async function inspectAngular(input2, inspection) {
   const workspace = await input2.context.readJson(relative(input2, "angular.json"));
   let outputDir = "dist";
+  let base = "dist";
   let ssr = false;
   if (typeof workspace === "object" && workspace !== null) {
     const projects = workspace.projects ?? {};
     for (const [name, project] of Object.entries(projects)) {
-      const build = project.architect?.build;
-      if (!build)
+      const typed = project;
+      const build = typed.architect?.build ?? typed.targets?.build;
+      if (!build || typed.projectType === "library" || /ng-packagr/.test(build.builder ?? ""))
         continue;
       const options = build.options ?? {};
       const configured = options.outputPath;
-      const base = typeof configured === "string" ? configured : typeof configured === "object" && configured !== null && typeof configured.base === "string" ? configured.base : `dist/${name}`;
+      const paths = typeof configured === "object" && configured !== null ? configured : {};
+      base = typeof configured === "string" ? configured : typeof paths.base === "string" ? paths.base : `dist/${name}`;
+      const browser = typeof paths.browser === "string" ? paths.browser : "browser";
       const applicationBuilder = /:application$/.test(build.builder ?? "");
-      outputDir = applicationBuilder ? `${base}/browser` : base;
+      outputDir = applicationBuilder && browser !== "" ? `${base}/${browser}` : base;
       ssr = options.ssr !== void 0 && options.ssr !== false && options.outputMode !== "static";
       break;
     }
   }
   inspection.build.command = buildScript(input2) ?? "ng build";
-  if (ssr || getDependency(input2.manifests, "npm", "@nguniversal/express-engine")) {
+  if (ssr || getDependency(input2.manifests, "npm", "@nguniversal/express-engine") || getDependency(input2.manifests, "npm", "@angular/ssr")) {
     setServer(inspection, "persistent", "likely", "angular.server.ssr", {}, [
       { kind: "file", path: relative(input2, "angular.json"), detail: "ssr" }
     ]);
     inspection.build.required = true;
     inspection.static.status = "after-changes";
     inspection.static.changes.push(explain("angular.change.static-output"));
-    inspection.server.startCommand = `node ${outputDir.replace(/\/browser$/, "")}/server/server.mjs`;
+    inspection.server.startCommand = `node ${base}/server/server.mjs`;
     return;
   }
   staticBuild(inspection, "spa.server.none");
   await setOutput(input2, inspection, outputDir);
   await inspectSpaRouting(input2, inspection);
+}
+function withoutBlock(text2, key2) {
+  const start = new RegExp(`\\b${key2}\\s*:\\s*\\{`).exec(text2);
+  if (!start)
+    return text2;
+  let depth = 0;
+  for (let i2 = start.index + start[0].length - 1; i2 < text2.length; i2++) {
+    if (text2[i2] === "{")
+      depth++;
+    else if (text2[i2] === "}" && --depth === 0)
+      return text2.slice(0, start.index) + text2.slice(i2 + 1);
+  }
+  return text2.slice(0, start.index);
 }
 async function inspectNuxt(input2, inspection) {
   const config = await readJsConfig(input2, configFiles2("nuxt.config"));
@@ -5267,8 +5576,8 @@ async function inspectNuxt(input2, inspection) {
   const scripts = input2.manifests.npm?.scripts ?? {};
   const nuxtVersion = getDependency(input2.manifests, "npm", "nuxt")?.version ?? "";
   const legacy = /^[\^~]?2\./.test(nuxtVersion);
-  const spa = /\bssr\s*:\s*false/.test(text2);
-  const staticPreset = /preset\s*:\s*['"](static|github[-_]pages)['"]/.test(text2) || /\btarget\s*:\s*['"]static['"]/.test(text2);
+  const spa = /\bssr\s*:\s*false/.test(withoutBlock(text2, "routeRules"));
+  const staticPreset = /preset\s*:\s*['"](static|github[-_]pages|[a-z-]+[-_]static)['"]/.test(text2) || /\btarget\s*:\s*['"]static['"]/.test(text2);
   const buildUsesGenerate = /\bnuxi?\s+generate\b/.test(scripts.build ?? "");
   const serverFiles = input2.files.sourceUnder("server", JS_SOURCE_EXTENSIONS);
   const configEvidence = config ? [{ kind: "setting", path: config.path }] : [];
@@ -5340,9 +5649,10 @@ async function inspectSvelteKit(input2, inspection) {
     return;
   }
   if (adapter === "node") {
+    const out = /\bout\s*:\s*(['"])([^'"]+)\1/.exec(text2)?.[2]?.replace(/^\.\/|\/$/g, "") ?? "build";
     setServer(inspection, "persistent", "confirmed", "sveltekit.server.node", {}, evidence);
-    inspection.server.startCommand = "node build";
-    inspection.build.outputDir = relative(input2, "build");
+    inspection.server.startCommand = `node ${out}`;
+    inspection.build.outputDir = relative(input2, out);
   } else {
     const hasServerCode = serverEndpoints.length + serverLoads.length + hooks.length > 0;
     setServer(inspection, hasServerCode ? "persistent" : "unknown", hasServerCode ? "likely" : "possible", "sveltekit.server.adapter", { adapter }, evidence);
@@ -5422,6 +5732,110 @@ async function inspectGatsby(input2, inspection) {
   staticBuild(inspection, "gatsby.server.static");
   await setOutput(input2, inspection, "public");
 }
+var ROUTE_ACTION = /export\s+(?:async\s+)?function\s+action\b|export\s+const\s+action\s*=/;
+var ROUTE_LOADER = /export\s+(?:async\s+)?function\s+loader\b|export\s+const\s+loader\s*=/;
+async function inspectReactRouter(input2, inspection, framework) {
+  const classicRemix = framework === "remix" && input2.context.inventory.firstFile(input2.root, configFiles2("remix.config")) !== void 0;
+  const config = classicRemix ? null : await readJsConfig(input2, configFiles2(framework === "remix" ? "vite.config" : "react-router.config"));
+  const text2 = config?.text ?? "";
+  const spaMode = /\bssr\s*:\s*false\b/.test(text2);
+  const prerender = /\bprerender\s*[:(]/.test(text2);
+  const configured = /\bbuildDirectory\s*:\s*(['"])([^'"]+)\1/.exec(text2)?.[2];
+  const buildDirectory = (configured !== void 0 ? withinRoot(configured) : null) || "build";
+  const evidence = config ? [{ kind: "setting", path: config.path, detail: `ssr: ${spaMode ? "false" : "true"}` }] : [];
+  const loaders = [];
+  const actions = [];
+  for (const path of input2.files.sourceUnder("app", JS_SOURCE_EXTENSIONS)) {
+    if (/\.client\.[^/]+$/.test(path))
+      continue;
+    const source = stripJsComments(await input2.context.readText(path) ?? "");
+    if (ROUTE_ACTION.test(source))
+      actions.push(path);
+    else if (ROUTE_LOADER.test(source))
+      loaders.push(path);
+  }
+  inspection.routing.serverRoutes.push(...loaders.map((path) => ({ kind: "server-rendered-page", path })), ...actions.map((path) => ({ kind: "server-action", path })));
+  const cli = framework === "react-router" ? "react-router build" : classicRemix ? "remix build" : "remix vite:build";
+  inspection.build.command = buildScript(input2) ?? cli;
+  inspection.build.required = true;
+  if (spaMode) {
+    staticBuild(inspection, "react-router.server.spa", evidence);
+    await setOutput(input2, inspection, `${buildDirectory}/client`);
+    inspection.routing.spaFallback = await hasFallbackConfig(input2, inspection) ? "configured" : "required";
+    const serverOnly = prerender ? actions : [...actions, ...loaders];
+    for (const path of serverOnly) {
+      inspection.static.blockers.push(explain("react-router.blocker.spa-export", { path }, [{ kind: "file", path }]));
+    }
+    if (serverOnly.length > 0)
+      inspection.static.status = "after-changes";
+    return;
+  }
+  inspection.routing.spaFallback = "not-required";
+  const scripts = input2.manifests.npm?.scripts ?? {};
+  const serve = framework === "react-router" ? "react-router-serve" : "remix-serve";
+  inspection.server.startCommand = scripts.start !== void 0 ? `${input2.run} start` : classicRemix ? `${serve} build/index.js` : `${serve} ./${buildDirectory}/server/index.js`;
+  inspection.build.outputDir = relative(input2, buildDirectory);
+  const serverCode = loaders.length + actions.length;
+  setServer(inspection, "persistent", serverCode > 0 ? "confirmed" : "likely", "react-router.server.ssr", { framework: framework === "remix" ? "Remix" : "React Router" }, evidence);
+  if (serverCode > 0) {
+    inspection.static.status = "not-possible";
+    for (const path of [...loaders, ...actions]) {
+      inspection.static.blockers.push(explain("react-router.blocker.server-export", { path }, [{ kind: "file", path }]));
+    }
+  } else {
+    inspection.static.status = "after-changes";
+    inspection.static.changes.push(explain(classicRemix ? "react-router.change.remix-vite" : "react-router.change.spa-mode", {
+      config: config?.path ?? relative(input2, "react-router.config.ts")
+    }));
+  }
+}
+async function inspectDocusaurus(input2, inspection) {
+  const config = await readJsConfig(input2, configFiles2("docusaurus.config"));
+  const build = input2.manifests.npm?.scripts.build ?? "";
+  const outDir = /\bdocusaurus\s+build\b[^&;|]*?--out-dir[\s=](['"]?)([^\s'"&;|]+)\1/.exec(build)?.[2] ?? "build";
+  inspection.build.command = buildScript(input2) ?? "docusaurus build";
+  inspection.routing.spaFallback = "not-required";
+  staticBuild(inspection, "ssg.server.none", config ? [{ kind: "file", path: config.path }] : void 0);
+  await setOutput(input2, inspection, withinRoot(outDir) || "build");
+}
+function withinRoot(...parts) {
+  const segments = [];
+  for (const segment of parts.join("/").split("/")) {
+    if (segment === "" || segment === ".")
+      continue;
+    if (segment === "..") {
+      if (segments.length === 0)
+        return null;
+      segments.pop();
+    } else
+      segments.push(segment);
+  }
+  return segments.join("/");
+}
+async function inspectVitePress(input2, inspection) {
+  const scripts = input2.manifests.npm?.scripts ?? {};
+  const named = Object.entries(scripts).sort(([a], [b]) => a === "build" ? -1 : b === "build" ? 1 : a.localeCompare(b));
+  let siteDir = null;
+  let command = null;
+  for (const [name, script2] of named) {
+    const match = /\bvitepress\s+build(?:\s+([^\s&;|-][^\s&;|]*))?/.exec(script2);
+    if (!match)
+      continue;
+    siteDir = withinRoot(match[1] ?? ".");
+    command = `${input2.run} ${name}`;
+    break;
+  }
+  if (siteDir === null) {
+    siteDir = ["", "docs", "src"].find((dir2) => input2.context.inventory.directories.has(relative(input2, withinRoot(dir2, ".vitepress") ?? ""))) ?? "";
+  }
+  const config = await readJsConfig(input2, ["js", "mjs", "ts", "mts", "cjs", "cts"].map((ext) => withinRoot(siteDir, ".vitepress", `config.${ext}`) ?? ""));
+  const configured = config ? /\boutDir\s*:\s*(['"])([^'"]+)\1/.exec(config.text)?.[2] : void 0;
+  const outDir = (configured !== void 0 ? withinRoot(siteDir, configured) : null) ?? withinRoot(siteDir, ".vitepress/dist") ?? ".vitepress/dist";
+  inspection.build.command = command ?? `npx vitepress build${siteDir ? ` ${siteDir}` : ""}`;
+  inspection.routing.spaFallback = "not-required";
+  staticBuild(inspection, "ssg.server.none", config ? [{ kind: "file", path: config.path }] : void 0);
+  await setOutput(input2, inspection, outDir);
+}
 async function inspectEleventy(input2, inspection) {
   const config = await readJsConfig(input2, [
     "eleventy.config.js",
@@ -5493,7 +5907,27 @@ async function inspectStaticFiles(input2, inspection) {
 }
 
 // ../packages/preflight/dist/runtime/nextjs.js
+var HTTP_METHOD = /\b(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b/g;
 var ROUTE_METHOD = /export\s+(?:async\s+)?function\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|export\s+const\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s*=/g;
+var EXPORT_LIST = /export\s*(?:const\s*)?\{([^}]*)\}/g;
+var GET_PARAMETER = /function\s+GET\s*\(\s*([A-Za-z_$][\w$]*)|\bGET\s*=\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)/;
+function routeMethods(text2) {
+  const methods = /* @__PURE__ */ new Set();
+  for (const match of text2.matchAll(ROUTE_METHOD))
+    methods.add(match[1] ?? match[2] ?? "");
+  for (const list of text2.matchAll(EXPORT_LIST)) {
+    for (const method of (list[1] ?? "").matchAll(HTTP_METHOD))
+      methods.add(method[1] ?? "");
+  }
+  return [...methods].filter(Boolean);
+}
+function readsRequest(text2) {
+  if (/\brequest\b|\bheaders\(\)|\bcookies\(\)/.test(text2))
+    return true;
+  const match = GET_PARAMETER.exec(text2);
+  const name = match?.[1] ?? match?.[2];
+  return name !== void 0 && new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\s*[.[]`).test(text2);
+}
 var USE_SERVER = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use server['"]/;
 var INLINE_USE_SERVER = /\{\s*['"]use server['"]/;
 var DYNAMIC_API = /from\s+['"]next\/headers['"]/;
@@ -5527,11 +5961,14 @@ async function inspectNext(input2, inspection) {
     const inPages = inDirs(pagesDirs, path);
     const name = baseName(path);
     const isMiddleware = /^(middleware|proxy)\.(js|ts|mjs)$/.test(name) && (parentOf(path) === root || parentOf(path) === relative(input2, "src"));
-    if (!inApp && !inPages && !isMiddleware)
-      continue;
     const textOfFile = await context.readText(path);
     if (textOfFile === null)
       continue;
+    if (!inApp && !inPages && !isMiddleware) {
+      if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile))
+        blockers.push({ kind: "server-action", path });
+      continue;
+    }
     if (isMiddleware) {
       blockers.push({ kind: "middleware", path });
       continue;
@@ -5540,11 +5977,10 @@ async function inspectNext(input2, inspection) {
       usesNextImage = true;
     if (inApp) {
       if (/^route\.(js|ts|mjs)$/.test(name)) {
-        const methods = [...textOfFile.matchAll(ROUTE_METHOD)].map((m) => m[1] ?? m[2] ?? "");
-        const writes = methods.filter((m) => m !== "GET" && m !== "HEAD");
+        const writes = routeMethods(textOfFile).filter((m) => m !== "GET" && m !== "HEAD");
         if (writes.length > 0) {
           blockers.push({ kind: "route-handler", path, detail: writes.join(", ") });
-        } else if (!FORCE_STATIC.test(textOfFile) && /\brequest\b|\bheaders\(\)|\bcookies\(\)/.test(textOfFile)) {
+        } else if (!FORCE_STATIC.test(textOfFile) && readsRequest(textOfFile)) {
           blockers.push({ kind: "route-handler", path, detail: "GET (reads the request)" });
         }
         continue;
@@ -6115,7 +6551,21 @@ async function readProcfile(input2) {
 }
 function moduleName(input2, path) {
   const relativePath = relativeTo(path, input2.root) ?? path;
-  return relativePath.replace(/\.py$/, "").replaceAll("/", ".");
+  return relativePath.replace(/\.py$/, "").replace(/(^|\/)__init__$/, "").replaceAll("/", ".");
+}
+async function appTarget(input2, python, entry, constructor, entryPoint) {
+  const top = python.find((path) => path === relative(input2, entryPoint));
+  const topText = top ? await input2.context.readText(top) ?? "" : "";
+  const exported = /^(app|application)\s*=/m.exec(topText)?.[1];
+  if (top && exported)
+    return `${moduleName(input2, top)}:${exported}`;
+  const text2 = await input2.context.readText(entry) ?? "";
+  const module = moduleName(input2, entry);
+  const variable = new RegExp(`^([A-Za-z_]\\w*)\\s*(?::[^=\\n]+)?=\\s*${constructor.source}`, "m").exec(text2)?.[1];
+  if (variable)
+    return `${module}:${variable}`;
+  const factory = /^def\s+(create_app|make_app|create_application|get_app)\s*\(/m.exec(text2)?.[1];
+  return factory ? `"${module}:${factory}()"` : `${module}:app`;
 }
 async function inspectPython(input2, inspection, framework) {
   const python = input2.files.source(["py"]);
@@ -6145,13 +6595,15 @@ async function inspectPython(input2, inspection, framework) {
       command = wsgi ? `gunicorn ${prefix}wsgi` : `uvicorn ${prefix}asgi:application`;
     }
   } else if (framework.id === "flask") {
-    entry = await firstMatch(input2, python, /\bFlask\s*\(\s*__name__/);
+    const constructor = /Flask\s*\(\s*__name__/;
+    entry = await firstMatch(input2, python, constructor);
     if (!command && entry)
-      command = `gunicorn ${moduleName(input2, entry)}:app`;
+      command = `gunicorn ${await appTarget(input2, python, entry, constructor, "wsgi.py")}`;
   } else if (framework.id === "fastapi") {
-    entry = await firstMatch(input2, python, /\bFastAPI\s*\(/);
+    const constructor = /FastAPI\s*\(/;
+    entry = await firstMatch(input2, python, constructor);
     if (!command && entry)
-      command = `uvicorn ${moduleName(input2, entry)}:app --host 0.0.0.0`;
+      command = `uvicorn ${await appTarget(input2, python, entry, constructor, "asgi.py")} --host 0.0.0.0`;
   }
   const evidence = entry ? [{ kind: "file", path: entry }] : framework.evidence;
   setServer(inspection, "persistent", framework.confidence === "high" ? "confirmed" : "likely", "python.server", { framework: framework.name }, evidence);
@@ -6173,6 +6625,53 @@ function inspectCompiledServer(input2, inspection, framework, language) {
   inspection.buildRuntime = language;
   inspection.build.command = language === "go" ? "go build -o server ." : "cargo build --release";
   inspection.server.startCommand = language === "go" ? "./server" : null;
+}
+var RAILS_ASSET_GEMS = [
+  "propshaft",
+  "sprockets-rails",
+  "jsbundling-rails",
+  "cssbundling-rails",
+  "tailwindcss-rails",
+  "dartsass-rails"
+];
+async function inspectRails(input2, inspection, framework) {
+  const { context, manifests } = input2;
+  const procfile = await readProcfile(input2);
+  setServer(inspection, "persistent", framework.confidence === "high" ? "confirmed" : "likely", "rails.server", {}, framework.evidence);
+  serverDefaults(inspection);
+  inspection.server.startCommand = procfile.get("web") ?? "bin/rails server";
+  const assetGem = RAILS_ASSET_GEMS.find((name) => getDependency(manifests, "gem", name) !== void 0);
+  if (assetGem || context.inventory.directories.has(relative(input2, "app/assets"))) {
+    inspection.build.required = true;
+    inspection.build.command = "bin/rails assets:precompile";
+    inspection.buildRuntime = "ruby";
+  } else {
+    inspection.build.required = false;
+  }
+  const production = relative(input2, "config/environments/production.rb");
+  const settings = stripHashComments(await context.readText(production) ?? "");
+  if (/active_storage\.service\s*=\s*:local\b/.test(settings)) {
+    inspection.writableStorage.push({
+      kind: "setting",
+      path: production,
+      detail: "active_storage.service = :local"
+    });
+  }
+  const channels = input2.files.sourceUnder("app/channels", ["rb"]).filter((path) => !/(^|\/)application_cable\//.test(path));
+  if (channels[0]) {
+    inspection.background.websockets.push({
+      kind: "file",
+      path: channels[0],
+      detail: "Action Cable"
+    });
+  }
+  if (context.inventory.hasFile(relative(input2, "config/recurring.yml"))) {
+    inspection.background.scheduledTasks.push({
+      kind: "file",
+      path: relative(input2, "config/recurring.yml"),
+      detail: "Solid Queue recurring tasks"
+    });
+  }
 }
 function inspectContainerOnly(input2, inspection) {
   const dockerfile = input2.manifests.dockerfile;
@@ -6279,7 +6778,13 @@ var SERVICE_PACKAGES = {
   },
   gem: {
     pg: ["database", "postgresql"],
-    mysql2: ["database", "mysql"]
+    mysql2: ["database", "mysql"],
+    trilogy: ["database", "mysql"],
+    sqlite3: ["database", "sqlite"],
+    mongoid: ["database", "mongodb"],
+    redis: ["cache", "redis"],
+    sidekiq: ["queue", "redis"],
+    "aws-sdk-s3": ["object-storage", "s3"]
   }
 };
 var URL_SCHEMES = {
@@ -6310,16 +6815,16 @@ var DJANGO_ENGINES = {
   oracle: "oracle"
 };
 var COMPOSE_IMAGES = [
-  [/^(?:.*\/)?(postgres|postgis\/postgis)(:|$)/, ["database", "postgresql"]],
-  [/^(?:.*\/)?mysql(:|$)/, ["database", "mysql"]],
-  [/^(?:.*\/)?mariadb(:|$)/, ["database", "mariadb"]],
-  [/^(?:.*\/)?mongo(:|$)/, ["database", "mongodb"]],
-  [/^(?:.*\/)?(redis|valkey)(:|$)/, ["cache", "redis"]],
-  [/^(?:.*\/)?memcached(:|$)/, ["cache", "memcached"]],
-  [/^(?:.*\/)?rabbitmq(:|$)/, ["queue", "rabbitmq"]],
-  [/^(?:.*\/)?(elasticsearch|opensearch)(:|$)/, ["search", "elasticsearch"]],
-  [/^(?:.*\/)?meilisearch(:|$)/, ["search", "meilisearch"]],
-  [/^(?:.*\/)?minio(:|$)/, ["object-storage", "s3"]]
+  [/^(?:.*\/)?(postgres(?:ql)?|postgis)([:@]|$)/, ["database", "postgresql"]],
+  [/^(?:.*\/)?mysql([:@]|$)/, ["database", "mysql"]],
+  [/^(?:.*\/)?mariadb([:@]|$)/, ["database", "mariadb"]],
+  [/^(?:.*\/)?mongo(?:db)?([:@]|$)/, ["database", "mongodb"]],
+  [/^(?:.*\/)?(redis|valkey|redis-stack(?:-server)?)([:@]|$)/, ["cache", "redis"]],
+  [/^(?:.*\/)?memcached([:@]|$)/, ["cache", "memcached"]],
+  [/^(?:.*\/)?rabbitmq([:@]|$)/, ["queue", "rabbitmq"]],
+  [/^(?:.*\/)?(elasticsearch|opensearch)([:@]|$)/, ["search", "elasticsearch"]],
+  [/^(?:.*\/)?meilisearch([:@]|$)/, ["search", "meilisearch"]],
+  [/^(?:.*\/)?minio([:@]|$)/, ["object-storage", "s3"]]
 ];
 var PHP_DATABASE_CODE = [
   [/\bmysqli_connect\s*\(|\bnew\s+mysqli\s*\(|["']mysql:(?:host|dbname|unix_socket)=/, "mysql"],
@@ -6515,10 +7020,18 @@ var BACKGROUND_PACKAGES = {
   croner: "scheduledTasks",
   "@nestjs/schedule": "scheduledTasks",
   apscheduler: "scheduledTasks",
-  "django-celery-beat": "scheduledTasks"
+  "django-celery-beat": "scheduledTasks",
+  sidekiq: "workers",
+  good_job: "workers",
+  solid_queue: "workers",
+  resque: "workers",
+  delayed_job: "workers",
+  "sidekiq-cron": "scheduledTasks",
+  whenever: "scheduledTasks",
+  clockwork: "scheduledTasks"
 };
 function detectBackgroundDependencies(manifests, inspection) {
-  for (const ecosystem of ["npm", "pypi"]) {
+  for (const ecosystem of ["npm", "pypi", "gem"]) {
     for (const dependency of dependenciesOf(manifests, ecosystem)) {
       const slot = BACKGROUND_PACKAGES[dependency.name] ?? BACKGROUND_PACKAGES[dependency.name.toLowerCase()];
       if (!slot || dependency.dev)
@@ -6716,6 +7229,10 @@ function pinToRange(pin) {
   const match = /^v?(\d+)(?:\.\d+){0,2}$/.exec(pin.trim());
   return match?.[1] ? `${match[1]}.x` : null;
 }
+function rubyPinToRange(pin) {
+  const match = /^(?:ruby-)?(\d+)\.(\d+)(?:\.\d+)?$/.exec(pin.trim());
+  return match?.[1] && match[2] ? `${match[1]}.${match[2]}.x` : null;
+}
 async function collectRuntimeVersions(context, manifests, monorepoTop) {
   const versions = [];
   const add = (runtime2, range, source) => {
@@ -6725,6 +7242,13 @@ async function collectRuntimeVersions(context, manifests, monorepoTop) {
   const engines = manifests.npm?.engines.node;
   if (engines && manifests.npm)
     add("node", engines, manifests.npm.file);
+  if (manifests.npm && monorepoTop !== null && monorepoTop !== manifests.root) {
+    const top = joinPath(monorepoTop, "package.json");
+    const json = await context.readJson(top);
+    const node = typeof json === "object" && json !== null ? json.engines?.node : void 0;
+    if (typeof node === "string" && node.trim() !== "")
+      add("node", node, top);
+  }
   for (const directory of [manifests.root, monorepoTop]) {
     if (directory === null)
       continue;
@@ -6746,6 +7270,13 @@ async function collectRuntimeVersions(context, manifests, monorepoTop) {
     add("rust", `>=${manifests.cargo.rustVersion}`, manifests.cargo.file);
   if (manifests.ruby?.version)
     add("ruby", manifests.ruby.version, manifests.ruby.file);
+  if (manifests.ruby) {
+    const path = joinPath(manifests.root, ".ruby-version");
+    const text2 = await context.readText(path);
+    const range = text2 === null ? null : rubyPinToRange(text2);
+    if (range)
+      add("ruby", range, path);
+  }
   for (const entry of DOCUMENTED_MINIMUMS) {
     if (versions.some((v) => v.runtime === entry.runtime))
       continue;
@@ -6856,12 +7387,23 @@ async function inspectByFramework(input2, inspection, detection) {
       await inspectGatsby(input2, inspection);
       language = "node";
       break;
+    case "react-router":
+    case "remix":
+      await inspectReactRouter(input2, inspection, primary);
+      language = "node";
+      break;
     case "angular":
       await inspectAngular(input2, inspection);
       language = "node";
       break;
     case "eleventy":
       await inspectEleventy(input2, inspection);
+      break;
+    case "docusaurus":
+      await inspectDocusaurus(input2, inspection);
+      break;
+    case "vitepress":
+      await inspectVitePress(input2, inspection);
       break;
     case "hugo":
       await inspectHugo(input2, inspection);
@@ -6875,6 +7417,13 @@ async function inspectByFramework(input2, inspection, detection) {
     case "docker":
       inspectContainerOnly(input2, inspection);
       break;
+    case "rails": {
+      const rails = framework("rails");
+      if (rails)
+        await inspectRails(input2, inspection, rails);
+      language = "ruby";
+      break;
+    }
     case null:
       break;
     default: {
@@ -6919,10 +7468,10 @@ function classify(manifests, detection, builtBy, hasIndexPage, isWorkspaceRoot) 
     return "application";
   return "unknown";
 }
-function missingInformation(context, root, manifests, files, detection, directories) {
+function missingInformation(context, root, manifests, files, detection, directories, role) {
   const missing = manifests.unreadable.map((path) => explain("missing.unreadable-manifest", { path }, [{ kind: "file", path }]));
   const hasAnyManifest = manifests.npm ?? manifests.php ?? manifests.python ?? manifests.go ?? manifests.cargo ?? manifests.ruby ?? manifests.dockerfile;
-  if (!hasAnyManifest) {
+  if (!hasAnyManifest && role !== "workspace") {
     const frontendSources = files.source(["jsx", "tsx", "vue", "svelte", "ts", "js"]).length;
     if (detection.primary === null && frontendSources > 0)
       missing.push(explain("missing.package-json", { count: frontendSources }));
@@ -7016,7 +7565,7 @@ async function analyzeApp(context, root, nestedRoots, monorepoTop) {
   if (inspection.buildRuntime === "hugo")
     runtimes.push({ runtime: "hugo", range: null, phase: "build", source: root });
   for (const version of runtimes) {
-    const buildOnly = version.runtime === "hugo" || version.runtime === "ruby" || version.runtime === "node" && !persistentNode && (inspection.build.required ?? false);
+    const buildOnly = version.runtime === "hugo" || version.runtime === "ruby" && language !== "ruby" || version.runtime === "node" && !persistentNode && (inspection.build.required ?? false);
     version.phase = buildOnly ? "build" : "runtime";
   }
   let size = null;
@@ -7034,7 +7583,7 @@ async function analyzeApp(context, root, nestedRoots, monorepoTop) {
   const requirements = role === "library" || role === "workspace" || role === "unknown" ? [] : deriveRequirements(inspection, runtimes, services, language, size);
   const missing = [
     ...inspection.missing,
-    ...missingInformation(context, root, manifests, files, detection, directories)
+    ...missingInformation(context, root, manifests, files, detection, directories, role)
   ];
   const container = manifests.dockerfile || manifests.compose ? {
     dockerfile: manifests.dockerfile?.file ?? null,
@@ -7082,11 +7631,12 @@ async function analyze(source, options = {}) {
   const context = new AnalysisContext(source, inventory, limits, signal);
   onProgress?.({ phase: "analyzing", done: 0 });
   const discovery = inventory.files.size > 0 ? await discoverRoots(context) : { roots: [], monorepo: null, truncated: false };
+  const monorepoTop = discovery.monorepo ? discovery.roots[0] ?? null : null;
   const apps = [];
   for (const root of discovery.roots) {
     throwIfAborted(signal);
     const nested = discovery.roots.filter((other) => other !== root && isWithin(other, root));
-    apps.push(await analyzeApp(context, root, nested, discovery.roots[0] ?? null));
+    apps.push(await analyzeApp(context, root, nested, monorepoTop));
   }
   const findings = await collectFindings(context, apps, onProgress);
   onProgress?.({ phase: "finishing", done: 0 });
@@ -7649,6 +8199,7 @@ var EOCD_SIGNATURE = 101010256;
 var ZIP64_LOCATOR_SIGNATURE = 117853008;
 var ZIP64_EOCD_SIGNATURE = 101075792;
 var CENTRAL_SIGNATURE = 33639248;
+var DIGITAL_SIGNATURE = 84233040;
 var LOCAL_SIGNATURE = 67324752;
 var EOCD_SIZE = 22;
 var CENTRAL_HEADER_SIZE = 46;
@@ -7659,8 +8210,8 @@ var INFLATE_INPUT_CHUNK = 16 * 1024;
 var UNIX_HOST = 3;
 var FILE_TYPE_MASK = 61440;
 var SYMLINK_TYPE = 40960;
-var utf8 = new TextDecoder("utf-8", { fatal: true });
-var utf8Lenient = new TextDecoder("utf-8");
+var utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+var utf8Lenient = new TextDecoder("utf-8", { ignoreBOM: true });
 var CP437_HIGH = "\xC7\xFC\xE9\xE2\xE4\xE0\xE5\xE7\xEA\xEB\xE8\xEF\xEE\xEC\xC4\xC5\xC9\xE6\xC6\xF4\xF6\xF2\xFB\xF9\xFF\xD6\xDC\xA2\xA3\xA5\u20A7\u0192\xE1\xED\xF3\xFA\xF1\xD1\xAA\xBA\xBF\u2310\xAC\xBD\xBC\xA1\xAB\xBB\u2591\u2592\u2593\u2502\u2524\u2561\u2562\u2556\u2555\u2563\u2551\u2557\u255D\u255C\u255B\u2510\u2514\u2534\u252C\u251C\u2500\u253C\u255E\u255F\u255A\u2554\u2569\u2566\u2560\u2550\u256C\u2567\u2568\u2564\u2565\u2559\u2558\u2552\u2553\u256B\u256A\u2518\u250C\u2588\u2584\u258C\u2590\u2580\u03B1\xDF\u0393\u03C0\u03A3\u03C3\xB5\u03C4\u03A6\u0398\u03A9\u03B4\u221E\u03C6\u03B5\u2229\u2261\xB1\u2265\u2264\u2320\u2321\xF7\u2248\xB0\u2219\xB7\u221A\u207F\xB2\u25A0\xA0";
 function malformed(detail) {
   return new PreflightError("archive-malformed", `The ZIP archive is malformed: ${detail}.`);
@@ -7796,7 +8347,13 @@ async function openZipArchive(reader, options) {
   const seenFolded = /* @__PURE__ */ new Map();
   const records = [];
   let cursor = 0;
-  for (let index = 0; index < location.entries; index++) {
+  let count = 0;
+  while (cursor < central.byteLength) {
+    if (data.byteLength - cursor >= 4 && data.getUint32(cursor, true) === DIGITAL_SIGNATURE)
+      break;
+    if (++count > maxArchiveEntries(limits)) {
+      throw new PreflightError("archive-too-large", `The archive lists more than ${maxArchiveEntries(limits)} entries.`);
+    }
     if (cursor + CENTRAL_HEADER_SIZE > central.byteLength)
       throw malformed("the central directory is truncated");
     if (data.getUint32(cursor, true) !== CENTRAL_SIGNATURE)
@@ -7845,6 +8402,16 @@ async function openZipArchive(reader, options) {
     if (!normalized.ok) {
       if (normalized.reason === "empty")
         continue;
+      if (normalized.reason === "control-character") {
+        if (localHeaderOffset + LOCAL_HEADER_SIZE > location.offset)
+          throw malformed(`"${printable(rawName)}" points outside the archive data`);
+        records.push({
+          offset: localHeaderOffset,
+          minimumEnd: localHeaderOffset + LOCAL_HEADER_SIZE + nameLength + compressedSize
+        });
+        issues.push({ code: "invalid-name", path: printable(rawName) });
+        continue;
+      }
       const reason = normalized.reason === "traversal" ? "it contains a path that leaves the archive folder" : normalized.reason === "absolute" ? "it contains an absolute path" : "it contains an invalid file name";
       throw unsafe(`${reason} ("${printable(rawName)}")`);
     }
@@ -7852,7 +8419,7 @@ async function openZipArchive(reader, options) {
     if (seen.has(path))
       throw unsafe(`"${printable(path)}" appears more than once`);
     seen.add(path);
-    const folded = path.toLowerCase();
+    const folded = path.normalize("NFC").toLowerCase();
     const sameButCase = seenFolded.get(folded);
     if (sameButCase !== void 0)
       issues.push({ code: "case-collision", path });
@@ -7896,6 +8463,8 @@ async function openZipArchive(reader, options) {
     }
     tree.push({ path, kind, size, handle: entry });
   }
+  if (count % 65536 !== location.entries % 65536)
+    throw malformed("the end record does not match the central directory");
   records.sort((a, b) => a.offset - b.offset);
   for (let i2 = 0; i2 < records.length; i2++) {
     const current = records[i2];
@@ -7986,7 +8555,10 @@ function profileName(result, t) {
   return isBuiltinProfile(result.profile) && hasMessage(`category.${result.profile.id}`) ? t(`category.${result.profile.id}`) : result.profile.name;
 }
 function escapeMarkdown(value) {
-  return value.replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
+  return value.replace(/\s*[\r\n]+\s*/g, " ").replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
+}
+function codeCell(value) {
+  return `\`${value.replace(/\s*[\r\n]+\s*/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
 }
 function renderMarkdown(input2, options = {}) {
   const report = inLocale(input2, options.locale);
@@ -8003,7 +8575,10 @@ function renderMarkdown(input2, options = {}) {
     for (const reason of app.server.reasons)
       lines.push(`- ${escapeMarkdown(reason.message)}`);
     if (app.build.command)
-      lines.push(`- ${t("report.build", { command: escapeMarkdown(app.build.command), output: escapeMarkdown(app.build.outputDir ?? "-") })}`);
+      lines.push(`- ${app.build.outputDir === null ? t("report.build-command", { command: escapeMarkdown(app.build.command) }) : t("report.build", {
+        command: escapeMarkdown(app.build.command),
+        output: escapeMarkdown(app.build.outputDir)
+      })}`);
     const recommendation = report.recommendations.find((r) => r.app === app.root);
     if (recommendation)
       lines.push(`- **${t("report.recommended")}:** ${escapeMarkdown(recommendation.explanation.message)}`);
@@ -8024,7 +8599,7 @@ function renderMarkdown(input2, options = {}) {
   else {
     lines.push(`| ${t("report.severity")} | ${t("report.finding")} | ${t("report.where")} |`, "| --- | --- | --- |");
     for (const finding of report.findings.slice(0, max2)) {
-      const where = finding.locations.slice(0, 3).map((l) => `\`${l.path.replace(/`/g, "'")}${l.line ? `:${l.line}` : ""}\``).join(", ");
+      const where = finding.locations.slice(0, 3).map((l) => codeCell(`${l.path}${l.line ? `:${l.line}` : ""}`)).join(", ");
       lines.push(`| ${t(`severity.${finding.severity}`)} | ${escapeMarkdown(finding.title)} | ${where || "-"} |`);
     }
     if (report.findings.length > max2)
@@ -8039,14 +8614,15 @@ function renderMarkdown(input2, options = {}) {
 }
 
 // ../packages/preflight/dist/cli/run.js
-import { readFile, writeFile } from "node:fs/promises";
-import { relative as relative3, resolve as resolve2, isAbsolute as isAbsolute2, sep as sep2 } from "node:path";
+import { readFile, realpath, stat as stat2, writeFile } from "node:fs/promises";
+import { basename as basename2, dirname, isAbsolute as isAbsolute2, join as join2, relative as relative3, resolve as resolve2, sep as sep2 } from "node:path";
 
 // ../packages/preflight/dist/node/index.js
 import { constants } from "node:fs";
 import { lstat, open, readdir, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, relative as relative2, resolve, sep } from "node:path";
 var READ_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
+var CONTROL_CHARACTERS2 = /[\u0000-\u001f\u007f]/;
 function notFound(path, cause) {
   return new PreflightError("input-not-found", `"${path}" does not exist or cannot be opened.`, {
     cause
@@ -8076,7 +8652,7 @@ async function openDirectory(path) {
     name: basename(root),
     async list(directory) {
       const entries = await readdir(absolute(directory), { withFileTypes: true });
-      return Promise.all(entries.map(async (entry) => {
+      return Promise.all(entries.filter((entry) => !CONTROL_CHARACTERS2.test(entry.name)).map(async (entry) => {
         const childPath = directory === "" ? entry.name : `${directory}/${entry.name}`;
         let kind = "other";
         let size = 0;
@@ -8085,15 +8661,20 @@ async function openDirectory(path) {
         else if (entry.isDirectory())
           kind = "directory";
         else if (entry.isFile()) {
-          kind = "file";
-          size = (await lstat(absolute(childPath))).size;
-          sizes.set(childPath, size);
+          try {
+            size = (await lstat(absolute(childPath))).size;
+            kind = "file";
+            sizes.set(childPath, size);
+          } catch {
+          }
         }
         return { name: entry.name, kind, size };
       }));
     },
     async read(relativePath) {
-      const expected = sizes.get(relativePath) ?? (await lstat(absolute(relativePath))).size;
+      const expected = sizes.get(relativePath);
+      if (expected === void 0)
+        throw new PreflightError("input-unreadable", `"${relativePath}" was not listed.`);
       const handle = await open(absolute(relativePath), READ_FLAGS);
       try {
         const buffer = new Uint8Array(expected);
@@ -8114,11 +8695,17 @@ async function openDirectory(path) {
 async function fileReader(path) {
   let handle;
   try {
-    handle = await open(path, READ_FLAGS);
+    handle = await open(path, constants.O_RDONLY);
   } catch (error) {
     throw notFound(path, error);
   }
-  const { size } = await handle.stat();
+  let size;
+  try {
+    ({ size } = await handle.stat());
+  } catch (error) {
+    await handle.close();
+    throw notFound(path, error);
+  }
   return {
     size,
     async read(offset, length) {
@@ -8204,6 +8791,7 @@ package:
 
 prompt:
   --template <id>         ${PROMPT_TEMPLATES.join(", ")}
+  --output <file>         Write the instructions to a file instead of standard output
 
 Exit codes: 0 passed, 1 threshold reached, 2 usage or configuration error, 3 analysis error.
 `;
@@ -8212,7 +8800,9 @@ async function readJsonFile(path, what) {
   try {
     text2 = await readFile(path, "utf8");
   } catch (error) {
-    throw new PreflightError("input-not-found", `Cannot read ${what} "${path}".`, { cause: error });
+    throw new PreflightError("options-invalid", `Cannot read ${what} "${path}".`, {
+      cause: error
+    });
   }
   try {
     return JSON.parse(text2);
@@ -8224,14 +8814,9 @@ async function readJsonFile(path, what) {
 }
 async function loadConfig(explicit, projectPath) {
   const path = explicit ?? resolve2(projectPath, "preflight.json");
-  let value;
-  try {
-    value = await readJsonFile(path, "configuration file");
-  } catch (error) {
-    if (!explicit && isPreflightError(error) && error.code === "input-not-found")
-      return {};
-    throw error;
-  }
+  if (!explicit && !await stat2(path).then((info) => info.isFile(), () => false))
+    return {};
+  const value = await readJsonFile(path, "configuration file");
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new PreflightError("options-invalid", `Configuration file "${path}" must contain a JSON object.`);
   }
@@ -8255,11 +8840,35 @@ async function loadConfig(explicit, projectPath) {
   }
   return config;
 }
-function insideProject(projectPath, path) {
+function outside(folder, full) {
+  const rel = relative3(folder, full);
+  return rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute2(rel);
+}
+function insideProject(projectPath, path, message = `The profile in preflight.json must be inside the project: "${path}".`) {
   const full = resolve2(projectPath, path);
-  const rel = relative3(projectPath, full);
-  if (rel === ".." || rel.startsWith(`..${sep2}`) || isAbsolute2(rel))
-    throw new PreflightError("options-invalid", `The profile in preflight.json must be inside the project: "${path}".`);
+  if (outside(projectPath, full))
+    throw new PreflightError("options-invalid", message);
+  return full;
+}
+async function realPathOf(path) {
+  const rest = [];
+  let current = path;
+  for (; ; ) {
+    try {
+      return join2(await realpath(current), ...rest);
+    } catch {
+      const parent = dirname(current);
+      if (parent === current)
+        return path;
+      rest.unshift(basename2(current));
+      current = parent;
+    }
+  }
+}
+async function confineToProject(projectPath, path, message = `The profile in preflight.json must be inside the project: "${path}".`) {
+  const full = insideProject(projectPath, path, message);
+  if (outside(await realPathOf(projectPath), await realPathOf(full)))
+    throw new PreflightError("options-invalid", message);
   return full;
 }
 async function resolveProfile(target, profilePath) {
@@ -8283,8 +8892,8 @@ function applyIgnores(report, ignore) {
       return false;
     if (rule.path === void 0)
       return true;
-    const scope = rule.path.replace(/\/+$/, "");
-    return path !== void 0 && (path === scope || path.startsWith(`${scope}/`));
+    const scope = optionPath(rule.path);
+    return path !== void 0 && (scope === "" || path === scope || path.startsWith(`${scope}/`));
   });
   report.findings = report.findings.filter((finding) => {
     if (ignored(finding.id, void 0))
@@ -8329,7 +8938,7 @@ function thresholdReached(report, failOn, failOnVerdict) {
 }
 
 // src/run.ts
-var MAX_ANNOTATIONS = 50;
+var MAX_PER_LEVEL = 10;
 function input(env, name, fallback = "") {
   return (env[`INPUT_${name.replace(/ /g, "_").toUpperCase()}`] ?? "").trim() || fallback;
 }
@@ -8338,7 +8947,7 @@ function booleanInput(env, name, fallback) {
   if (value === "") return fallback;
   if (["true", "yes", "1"].includes(value)) return true;
   if (["false", "no", "0"].includes(value)) return false;
-  throw new Error(`Input "${name}" must be true or false.`);
+  throw new PreflightError("options-invalid", `Input "${name}" must be true or false.`);
 }
 function escapeData(value) {
   return value.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
@@ -8350,22 +8959,30 @@ function level(severity) {
   if (severity === "critical" || severity === "high") return "error";
   return severity === "medium" ? "warning" : "notice";
 }
-function annotations(report, prefix) {
+function annotations(report, prefix, failure = null, archive = null) {
   const lines = [];
-  const add = (finding, path, line) => {
-    const properties = [`title=${escapeProperty(`${finding.title} [${finding.id}]`)}`];
-    if (path !== null)
-      properties.unshift(`file=${escapeProperty(prefix ? `${prefix}/${path}` : path)}`);
-    if (path !== null && line !== void 0) properties.splice(1, 0, `line=${line}`);
-    lines.push(
-      `::${level(finding.severity)} ${properties.join(",")}::${escapeData(`${finding.detail} ${finding.fix}`)}`
-    );
-  };
+  const counts = { error: 0, warning: 0, notice: 0 };
+  if (failure !== null) {
+    lines.push(`::error title=Preflight::${escapeData(failure)}`);
+    counts.error++;
+  }
   for (const finding of report.findings) {
-    if (lines.length >= MAX_ANNOTATIONS) break;
+    const kind = level(finding.severity);
+    if (counts[kind] >= MAX_PER_LEVEL) continue;
+    counts[kind]++;
     const location = finding.locations[0];
-    const isFile = location !== void 0 && location.path !== "." && !report.apps.some((app) => app.root === location.path);
-    add(finding, isFile ? location.path : null, isFile ? location.line : void 0);
+    const path = location !== void 0 && location.path !== "." && !report.apps.some((app) => app.root === location.path) ? location.path : null;
+    let title = `${finding.title} [${finding.id}]`;
+    const properties = [];
+    if (path !== null && archive !== null) title += ` (${archive}: ${path})`;
+    else if (path !== null) {
+      properties.push(`file=${escapeProperty(prefix ? `${prefix}/${path}` : path)}`);
+      if (location?.line !== void 0) properties.push(`line=${location.line}`);
+    }
+    properties.push(`title=${escapeProperty(title)}`);
+    lines.push(
+      `::${kind} ${properties.join(",")}::${escapeData(`${finding.detail} ${finding.fix}`)}`
+    );
   }
   return lines;
 }
@@ -8388,15 +9005,27 @@ async function runAction(environment) {
     const projectPath = resolve3(workspace, path);
     const prefix = relative4(workspace, projectPath).replace(/\\/g, "/");
     if (prefix === ".." || prefix.startsWith("../") || isAbsolute3(prefix))
-      throw new Error(`Input "path" must point inside the workspace: "${path}".`);
+      throw new PreflightError(
+        "options-invalid",
+        `Input "path" must point inside the workspace: "${path}".`
+      );
+    const isArchive = await stat3(projectPath).then(
+      (info) => info.isFile(),
+      () => false
+    );
     const config = await loadConfig(void 0, projectPath);
     const language = input(env, "language", config.lang ?? "en");
-    if (!isLocale(language)) throw new Error('Input "language" must be "en" or "sr".');
+    if (!isLocale(language))
+      throw new PreflightError("options-invalid", 'Input "language" must be "en" or "sr".');
     const targetInput = input(env, "target");
     const profileInput = input(env, "profile");
     const explicitHosting = targetInput !== "" || profileInput !== "";
     const target = targetInput || (explicitHosting ? void 0 : config.target);
-    const profilePath = profileInput ? insideProject(workspace, profileInput) : !explicitHosting && config.profile ? insideProject(projectPath, config.profile) : void 0;
+    const profilePath = profileInput ? await confineToProject(
+      workspace,
+      profileInput,
+      `Input "profile" must point inside the workspace: "${profileInput}".`
+    ) : !explicitHosting && config.profile ? await confineToProject(projectPath, config.profile) : void 0;
     const profile = await resolveProfile(target, profilePath);
     const { failOn, failOnVerdict } = parseThresholds(
       input(env, "fail-on", config.failOn ?? "high"),
@@ -8416,28 +9045,39 @@ async function runAction(environment) {
     } finally {
       await source.close?.();
     }
-    const app = input(env, "app") || config.app;
-    if (app) {
+    const chosen = input(env, "app") || config.app;
+    const app = chosen ? optionPath(chosen) : void 0;
+    if (app !== void 0) {
       if (!report.apps.some((a) => a.root === app))
-        throw new Error(
+        throw new PreflightError(
+          "options-invalid",
           `No application at "${app}". Found: ${report.apps.map((a) => a.root || ".").join(", ")}.`
         );
       report.compatibility = report.compatibility.filter((c) => c.app === app);
     }
-    if (booleanInput(env, "annotations", true))
-      for (const line of annotations(report, prefix === "" ? "" : prefix)) stdout(`${line}
-`);
-    if (booleanInput(env, "summary", true) && env.GITHUB_STEP_SUMMARY)
-      await appendFile(env.GITHUB_STEP_SUMMARY, renderMarkdown(report));
+    const reason = thresholdReached(report, failOn, failOnVerdict);
+    const failure = reason ? `Failing because of ${reason}.` : null;
+    const annotate = booleanInput(env, "annotations", true);
+    const summarize = booleanInput(env, "summary", true);
     const reportPath = input(env, "report-path");
-    let writtenReport = "";
-    if (reportPath) {
-      writtenReport = insideProject(workspace, reportPath);
-      await mkdir(dirname(writtenReport), { recursive: true });
+    const writtenReport = reportPath ? await confineToProject(
+      workspace,
+      reportPath,
+      `Input "report-path" must point inside the workspace: "${reportPath}".`
+    ) : "";
+    if (annotate)
+      for (const line of annotations(report, prefix, failure, isArchive ? prefix : null))
+        stdout(`${line}
+`);
+    else if (failure) stdout(`::error title=Preflight::${escapeData(failure)}
+`);
+    if (summarize && env.GITHUB_STEP_SUMMARY)
+      await appendFile(env.GITHUB_STEP_SUMMARY, renderMarkdown(report));
+    if (writtenReport) {
+      await mkdir(dirname2(writtenReport), { recursive: true });
       await writeFile2(writtenReport, `${JSON.stringify(report, null, 2)}
 `);
     }
-    const reason = thresholdReached(report, failOn, failOnVerdict);
     const primary = report.apps.find((a) => a.root === (app ?? report.recommendations[0]?.app));
     await setOutputs(env.GITHUB_OUTPUT, {
       passed: String(reason === null),
@@ -8451,17 +9091,12 @@ async function runAction(environment) {
       `Preflight: ${report.apps.length} application(s), ${report.findings.length} finding(s).
 `
     );
-    if (reason) {
-      stdout(`::error title=Preflight::${escapeData(`Failing because of ${reason}.`)}
-`);
-      return 1;
-    }
-    return 0;
+    return reason ? 1 : 0;
   } catch (error) {
-    const message = isPreflightError(error) || error instanceof Error ? error.message : String(error);
+    const message = error instanceof Error ? error.message : String(error);
     stdout(`::error title=Preflight::${escapeData(message)}
 `);
-    return isPreflightError(error) && error.code !== "options-invalid" && error.code !== "profile-invalid" ? 3 : 2;
+    return isPreflightError(error) && (error.code === "options-invalid" || error.code === "profile-invalid") ? 2 : 3;
   }
 }
 

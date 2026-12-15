@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runAction } from '../src/run.js';
+import { writeZip, type Report } from '@nijefila/preflight';
+import { annotations, runAction } from '../src/run.js';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url));
 let temp = '';
@@ -164,4 +165,95 @@ describe('GitHub Action', () => {
       expect(stdout).toContain('Preflight: 1 application(s)');
     },
   );
+});
+
+/** The runner passes every input, using the default from action.yml for those not given. */
+async function runnerInputs(inputs: Record<string, string>): Promise<Record<string, string>> {
+  const definition = await readFile(join(REPO, 'action.yml'), 'utf8');
+  const defaults: Record<string, string> = {};
+  for (const match of definition.matchAll(/^ {2}([\w-]+):\n(?: {4}.*\n)*? {4}default: (.*)$/gm)) {
+    defaults[match[1] ?? ''] = (match[2] ?? '').replace(/^'(.*)'$/, '$1');
+  }
+  return { ...defaults, ...inputs };
+}
+
+describe('GitHub Action on a runner', () => {
+  it('lets preflight.json set what the workflow leaves out', async () => {
+    const project = join(REPO, 'test-results', 'action-config-defaults');
+    await mkdir(project, { recursive: true });
+    await writeFile(join(project, 'index.html'), '<title>Site</title>');
+    await writeFile(join(project, '.env'), 'DB_PASSWORD=hunter2-but-longer\n');
+    await writeFile(
+      join(project, 'preflight.json'),
+      JSON.stringify({ failOn: 'none', failOnVerdict: 'none', lang: 'sr' }),
+    );
+    const result = await action(
+      await runnerInputs({ path: 'test-results/action-config-defaults' }),
+    );
+    expect(result.code).toBe(0);
+    expect(result.summary).toContain('## Preflight izveštaj');
+  });
+
+  it('annotates a ZIP input without pointing at files that are not in the repository', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'preflight-action-zip-'));
+    await writeFile(
+      join(workspace, 'site.zip'),
+      writeZip([
+        { path: 'index.html', content: new TextEncoder().encode('<title>x</title>') },
+        { path: '.DS_Store', content: new Uint8Array([0]) },
+      ]),
+    );
+    const result = await action({ path: 'site.zip', 'fail-on': 'none' }, workspace);
+    expect(result.code).toBe(0);
+    expect(result.stdout).toMatch(/^::notice title=/m);
+    expect(result.stdout).not.toContain('file=');
+    expect(result.stdout).toContain('site.zip');
+    await rm(workspace, { recursive: true, force: true });
+  });
+
+  it('names the input that points outside the workspace', async () => {
+    const result = await action({ path: 'fixtures/static-html', 'report-path': '../outside.json' });
+    expect(result.code).toBe(2);
+    expect(result.stdout).toContain('report-path');
+    expect(result.stdout).not.toContain('preflight.json');
+  });
+
+  it('does not write the report through a link that leaves the workspace', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'preflight-action-link-'));
+    const outside = await mkdtemp(join(tmpdir(), 'preflight-action-outside-'));
+    await mkdir(join(workspace, 'site'));
+    await writeFile(join(workspace, 'site', 'index.html'), '<title>x</title>');
+    await symlink(outside, join(workspace, 'reports'), 'junction');
+    const result = await action(
+      { path: 'site', 'fail-on': 'none', 'report-path': 'reports/report.json' },
+      workspace,
+    );
+    expect(result.code).toBe(2);
+    expect(existsSync(join(outside, 'report.json'))).toBe(false);
+    await rm(workspace, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  });
+
+  it('fails with 3 when the report cannot be written', async () => {
+    const result = await action({ path: 'fixtures/static-html', 'report-path': 'fixtures' });
+    expect(result.code).toBe(3);
+  });
+
+  it('keeps within the annotation limits and puts the failure first', () => {
+    const finding = (index: number) => ({
+      id: `rule-${index}`,
+      title: `Finding ${index}`,
+      detail: 'Detail.',
+      fix: 'Fix.',
+      severity: 'high',
+      locations: [{ path: `page-${index}.html` }],
+    });
+    const report = {
+      apps: [{ root: '' }],
+      findings: Array.from({ length: 15 }, (_, index) => finding(index)),
+    } as unknown as Report;
+    const lines = annotations(report, '', 'Failing because of a finding.');
+    expect(lines[0]).toMatch(/^::error title=Preflight::Failing because/);
+    expect(lines.filter((line) => line.startsWith('::error'))).toHaveLength(10);
+  });
 });
