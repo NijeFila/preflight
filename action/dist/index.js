@@ -1,6 +1,6 @@
 // src/run.ts
 import { appendFile, mkdir, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname as dirname2, isAbsolute as isAbsolute3, relative as relative4, resolve as resolve3 } from "node:path";
+import { dirname as dirname2, relative as relative4, resolve as resolve3 } from "node:path";
 
 // ../packages/preflight/dist/i18n/en-advisor.js
 var enAdvisor = {
@@ -8325,8 +8325,16 @@ async function locateCentralDirectory(reader) {
   } else if (disk !== 0 || centralDisk !== 0) {
     throw new PreflightError("archive-unsupported", "Multi-part ZIP archives are not supported.");
   }
-  if (offset + size > end)
-    throw malformed("the central directory overlaps the end record");
+  if (offset + size !== end && end >= 20) {
+    const locator = view(await readExact(reader, end - 20, 20));
+    if (locator.getUint32(0, true) === ZIP64_LOCATOR_SIGNATURE) {
+      const zip64Offset = readUint64(locator, 8);
+      if (offset + size === zip64Offset)
+        end = zip64Offset;
+    }
+  }
+  if (offset + size !== end)
+    throw malformed("the central directory does not end where the end record begins");
   return { offset, size, entries, end };
 }
 async function openZipArchive(reader, options) {
@@ -8708,7 +8716,7 @@ function renderSarif(input2, options = {}) {
 }
 
 // ../packages/preflight/dist/cli/run.js
-import { readFile, realpath, stat as stat2, writeFile } from "node:fs/promises";
+import { lstat as lstat2, readFile, realpath, stat as stat2, writeFile } from "node:fs/promises";
 import { basename as basename2, dirname, isAbsolute as isAbsolute2, join as join2, relative as relative3, resolve as resolve2, sep as sep2 } from "node:path";
 
 // ../packages/preflight/dist/node/index.js
@@ -8951,6 +8959,8 @@ async function realPathOf(path) {
     try {
       return join2(await realpath(current), ...rest);
     } catch {
+      if (await lstat2(current).then(() => true, () => false))
+        return null;
       const parent = dirname(current);
       if (parent === current)
         return path;
@@ -8961,7 +8971,8 @@ async function realPathOf(path) {
 }
 async function confineToProject(projectPath, path, message = `The profile in preflight.json must be inside the project: "${path}".`) {
   const full = insideProject(projectPath, path, message);
-  if (outside(await realPathOf(projectPath), await realPathOf(full)))
+  const [root, target] = [await realPathOf(projectPath), await realPathOf(full)];
+  if (root === null || target === null || outside(root, target))
     throw new PreflightError("options-invalid", message);
   return full;
 }
@@ -9097,12 +9108,12 @@ async function runAction(environment) {
   try {
     const path = input(env, "path", ".");
     const projectPath = resolve3(workspace, path);
+    await confineToProject(
+      workspace,
+      path,
+      `Input "path" must point inside the workspace: "${path}".`
+    );
     const prefix = relative4(workspace, projectPath).replace(/\\/g, "/");
-    if (prefix === ".." || prefix.startsWith("../") || isAbsolute3(prefix))
-      throw new PreflightError(
-        "options-invalid",
-        `Input "path" must point inside the workspace: "${path}".`
-      );
     const isArchive = await stat3(projectPath).then(
       (info) => info.isFile(),
       () => false

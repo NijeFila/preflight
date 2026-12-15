@@ -1,4 +1,4 @@
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises';
+import { lstat, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyze } from '../analyze.js';
@@ -207,14 +207,24 @@ export function insideProject(
   return full;
 }
 
-/** Where a path really leads once links are followed, for a file that may not exist yet. */
-async function realPathOf(path: string): Promise<string> {
+/**
+ * Where a path really leads once links are followed, for a file that may not exist yet, or null
+ * when that cannot be known: a link whose target does not exist would be followed by a write.
+ */
+async function realPathOf(path: string): Promise<string | null> {
   const rest: string[] = [];
   let current = path;
   for (;;) {
     try {
       return join(await realpath(current), ...rest);
     } catch {
+      if (
+        await lstat(current).then(
+          () => true,
+          () => false,
+        )
+      )
+        return null;
       const parent = dirname(current);
       if (parent === current) return path;
       rest.unshift(basename(current));
@@ -233,7 +243,8 @@ export async function confineToProject(
   message = `The profile in preflight.json must be inside the project: "${path}".`,
 ): Promise<string> {
   const full = insideProject(projectPath, path, message);
-  if (outside(await realPathOf(projectPath), await realPathOf(full)))
+  const [root, target] = [await realPathOf(projectPath), await realPathOf(full)];
+  if (root === null || target === null || outside(root, target))
     throw new PreflightError('options-invalid', message);
   return full;
 }

@@ -186,7 +186,19 @@ async function locateCentralDirectory(
     throw new PreflightError('archive-unsupported', 'Multi-part ZIP archives are not supported.');
   }
 
-  if (offset + size > end) throw malformed('the central directory overlaps the end record');
+  // Some writers add ZIP64 end records an archive does not need; the central directory then ends
+  // where they begin.
+  if (offset + size !== end && end >= 20) {
+    const locator = view(await readExact(reader, end - 20, 20));
+    if (locator.getUint32(0, true) === ZIP64_LOCATOR_SIGNATURE) {
+      const zip64Offset = readUint64(locator, 8);
+      if (offset + size === zip64Offset) end = zip64Offset;
+    }
+  }
+  // Extractors find the central directory by counting back from the end record. Anything between
+  // them, or an overlap, would let an extractor see different entries than this analysis.
+  if (offset + size !== end)
+    throw malformed('the central directory does not end where the end record begins');
   return { offset, size, entries, end };
 }
 

@@ -1,5 +1,5 @@
 import { appendFile, mkdir, stat, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import {
   analyze,
   isLocale,
@@ -119,12 +119,13 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
   try {
     const path = input(env, 'path', '.');
     const projectPath = resolve(workspace, path);
+    // Also through links: a pull request can add a link to a folder outside the workspace.
+    await confineToProject(
+      workspace,
+      path,
+      `Input "path" must point inside the workspace: "${path}".`,
+    );
     const prefix = relative(workspace, projectPath).replace(/\\/g, '/');
-    if (prefix === '..' || prefix.startsWith('../') || isAbsolute(prefix))
-      throw new PreflightError(
-        'options-invalid',
-        `Input "path" must point inside the workspace: "${path}".`,
-      );
     const isArchive = await stat(projectPath).then(
       (info) => info.isFile(),
       () => false,

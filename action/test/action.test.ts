@@ -234,6 +234,34 @@ describe('GitHub Action on a runner', () => {
     await rm(outside, { recursive: true, force: true });
   });
 
+  it('does not analyze a folder outside the workspace through a link', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'preflight-action-link-'));
+    const outside = await mkdtemp(join(tmpdir(), 'preflight-action-outside-'));
+    await writeFile(join(outside, 'index.html'), '<title>x</title>');
+    await symlink(outside, join(workspace, 'site'), 'junction');
+    const result = await action({ path: 'site', 'fail-on': 'none' }, workspace);
+    expect(result.code).toBe(2);
+    expect(result.stdout).toContain('Input "path" must point inside the workspace');
+    await rm(workspace, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  });
+
+  it('does not write the report through a link whose target does not exist yet', async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'preflight-action-link-'));
+    const outside = await mkdtemp(join(tmpdir(), 'preflight-action-outside-'));
+    await mkdir(join(workspace, 'site'));
+    await writeFile(join(workspace, 'site', 'index.html'), '<title>x</title>');
+    await symlink(join(outside, 'missing'), join(workspace, 'reports'), 'junction');
+    const result = await action(
+      { path: 'site', 'fail-on': 'none', 'report-path': 'reports/report.json' },
+      workspace,
+    );
+    expect(result.code).toBe(2);
+    expect(existsSync(join(outside, 'missing'))).toBe(false);
+    await rm(workspace, { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  });
+
   it('fails with 3 when the report cannot be written', async () => {
     const result = await action({ path: 'fixtures/static-html', 'report-path': 'fixtures' });
     expect(result.code).toBe(3);

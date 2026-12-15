@@ -68,6 +68,61 @@ describe('central directory', () => {
     expect(error).toBeInstanceOf(PreflightError);
     expect((error as PreflightError).code).toBe('archive-malformed');
   });
+
+  it('refuses an archive whose central directory does not end at the end record', async () => {
+    // Extractors that locate the central directory from the end record would see only the
+    // second entry here, and Preflight only the first.
+    const encoder = new TextEncoder();
+    const bytes = writeZip([
+      { path: 'index.html', content: encoder.encode('<title>Hello</title>') },
+      { path: 'x/.env', content: encoder.encode('DB_PASSWORD=Sup3rS3cretValue!2024') },
+    ]);
+    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const end = bytes.byteLength - 22;
+    const start = data.getUint32(end + 16, true);
+    const first =
+      46 +
+      data.getUint16(start + 28, true) +
+      data.getUint16(start + 30, true) +
+      data.getUint16(start + 32, true);
+    data.setUint16(end + 8, 1, true);
+    data.setUint16(end + 10, 1, true);
+    data.setUint32(end + 12, first, true);
+    data.setUint32(start + first + 42, data.getUint32(start + first + 42, true) - first, true);
+    const error = await open(bytes).catch((e: unknown) => e);
+    expect(error).toMatchObject({ code: 'archive-malformed' });
+  });
+
+  it('opens an archive with ZIP64 end records whose end record is not saturated', async () => {
+    const bytes = writeZip([{ path: 'index.html', content: new TextEncoder().encode('<p>x</p>') }]);
+    const end = bytes.byteLength - 22;
+    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const entries = data.getUint16(end + 10, true);
+    const size = data.getUint32(end + 12, true);
+    const offset = data.getUint32(end + 16, true);
+    // A ZIP64 end record and locator between the central directory and the end record, as some
+    // writers add even when the archive does not need them.
+    const record = new DataView(new ArrayBuffer(56));
+    record.setUint32(0, 0x06064b50, true);
+    record.setBigUint64(4, 44n, true);
+    record.setUint16(12, 45, true);
+    record.setUint16(14, 45, true);
+    record.setBigUint64(24, BigInt(entries), true);
+    record.setBigUint64(32, BigInt(entries), true);
+    record.setBigUint64(40, BigInt(size), true);
+    record.setBigUint64(48, BigInt(offset), true);
+    const locator = new DataView(new ArrayBuffer(20));
+    locator.setUint32(0, 0x07064b50, true);
+    locator.setBigUint64(8, BigInt(end), true);
+    locator.setUint32(16, 1, true);
+    const result = new Uint8Array(bytes.byteLength + 76);
+    result.set(bytes.subarray(0, end));
+    result.set(new Uint8Array(record.buffer), end);
+    result.set(new Uint8Array(locator.buffer), end + 56);
+    result.set(bytes.subarray(end), end + 76);
+    const source = await open(result);
+    expect((await source.list('')).map((entry) => entry.name)).toEqual(['index.html']);
+  });
 });
 
 describe('reading text', () => {
