@@ -1279,7 +1279,7 @@ var core2 = {
   "compat.disk.unmet": "Potrebno je oko {needed} MB, vi\u0161e od dostupnih {limit} MB.",
   "compat.files.met": "{count, plural, one {# fajl staje} few {# fajla staju} other {# fajlova staje}} u ograni\u010Denje od {limit}.",
   "compat.files.unmet": "{count, plural, one {# fajl prema\u0161uje} few {# fajla prema\u0161uju} other {# fajlova prema\u0161uje}} ograni\u010Denje od {limit}.",
-  "compat.extensions.met": "{count, plural, one {Potrebna PHP ekstenzija je dostupna} few {Sve potrebne PHP ekstenzije (#) su dostupne} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.",
+  "compat.extensions.met": "{count, plural, =1 {Potrebna PHP ekstenzija je dostupna} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.",
   "compat.extensions.unmet": "Nedostaju PHP ekstenzije: {names}.",
   "compat.extensions.verify": "Proverite da li su uklju\u010Dene ove PHP ekstenzije: {names}.",
   "compat.verdict.compatible": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.",
@@ -1313,7 +1313,7 @@ var core2 = {
   "package.warning.static-blockers": "Za neke funkcije je potreban server u trenutku zahteva i ne\u0107e raditi iz ovih fajlova.",
   "package.warning.localhost": "Izlaz sadr\u017Ei adrese koje pokazuju na localhost; zahtevi ka njima posetiocima ne\u0107e uspeti.",
   "package.warning.dotfiles": "Ovi skriveni fajlovi su uklju\u010Deni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.",
-  "package.warning.secret-exclusions": "{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je prona\u0111en pristupni podatak: {files}. Sajt mo\u017Eda ne\u0107e raditi bez {count, plural, one {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje la\u017Ena uzbuna i ozna\u010Deno je kao opciono, vratite fajl.",
+  "package.warning.secret-exclusions": "{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je prona\u0111en pristupni podatak: {files}. Sajt mo\u017Eda ne\u0107e raditi bez {count, plural, =1 {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje la\u017Ena uzbuna i ozna\u010Deno je kao opciono, vratite fajl.",
   "package.warning.unscanned": "Ovi fajlovi su preveliki da bi se proverili na pristupne podatke, pa ih proverite ru\u010Dno: {files}.",
   "package.note.static-only": "Ovaj paket sadr\u017Ei samo stati\u010Dke fajlove i Preflight ga nije napravio build-om.",
   "package.note.server-validation": "Hosting platforma koja prima ovaj paket treba ponovo da ga proveri na svojoj strani.",
@@ -2596,9 +2596,9 @@ function yamlList(source, key2) {
     if (inline.startsWith("["))
       return stringArray(inline).concat(plainFlowItems(inline));
     for (let j = i2 + 1; j < lines.length; j++) {
-      const item = /^\s*-\s+(.+?)\s*$/.exec(lines[j] ?? "");
-      if (item?.[1])
-        items.push(unquote(item[1]) ?? "");
+      const item = /^\s*-\s+(.*)$/.exec(lines[j] ?? "")?.[1]?.trim();
+      if (item)
+        items.push(unquote(item) ?? "");
       else if ((lines[j] ?? "").trim() !== "")
         break;
     }
@@ -2856,7 +2856,61 @@ async function detectMonorepo(context, top) {
 }
 
 // ../packages/preflight/dist/findings/html.js
-var TAG = /<([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g;
+var TAG_OPEN = /<([a-zA-Z][a-zA-Z0-9-]*)/g;
+function* tagsOf(html) {
+  let close = -1;
+  for (const match of html.matchAll(TAG_OPEN)) {
+    if (match.index <= close)
+      continue;
+    const start = match.index + match[0].length;
+    close = html.indexOf(">", start);
+    if (close === -1)
+      return;
+    yield { name: match[1] ?? "", attributes: html.slice(start, close), index: match.index };
+  }
+}
+function blankBlocks(text2, open2, close) {
+  const parts = [];
+  let position = 0;
+  for (; ; ) {
+    const start = text2.indexOf(open2, position);
+    if (start === -1)
+      break;
+    const found = text2.indexOf(close, start + open2.length);
+    const end = found === -1 ? text2.length : found + close.length;
+    parts.push(text2.slice(position, start), " ".repeat(end - start));
+    position = end;
+  }
+  parts.push(text2.slice(position));
+  return parts.join("");
+}
+function hasTitle(html) {
+  const lower = html.toLowerCase();
+  let position = 0;
+  for (; ; ) {
+    const title = lower.indexOf("<title", position);
+    if (title === -1)
+      return false;
+    const svg = lower.indexOf("<svg", position);
+    if (svg !== -1 && svg < title) {
+      const end = lower.indexOf("</svg>", svg);
+      if (end === -1)
+        return false;
+      position = end + 6;
+      continue;
+    }
+    const open2 = lower.indexOf(">", title);
+    if (open2 === -1)
+      return false;
+    const close = lower.indexOf("</title>", open2);
+    if (close === -1)
+      return false;
+    const text2 = html.slice(open2 + 1, close);
+    if (!text2.includes("<") && text2.trim() !== "")
+      return true;
+    position = close + 8;
+  }
+}
 var ATTRIBUTE = /([^\s=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
 var ASSET_ATTRIBUTES = {
   script: ["src"],
@@ -2927,20 +2981,20 @@ function splitSrcset(value) {
 function readPage(html) {
   const lines = lineStartsOf(html);
   const facts = {
-    // An SVG can hold its own <title>, which names the graphic, not the page.
-    title: /<title[^>]*>\s*[^<\s][^<]*<\/title>/i.test(html.replace(/<svg\b[\s\S]*?<\/svg>/gi, "")),
+    title: hasTitle(html),
     description: false,
     lang: false,
     viewport: false,
     noindex: false,
     hasBase: false,
+    refresh: false,
+    generator: null,
     assets: [],
     insecure: []
   };
-  const withoutComments = html.replace(/<!--[\s\S]*?-->/g, (comment) => " ".repeat(comment.length));
-  for (const match of withoutComments.matchAll(TAG)) {
-    const tag = (match[1] ?? "").toLowerCase();
-    const attrs = attributes(match[2] ?? "");
+  for (const match of tagsOf(blankBlocks(html, "<!--", "-->"))) {
+    const tag = match.name.toLowerCase();
+    const attrs = attributes(match.attributes);
     const line = lineAt(match.index, lines);
     if (tag === "html" && (attrs.get("lang") ?? "").trim() !== "")
       facts.lang = true;
@@ -2955,6 +3009,10 @@ function readPage(html) {
         facts.viewport = true;
       if (name === "robots" && /noindex/i.test(content2))
         facts.noindex = true;
+      if ((attrs.get("http-equiv") ?? "").toLowerCase() === "refresh")
+        facts.refresh = true;
+      if (name === "generator" && content2.trim() !== "")
+        facts.generator ??= content2.trim();
     }
     const names = ASSET_ATTRIBUTES[tag];
     if (!names)
@@ -2978,12 +3036,30 @@ function readPage(html) {
 function readStylesheet(css) {
   const lines = lineStartsOf(css);
   const references = [];
-  const clean = css.replace(/\/\*[\s\S]*?\*\//g, (comment) => " ".repeat(comment.length));
-  for (const match of clean.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)|@import\s+(['"])([^'"]+)\3/g)) {
-    const value = (match[2] ?? match[4] ?? "").trim();
-    if (isLocalReference(value))
-      references.push({ value, line: lineAt(match.index, lines) });
+  const clean = blankBlocks(css, "/*", "*/");
+  const found = [];
+  let close = -1;
+  for (const match of clean.matchAll(/url\(/g)) {
+    if (match.index < close)
+      continue;
+    close = clean.indexOf(")", match.index + 4);
+    if (close === -1)
+      break;
+    const inner = clean.slice(match.index + 4, close).trim();
+    const quote = /^['"]/.test(inner) ? inner.charAt(0) : "";
+    const value = quote ? inner.slice(1, inner.endsWith(quote) ? -1 : void 0) : inner;
+    if (quote && (inner.length < 2 || !inner.endsWith(quote)))
+      continue;
+    if (/['"]/.test(value))
+      continue;
+    found.push({ value: value.trim(), index: match.index });
   }
+  for (const match of clean.matchAll(/@import\s+(['"])([^'"]+)\1/g))
+    found.push({ value: (match[2] ?? "").trim(), index: match.index });
+  found.sort((a, b) => a.index - b.index);
+  for (const { value, index } of found)
+    if (isLocalReference(value))
+      references.push({ value, line: lineAt(index, lines) });
   return references;
 }
 function isLocalReference(value) {
@@ -3169,14 +3245,29 @@ var BROWSER_KEY_PATTERNS = [
   }
 ];
 var BROWSER_KEY_VALUES = BROWSER_KEY_PATTERNS.map((entry) => new RegExp(`^(?:${entry.pattern.source})$`));
+var GEMINI_CONTEXT = /gemini|genai|generative-?ai|generativelanguage/i;
+function isGeminiKeyAt(text2, index) {
+  return GEMINI_CONTEXT.test(text2.slice(Math.max(0, index - 200), index + 100));
+}
 function isBrowserKey(value) {
   return BROWSER_KEY_VALUES.some((pattern) => pattern.test(value));
 }
 function isDocumentedExample(token) {
   return token.includes("EXAMPLE");
 }
-var PRIVATE_KEY = /(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----)(?:\s|\\[rn])+(?:[A-Za-z-]+: [^\r\n\\]*(?:\s|\\[rn])+)*[A-Za-z0-9+/]{40}/g;
-var CONNECTION_STRING = /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)(?:\+[a-z0-9]+)?:\/\/([^:\s/@'"`]*):([^@\s'"`]+)@/g;
+var PRIVATE_KEY_BEGIN = /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/g;
+var KEY_BODY = /(?:\n|\\[rn])[ \t"'`+,]*[A-Za-z0-9+/]{40}/;
+var KEY_BODY_WINDOW = 600;
+function findPrivateKeys(text2) {
+  const keys = [];
+  for (const match of text2.matchAll(PRIVATE_KEY_BEGIN)) {
+    const end = match.index + match[0].length;
+    if (KEY_BODY.test(text2.slice(end, end + KEY_BODY_WINDOW)))
+      keys.push({ index: match.index, header: match[0] });
+  }
+  return keys;
+}
+var CONNECTION_STRING = /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)(?:\+[a-z0-9]+)?:\/\/([^:\s/@'"`]{0,128}):([^@\s'"`]{1,256})@/g;
 var ASSIGNMENT = /(?<![A-Za-z0-9_-])([A-Za-z0-9_-]*?(?:password|passwd|db_pass|secret(?:[_-]?access)?(?:[_-]?key)?|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret))\b["']?\s*[:=]>?\s*["']([^"'\s]{8,})["']/gi;
 var NPMRC_TOKEN = /_authToken\s*=\s*([^\s$][^\s]*)/g;
 var PLACEHOLDER = /^(?:x+|\*+|\.+|-+|0+|changeme|change[-_]?me|placeholder|example|sample|secret|password|passw0rd|test|testing|dummy|null|none|undefined|todo|fixme|your[-_].*|my[-_].*|<.*>|\{.*\}|\[.*\]|.*_here|!changeme!|.*example.*|.*\$\{.*|%env\(.*|process\.env.*|env\(.*)$/i;
@@ -3194,6 +3285,9 @@ function looksLikeSecretValue(value) {
   if (value.includes("|"))
     return false;
   return /\d/.test(value) || /[^\p{L}\p{N}]/u.test(value) || value.length >= 20;
+}
+function isFieldOrRoute(name, value) {
+  return /^[a-z]+[A-Z]/.test(name) && /^[a-z_./-]+$/.test(value);
 }
 function mask(prefix, matchLength) {
   return `${prefix}${"*".repeat(Math.min(Math.max(matchLength - prefix.length, 4), 16))}`;
@@ -3372,12 +3466,12 @@ async function scanFiles(context, scope, set, onProgress) {
     const lowered = TEST_PATH.test(file2.path) && !exposed;
     const name = baseName(file2.path);
     const lineAt2 = lineLocator(text2);
-    for (const match of text2.matchAll(PRIVATE_KEY)) {
+    for (const key2 of findPrivateKeys(text2)) {
       set.add({
         id: "secret.private-key",
         app,
         ...lowered ? { severity: "medium", certainty: "heuristic" } : {},
-        location: { path: file2.path, line: lineAt2(match.index), redacted: match[1] ?? "" }
+        location: { path: file2.path, line: lineAt2(key2.index), redacted: key2.header }
       });
     }
     for (const pattern of TOKEN_PATTERNS) {
@@ -3401,6 +3495,21 @@ async function scanFiles(context, scope, set, onProgress) {
     }
     for (const pattern of BROWSER_KEY_PATTERNS) {
       for (const match of text2.matchAll(pattern.pattern)) {
+        if (isGeminiKeyAt(text2, match.index)) {
+          set.add({
+            id: "secret.token",
+            app,
+            severity: lowered ? "low" : exposed ? "critical" : "high",
+            certainty: "heuristic",
+            params: { kind: "Gemini API key" },
+            location: {
+              path: file2.path,
+              line: lineAt2(match.index),
+              redacted: mask(pattern.prefix, match[0].length)
+            }
+          });
+          continue;
+        }
         set.add({
           id: "secret.browser-key",
           app,
@@ -3452,6 +3561,8 @@ async function scanFiles(context, scope, set, onProgress) {
         if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value))
           continue;
         if (!looksLikeSecretValue(value) || isBrowserKey(value))
+          continue;
+        if (isFieldOrRoute(match[1] ?? "", value))
           continue;
         set.add({
           id: "secret.assignment",
@@ -3743,18 +3854,25 @@ async function checkStaticOutputs(context, scope, set) {
     };
     const exists = (target) => context.inventory.hasFile(target) || context.inventory.hasFile(joinPath(target, "index.html")) || context.inventory.hasDirectory(target) || // The walk does not list skipped folders such as vendor/, so their files cannot be checked.
     context.inventory.skipped.some((skipped) => isWithin(target, skipped.path));
-    const checkReference = (from, value, line) => {
+    const references = [];
+    const throughBase = (path, target) => {
+      const inRoot = relativeTo(target, root);
+      if (!path.startsWith("/") || inRoot === null || !inRoot.includes("/"))
+        return null;
+      const folder = inRoot.slice(0, inRoot.indexOf("/"));
+      const rest = joinPath(root, inRoot.slice(folder.length + 1));
+      return exists(rest) && !context.inventory.hasDirectory(joinPath(root, folder)) ? [folder, rest] : null;
+    };
+    const checkReference = (from, value, line, bases2) => {
       if (!isLocalReference(value))
         return;
       const path = referencePath(value);
       const target = resolveReference(from, path, root);
       if (target === null || target === "" || exists(target))
         return;
-      const inRoot = relativeTo(target, root);
-      if (path.startsWith("/") && inRoot !== null && inRoot.includes("/")) {
-        if (exists(joinPath(root, inRoot.slice(inRoot.indexOf("/") + 1))))
-          return;
-      }
+      const base = throughBase(path, target);
+      if (base && bases2.has(base[0]))
+        return;
       const shown = path.slice(0, MAX_SHOWN_REFERENCE);
       const caseVariant = lowerIndex.get(target.toLowerCase());
       if (caseVariant) {
@@ -3778,8 +3896,7 @@ async function checkStaticOutputs(context, scope, set) {
       if (html === null)
         continue;
       const facts = readPage(html);
-      const redirectOnly = /<meta[^>]+http-equiv=["']refresh["']/i.test(html);
-      if (!redirectOnly) {
+      if (!facts.refresh) {
         if (!facts.title)
           missing.title.push(page.path);
         if (!facts.description)
@@ -3800,7 +3917,7 @@ async function checkStaticOutputs(context, scope, set) {
       }
       if (!facts.hasBase)
         for (const asset of facts.assets)
-          checkReference(page.path, asset.value, asset.line);
+          references.push({ from: page.path, value: asset.value, line: asset.line });
       scanLocalhost(html, page.path, app.root, set);
     }
     for (const stylesheet of stylesheets) {
@@ -3808,8 +3925,23 @@ async function checkStaticOutputs(context, scope, set) {
       if (css === null)
         continue;
       for (const reference of readStylesheet(css))
-        checkReference(stylesheet.path, reference.value, reference.line);
+        references.push({ from: stylesheet.path, value: reference.value, line: reference.line });
     }
+    const reached = /* @__PURE__ */ new Map();
+    for (const { from, value } of references) {
+      if (!isLocalReference(value))
+        continue;
+      const path = referencePath(value);
+      const target = resolveReference(from, path, root);
+      if (target === null || target === "" || exists(target))
+        continue;
+      const base = throughBase(path, target);
+      if (base)
+        reached.set(base[0], (reached.get(base[0]) ?? /* @__PURE__ */ new Set()).add(base[1]));
+    }
+    const bases = new Set([...reached].filter(([, files2]) => files2.size >= 2).map(([f]) => f));
+    for (const { from, value, line } of references)
+      checkReference(from, value, line, bases);
     for (const script2 of scripts) {
       const js = await context.readText(script2.path);
       if (js !== null)
@@ -4441,8 +4573,16 @@ async function readGoMod(context, root, facts, add) {
   const clean = text2.replace(/\/\/.*$/gm, "");
   const goVersion = /^go\s+(\d+\.\d+(?:\.\d+)?)\s*$/m.exec(clean)?.[1] ?? null;
   const requireLines = [];
-  for (const block of clean.matchAll(/^require\s*\(([\s\S]*?)^\)/gm))
-    requireLines.push(...(block[1] ?? "").split("\n"));
+  let inBlock = false;
+  for (const line of clean.split("\n")) {
+    if (inBlock) {
+      if (/^\)/.test(line))
+        inBlock = false;
+      else
+        requireLines.push(line);
+    } else if (/^require\s*\(\s*$/.test(line))
+      inBlock = true;
+  }
   for (const single of clean.matchAll(/^require\s+([^\s(]+\s+\S+)\s*$/gm))
     requireLines.push(single[1] ?? "");
   for (const line of requireLines) {
@@ -4455,6 +4595,8 @@ async function readGoMod(context, root, facts, add) {
 function bracketBlock(text2, open2) {
   let depth = 0;
   let quote = null;
+  let block = "";
+  let from = open2;
   for (let i2 = open2; i2 < text2.length; i2++) {
     const char = text2.charAt(i2);
     if (quote !== null) {
@@ -4464,12 +4606,19 @@ function bracketBlock(text2, open2) {
         quote = null;
       continue;
     }
-    if (char === '"' || char === "'")
+    if (char === "#") {
+      const end = text2.indexOf("\n", i2);
+      if (end === -1)
+        return void 0;
+      block += text2.slice(from, i2);
+      from = end;
+      i2 = end;
+    } else if (char === '"' || char === "'")
       quote = char;
     else if (char === "[")
       depth++;
     else if (char === "]" && --depth === 0)
-      return text2.slice(open2, i2 + 1);
+      return block + text2.slice(from, i2 + 1);
   }
   return void 0;
 }
@@ -5304,14 +5453,14 @@ function strongest(candidates) {
 // ../packages/preflight/dist/runtime/artifact.js
 var HASHED_ASSET = /[.-][A-Za-z0-9_-]{8,}\.(?:m?js|css)$/;
 var GENERATOR_META = [
-  [/content=["']Hugo\b/i, "hugo"],
-  [/content=["']Jekyll\b/i, "jekyll"],
-  [/content=["']Eleventy\b/i, "eleventy"],
-  [/content=["']Astro\b/i, "astro"],
-  [/content=["']Gatsby\b/i, "gatsby"],
-  [/content=["']Docusaurus\b/i, "docusaurus"],
-  [/content=["']VitePress\b/i, "vitepress"],
-  [/content=["']WordPress\b/i, "wordpress"]
+  [/^Hugo\b/i, "hugo"],
+  [/^Jekyll\b/i, "jekyll"],
+  [/^Eleventy\b/i, "eleventy"],
+  [/^Astro\b/i, "astro"],
+  [/^Gatsby\b/i, "gatsby"],
+  [/^Docusaurus\b/i, "docusaurus"],
+  [/^VitePress\b/i, "vitepress"],
+  [/^WordPress\b/i, "wordpress"]
 ];
 async function describeArtifact(context, directory) {
   let files = 0;
@@ -5348,10 +5497,10 @@ async function guessGenerator(context, names, indexPath) {
     return "gatsby";
   const index = indexPath ? await context.readText(indexPath) : null;
   if (index) {
-    for (const [pattern, id] of GENERATOR_META) {
-      if (/<meta[^>]+name=["']generator["'][^>]*>/i.test(index) && pattern.test(index))
+    const generator = readPage(index).generator;
+    for (const [pattern, id] of GENERATOR_META)
+      if (generator && pattern.test(generator))
         return id;
-    }
     if (/<app-root[\s>]|\bng-version=/.test(index))
       return "angular";
   }
@@ -5470,10 +5619,10 @@ async function inspectSpaRouting(input2, inspection) {
   }
   const vueRouter = getDependency(input2.manifests, "npm", "vue-router");
   const legacyVueRouterDefaultsToHash = vueRouter !== void 0 && /^[\^~]?3\./.test(vueRouter.version) && !history;
-  if (hash || legacyVueRouterDefaultsToHash && !history)
-    inspection.routing.spaFallback = "not-required";
-  else if (history || router === "@angular/router")
+  if (history || router === "@angular/router" && !hash)
     inspection.routing.spaFallback = "required";
+  else if (hash || legacyVueRouterDefaultsToHash)
+    inspection.routing.spaFallback = "not-required";
   else
     inspection.routing.spaFallback = "unknown";
   if (inspection.routing.spaFallback !== "not-required" && await hasFallbackConfig(input2, inspection)) {
@@ -5524,6 +5673,7 @@ async function inspectAngular(input2, inspection) {
   let outputDir = "dist";
   let base = "dist";
   let ssr = false;
+  let describesBuild = false;
   if (typeof workspace === "object" && workspace !== null) {
     const projects = workspace.projects ?? {};
     for (const [name, project] of Object.entries(projects)) {
@@ -5539,11 +5689,12 @@ async function inspectAngular(input2, inspection) {
       const applicationBuilder = /:application$/.test(build.builder ?? "");
       outputDir = applicationBuilder && browser !== "" ? `${base}/${browser}` : base;
       ssr = options.ssr !== void 0 && options.ssr !== false && options.outputMode !== "static";
+      describesBuild = true;
       break;
     }
   }
   inspection.build.command = buildScript(input2) ?? "ng build";
-  if (ssr || getDependency(input2.manifests, "npm", "@nguniversal/express-engine") || getDependency(input2.manifests, "npm", "@angular/ssr")) {
+  if (ssr || !describesBuild && (getDependency(input2.manifests, "npm", "@nguniversal/express-engine") || getDependency(input2.manifests, "npm", "@angular/ssr"))) {
     setServer(inspection, "persistent", "likely", "angular.server.ssr", {}, [
       { kind: "file", path: relative(input2, "angular.json"), detail: "ssr" }
     ]);
@@ -5909,14 +6060,23 @@ async function inspectStaticFiles(input2, inspection) {
 // ../packages/preflight/dist/runtime/nextjs.js
 var HTTP_METHOD = /\b(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b/g;
 var ROUTE_METHOD = /export\s+(?:async\s+)?function\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|export\s+const\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s*=/g;
-var EXPORT_LIST = /export\s*(?:const\s*)?\{([^}]*)\}/g;
+var EXPORT_LIST_OPEN = /export\s*(?:const\s*)?\{/g;
+var MAX_EXPORT_LIST = 2e3;
 var GET_PARAMETER = /function\s+GET\s*\(\s*([A-Za-z_$][\w$]*)|\bGET\s*=\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)/;
 function routeMethods(text2) {
   const methods = /* @__PURE__ */ new Set();
   for (const match of text2.matchAll(ROUTE_METHOD))
     methods.add(match[1] ?? match[2] ?? "");
-  for (const list of text2.matchAll(EXPORT_LIST)) {
-    for (const method of (list[1] ?? "").matchAll(HTTP_METHOD))
+  let close = -1;
+  for (const open2 of text2.matchAll(EXPORT_LIST_OPEN)) {
+    const start = open2.index + open2[0].length;
+    if (close < start)
+      close = text2.indexOf("}", start);
+    if (close === -1)
+      break;
+    if (close - start > MAX_EXPORT_LIST)
+      continue;
+    for (const method of text2.slice(start, close).matchAll(HTTP_METHOD))
       methods.add(method[1] ?? "");
   }
   return [...methods].filter(Boolean);
@@ -5928,7 +6088,22 @@ function readsRequest(text2) {
   const name = match?.[1] ?? match?.[2];
   return name !== void 0 && new RegExp(`\\b${name.replace(/\$/g, "\\$")}\\s*[.[]`).test(text2);
 }
-var USE_SERVER = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use server['"]/;
+function startsWithUseServer(text2) {
+  let position = 0;
+  for (; ; ) {
+    while (position < text2.length && /\s/.test(text2.charAt(position)))
+      position++;
+    if (text2.startsWith("//", position) || text2.startsWith("/*", position)) {
+      const block = text2.startsWith("/*", position);
+      const end = text2.indexOf(block ? "*/" : "\n", position + 2);
+      if (end === -1)
+        return false;
+      position = end + (block ? 2 : 1);
+      continue;
+    }
+    return /^['"]use server['"]/.test(text2.slice(position, position + 12));
+  }
+}
 var INLINE_USE_SERVER = /\{\s*['"]use server['"]/;
 var DYNAMIC_API = /from\s+['"]next\/headers['"]/;
 var FORCE_DYNAMIC = /export\s+const\s+dynamic\s*=\s*['"]force-dynamic['"]/;
@@ -5965,7 +6140,7 @@ async function inspectNext(input2, inspection) {
     if (textOfFile === null)
       continue;
     if (!inApp && !inPages && !isMiddleware) {
-      if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile))
+      if (startsWithUseServer(textOfFile) || INLINE_USE_SERVER.test(textOfFile))
         blockers.push({ kind: "server-action", path });
       continue;
     }
@@ -5985,7 +6160,7 @@ async function inspectNext(input2, inspection) {
         }
         continue;
       }
-      if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile)) {
+      if (startsWithUseServer(textOfFile) || INLINE_USE_SERVER.test(textOfFile)) {
         blockers.push({ kind: "server-action", path });
       }
       if (FORCE_DYNAMIC.test(textOfFile) || /\b(cookies|headers|draftMode)\s*\(/.test(textOfFile) && DYNAMIC_API.test(textOfFile)) {
@@ -6558,14 +6733,16 @@ async function appTarget(input2, python, entry, constructor, entryPoint) {
   const topText = top ? await input2.context.readText(top) ?? "" : "";
   const exported = /^(app|application)\s*=/m.exec(topText)?.[1];
   if (top && exported)
-    return `${moduleName(input2, top)}:${exported}`;
+    return { target: `${moduleName(input2, top)}:${exported}`, factory: false };
   const text2 = await input2.context.readText(entry) ?? "";
   const module = moduleName(input2, entry);
+  if (module === "")
+    return null;
   const variable = new RegExp(`^([A-Za-z_]\\w*)\\s*(?::[^=\\n]+)?=\\s*${constructor.source}`, "m").exec(text2)?.[1];
   if (variable)
-    return `${module}:${variable}`;
+    return { target: `${module}:${variable}`, factory: false };
   const factory = /^def\s+(create_app|make_app|create_application|get_app)\s*\(/m.exec(text2)?.[1];
-  return factory ? `"${module}:${factory}()"` : `${module}:app`;
+  return factory ? { target: `${module}:${factory}`, factory: true } : { target: `${module}:app`, factory: false };
 }
 async function inspectPython(input2, inspection, framework) {
   const python = input2.files.source(["py"]);
@@ -6597,13 +6774,15 @@ async function inspectPython(input2, inspection, framework) {
   } else if (framework.id === "flask") {
     const constructor = /Flask\s*\(\s*__name__/;
     entry = await firstMatch(input2, python, constructor);
-    if (!command && entry)
-      command = `gunicorn ${await appTarget(input2, python, entry, constructor, "wsgi.py")}`;
+    const app = !command && entry ? await appTarget(input2, python, entry, constructor, "wsgi.py") : null;
+    if (app)
+      command = `gunicorn ${app.factory ? `"${app.target}()"` : app.target}`;
   } else if (framework.id === "fastapi") {
     const constructor = /FastAPI\s*\(/;
     entry = await firstMatch(input2, python, constructor);
-    if (!command && entry)
-      command = `uvicorn ${await appTarget(input2, python, entry, constructor, "asgi.py")} --host 0.0.0.0`;
+    const app = !command && entry ? await appTarget(input2, python, entry, constructor, "asgi.py") : null;
+    if (app)
+      command = `uvicorn ${app.factory ? "--factory " : ""}${app.target} --host 0.0.0.0`;
   }
   const evidence = entry ? [{ kind: "file", path: entry }] : framework.evidence;
   setServer(inspection, "persistent", framework.confidence === "high" ? "confirmed" : "likely", "python.server", { framework: framework.name }, evidence);
@@ -7242,16 +7421,7 @@ async function collectRuntimeVersions(context, manifests, monorepoTop) {
   const engines = manifests.npm?.engines.node;
   if (engines && manifests.npm)
     add("node", engines, manifests.npm.file);
-  if (manifests.npm && monorepoTop !== null && monorepoTop !== manifests.root) {
-    const top = joinPath(monorepoTop, "package.json");
-    const json = await context.readJson(top);
-    const node = typeof json === "object" && json !== null ? json.engines?.node : void 0;
-    if (typeof node === "string" && node.trim() !== "")
-      add("node", node, top);
-  }
-  for (const directory of [manifests.root, monorepoTop]) {
-    if (directory === null)
-      continue;
+  const pins = async (directory) => {
     for (const name of [".nvmrc", ".node-version"]) {
       const path = joinPath(directory, name);
       const text2 = await context.readText(path);
@@ -7259,6 +7429,17 @@ async function collectRuntimeVersions(context, manifests, monorepoTop) {
       if (range)
         add("node", range, path);
     }
+  };
+  await pins(manifests.root);
+  if (monorepoTop !== null && monorepoTop !== manifests.root) {
+    if (manifests.npm) {
+      const top = joinPath(monorepoTop, "package.json");
+      const json = await context.readJson(top);
+      const node = typeof json === "object" && json !== null ? json.engines?.node : void 0;
+      if (typeof node === "string" && node.trim() !== "")
+        add("node", node, top);
+    }
+    await pins(monorepoTop);
   }
   if (manifests.php?.php)
     add("php", manifests.php.php, manifests.php.file);
@@ -7631,12 +7812,18 @@ async function analyze(source, options = {}) {
   const context = new AnalysisContext(source, inventory, limits, signal);
   onProgress?.({ phase: "analyzing", done: 0 });
   const discovery = inventory.files.size > 0 ? await discoverRoots(context) : { roots: [], monorepo: null, truncated: false };
-  const monorepoTop = discovery.monorepo ? discovery.roots[0] ?? null : null;
+  const top = discovery.roots[0] ?? null;
+  let monorepoTop = discovery.monorepo ? top : null;
   const apps = [];
   for (const root of discovery.roots) {
     throwIfAborted(signal);
     const nested = discovery.roots.filter((other) => other !== root && isWithin(other, root));
-    apps.push(await analyzeApp(context, root, nested, monorepoTop));
+    let app = await analyzeApp(context, root, nested, monorepoTop);
+    if (root === top && monorepoTop === null && nested.length > 0 && app.primary === null) {
+      monorepoTop = top;
+      app = await analyzeApp(context, root, nested, monorepoTop);
+    }
+    apps.push(app);
   }
   const findings = await collectFindings(context, apps, onProgress);
   onProgress?.({ phase: "finishing", done: 0 });
@@ -8563,7 +8750,7 @@ function profileName(result, t) {
   return isBuiltinProfile(result.profile) && hasMessage(`category.${result.profile.id}`) ? t(`category.${result.profile.id}`) : result.profile.name;
 }
 function escapeMarkdown(value) {
-  return value.replace(/\s*[\r\n]+\s*/g, " ").replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
+  return value.replace(/\s*[\r\n]+\s*/g, " ").replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`).replace(/^(\s*)([#+-])/, "$1\\$2").replace(/^(\s*\d+)([.)])/, "$1\\$2");
 }
 function codeCell(value) {
   return `\`${value.replace(/\s*[\r\n]+\s*/g, " ").replace(/`/g, "'").replace(/\|/g, "\\|")}\``;
@@ -8667,6 +8854,7 @@ function renderSarif(input2, options = {}) {
     return ruleIds.length - 1;
   };
   const repositoryPath = (path) => root === "" ? path : path === "." || path === "" ? root : `${root}/${path}`;
+  const uri = (path) => path.split("/").map(encodeURIComponent).join("/");
   const results = [];
   for (const finding of report.findings) {
     const index = ruleIndex(finding);
@@ -8684,7 +8872,7 @@ function renderSarif(input2, options = {}) {
           {
             physicalLocation: {
               artifactLocation: {
-                uri: archive ? root || report.source.name : repositoryPath(location.path || "."),
+                uri: uri(archive ? root || report.source.name : repositoryPath(location.path || ".")),
                 uriBaseId: "%SRCROOT%"
               },
               ...location.line && !archive ? { region: { startLine: location.line } } : {}
@@ -9121,7 +9309,10 @@ async function runAction(environment) {
     const config = await loadConfig(void 0, projectPath);
     const language = input(env, "language", config.lang ?? "en");
     if (!isLocale(language))
-      throw new PreflightError("options-invalid", 'Input "language" must be "en" or "sr".');
+      throw new PreflightError(
+        "options-invalid",
+        `${input(env, "language") ? 'Input "language"' : '"lang" in preflight.json'} must be "en" or "sr".`
+      );
     const targetInput = input(env, "target");
     const profileInput = input(env, "profile");
     const explicitHosting = targetInput !== "" || profileInput !== "";

@@ -449,6 +449,11 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
             `--template must be one of: ${PROMPT_TEMPLATES.join(', ')}.`,
           );
         }
+        if (template === 'fix-compatibility' && !profile)
+          throw new PreflightError(
+            'options-invalid',
+            '--template fix-compatibility needs --target or --profile.',
+          );
         const scope = {
           locale,
           ...(app !== undefined ? { app } : {}),
@@ -481,7 +486,7 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         .filter((path) => !outside(projectPath, path))
         .map((path) => relative(projectPath, path).split(sep).join('/'));
       if (own.length > 0) plan = await planPackage(source, report, { ...options, exclude: own });
-      for (const path of plan.unmatched)
+      for (const path of plan.unmatched ?? [])
         io.stderr(`warning: --include ${path} matches no file that can be put back.\n`);
       const built = await buildPackage(source, plan, report, { locale, name: basename(output) });
       await writeOutput(output, built.zip);

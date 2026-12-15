@@ -63,7 +63,7 @@ preflight prompt . --template fix-compatibility --target static --lang sr
 preflight prompt . --template security-fixes --output fixes.md
 ```
 
-Templates: `static-build`, `static-export`, `fix-compatibility`, `php-deploy`, `runtime-deploy`, `security-fixes` and `ci-workflow`. A template that does not fit the project stops with exit code 1 and an explanation. `--output <file>` writes the instructions to a file. Values taken from the project appear on one line inside code spans and are labelled as data, so text in the repository cannot pose as an instruction. Secret values never appear.
+Templates: `static-build`, `static-export`, `fix-compatibility`, `php-deploy`, `runtime-deploy`, `security-fixes` and `ci-workflow`. A template that does not fit the project stops with exit code 1 and an explanation; `fix-compatibility` needs `--target` or `--profile`. `--output <file>` writes the instructions to a file. Values taken from the project appear on one line inside code spans and are labelled as data, so text in the repository cannot pose as an instruction. Secret values never appear.
 
 ### `profiles`
 
@@ -77,12 +77,12 @@ preflight profiles validate host.json    # check a profile file; exit 1 with eve
 
 ## Exit codes
 
-| Code | Meaning                                                                                                                                               |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | The analysis ran and no threshold was reached.                                                                                                        |
-| 1    | A threshold was reached (`check`), or no package could be made (`package`), or a profile is invalid (`profiles validate`).                            |
-| 2    | Usage or configuration error: unknown option or value, missing or invalid profile or configuration file.                                              |
-| 3    | The project could not be analyzed (missing path, unreadable or unsafe archive), an output file could not be written, or an unexpected error occurred. |
+| Code | Meaning                                                                                                                                                         |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | The analysis ran and no threshold was reached.                                                                                                                  |
+| 1    | A threshold was reached (`check`), no package could be made (`package`), the template does not apply (`prompt`), or a profile is invalid (`profiles validate`). |
+| 2    | Usage or configuration error: unknown option or value, missing or invalid profile or configuration file.                                                        |
+| 3    | The project could not be analyzed (missing path, unreadable or unsafe archive), an output file could not be written, or an unexpected error occurred.           |
 
 ## Configuration file
 

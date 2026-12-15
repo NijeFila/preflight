@@ -136,7 +136,10 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
     const config = await loadConfig(undefined, projectPath);
     const language = input(env, 'language', config.lang ?? 'en');
     if (!isLocale(language))
-      throw new PreflightError('options-invalid', 'Input "language" must be "en" or "sr".');
+      throw new PreflightError(
+        'options-invalid',
+        `${input(env, 'language') ? 'Input "language"' : '"lang" in preflight.json'} must be "en" or "sr".`,
+      );
     const targetInput = input(env, 'target');
     const profileInput = input(env, 'profile');
     const explicitHosting = targetInput !== '' || profileInput !== '';

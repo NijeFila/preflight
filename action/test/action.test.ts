@@ -262,6 +262,17 @@ describe('GitHub Action on a runner', () => {
     await rm(outside, { recursive: true, force: true });
   });
 
+  it('names preflight.json when its language is invalid', async () => {
+    const project = join(REPO, 'test-results', 'action-bad-lang');
+    await mkdir(project, { recursive: true });
+    await writeFile(join(project, 'index.html'), '<title>x</title>');
+    await writeFile(join(project, 'preflight.json'), JSON.stringify({ lang: 'de' }));
+    const result = await action({ path: 'test-results/action-bad-lang' });
+    expect(result.code).toBe(2);
+    expect(result.stdout).toContain('preflight.json');
+    expect(result.stdout).not.toContain('Input');
+  });
+
   it('fails with 3 when the report cannot be written', async () => {
     const result = await action({ path: 'fixtures/static-html', 'report-path': 'fixtures' });
     expect(result.code).toBe(3);

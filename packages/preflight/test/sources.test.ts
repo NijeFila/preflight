@@ -2,7 +2,8 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { readDrop, sourceFromDirectoryHandle } from '../src/browser/sources.js';
+import { analyze } from '../src/analyze.js';
+import { readDrop, sourceFromDirectoryHandle, sourceFromFiles } from '../src/browser/sources.js';
 import { openDirectory } from '../src/node/index.js';
 
 describe('directory sources', () => {
@@ -106,5 +107,18 @@ describe('dropped folders', () => {
     if (result.kind !== 'files') return;
     expect(result.selection.skipped).toEqual(['coverage']);
     expect(result.selection.files.length).toBe(11);
+  });
+
+  it('reports folders nested deeper than the limit', async () => {
+    const root = folder('site', [
+      file('index.html'),
+      folder('a', [folder('b', [folder('c', [file('deep.html')])])]),
+    ]);
+    const result = await readDrop(drop(root), undefined, { maxDepth: 2 });
+    if (result.kind !== 'files') throw new Error('expected files');
+    expect(result.selection.files.map((f) => f.path)).toEqual(['index.html']);
+    const report = await analyze(sourceFromFiles(result.selection), { limits: { maxDepth: 2 } });
+    expect(report.inventory.complete).toBe(false);
+    expect(report.inventory.omissions.map((o) => o.reason)).toContain('max-depth');
   });
 });

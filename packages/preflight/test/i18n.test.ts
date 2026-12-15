@@ -165,3 +165,14 @@ describe('version', () => {
     expect(VERSION).toBe(pkg.version);
   });
 });
+
+describe('Serbian plural forms', () => {
+  it('keeps the count of PHP extensions for 21, 31 and so on', () => {
+    expect(translate('sr', 'compat.extensions.met', { count: 1 })).toBe(
+      'Potrebna PHP ekstenzija je dostupna.',
+    );
+    expect(translate('sr', 'compat.extensions.met', { count: 21 })).toBe(
+      'Sve potrebne PHP ekstenzije (21) su dostupne.',
+    );
+  });
+});

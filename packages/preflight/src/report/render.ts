@@ -30,9 +30,16 @@ function profileName(result: CompatibilityResult, t: (key: MessageKey) => string
     : result.profile.name;
 }
 
-/** Escapes Markdown syntax and keeps the text on one line, so project text cannot add headings. */
+/**
+ * Escapes Markdown syntax and keeps the text on one line, so project text cannot add headings,
+ * lists or quotes, also where it starts a line or a list item.
+ */
 function escapeMarkdown(value: string): string {
-  return value.replace(/\s*[\r\n]+\s*/g, ' ').replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
+  return value
+    .replace(/\s*[\r\n]+\s*/g, ' ')
+    .replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`)
+    .replace(/^(\s*)([#+-])/, '$1\\$2')
+    .replace(/^(\s*\d+)([.)])/, '$1\\$2');
 }
 
 /** A file location in a table cell: a code span on one line, with table separators escaped. */

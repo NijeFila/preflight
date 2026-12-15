@@ -2,6 +2,7 @@ import { isBuiltinProfile } from '../compat/builtin.js';
 import { evaluateApp, isDeployable } from '../compat/evaluate.js';
 import type { HostingProfile } from '../compat/profile.js';
 import { en } from '../i18n/en.js';
+import { sr } from '../i18n/sr.js';
 import { hasMessage, translate, type MessageKey } from '../i18n/messages.js';
 import { localizeReport } from '../report/localize.js';
 import type {
@@ -156,12 +157,20 @@ function profileDescription(profile: HostingProfile, locale: Locale): string {
  * argument quoted. Arguments carry project text such as paths, version ranges and references,
  * which must stay data even inside a finding or a compatibility check.
  */
+/**
+ * True when every one of the message templates uses a parameter only to choose a wording
+ * (`select`, `plural`, `size`) and none prints it, so its value never reaches the text.
+ */
+export function onlyChosen(name: string, templates: readonly string[]): boolean {
+  const chosen = new RegExp(`\\{\\s*${name}\\s*,\\s*(?:select|plural|size)\\b`);
+  const printed = new RegExp(`\\{\\s*${name}\\s*\\}`);
+  return templates.every((template) => chosen.test(template) && !printed.test(template));
+}
+
 function render(w: Writer, explanation: Pick<Explanation, 'code' | 'params' | 'message'>): string {
   if (!hasMessage(explanation.code)) return quote(explanation.message, 300);
   const template = en[explanation.code];
-  const choices = new Set(
-    [...template.matchAll(/\{\s*([\w-]+)\s*,\s*(?:select|plural|size)\b/g)].map((m) => m[1]),
-  );
+  const templates = [template, sr[explanation.code]];
   const refs = new Map(
     [...template.matchAll(/\{\s*([\w-]+)\s*,\s*ref\s*,\s*([\w.-]+)\s*\}/g)].map((m) => [
       m[1],
@@ -174,7 +183,7 @@ function render(w: Writer, explanation: Pick<Explanation, 'code' | 'params' | 'm
     // Choices and names of other messages are not project text; anything else may be.
     const trusted =
       typeof value !== 'string' ||
-      choices.has(name) ||
+      onlyChosen(name, templates) ||
       (prefix !== undefined && hasMessage(`${prefix}.${value}`));
     params[name] = trusted ? value : quote(value);
   }

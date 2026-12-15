@@ -296,7 +296,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.files.unmet':
     '{count, plural, one {# fajl premašuje} few {# fajla premašuju} other {# fajlova premašuje}} ograničenje od {limit}.',
   'compat.extensions.met':
-    '{count, plural, one {Potrebna PHP ekstenzija je dostupna} few {Sve potrebne PHP ekstenzije (#) su dostupne} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.',
+    '{count, plural, =1 {Potrebna PHP ekstenzija je dostupna} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.',
   'compat.extensions.unmet': 'Nedostaju PHP ekstenzije: {names}.',
   'compat.extensions.verify': 'Proverite da li su uključene ove PHP ekstenzije: {names}.',
   'compat.verdict.compatible':
@@ -361,7 +361,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'package.warning.dotfiles':
     'Ovi skriveni fajlovi su uključeni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.',
   'package.warning.secret-exclusions':
-    '{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je pronađen pristupni podatak: {files}. Sajt možda neće raditi bez {count, plural, one {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje lažna uzbuna i označeno je kao opciono, vratite fajl.',
+    '{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je pronađen pristupni podatak: {files}. Sajt možda neće raditi bez {count, plural, =1 {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje lažna uzbuna i označeno je kao opciono, vratite fajl.',
   'package.warning.unscanned':
     'Ovi fajlovi su preveliki da bi se proverili na pristupne podatke, pa ih proverite ručno: {files}.',
   'package.note.static-only':

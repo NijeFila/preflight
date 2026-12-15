@@ -127,7 +127,12 @@ export function readDrop(
         skipped.push(path);
         return;
       }
-      if (path.split('/').length > maxDepth) return;
+      // A folder past the depth limit is not read, but it is listed (as an empty folder) so the
+      // analysis reports the limit instead of looking complete.
+      if (path.split('/').length > maxDepth) {
+        skipped.push(path);
+        return;
+      }
       const reader = (entry as FileSystemDirectoryEntry).createReader();
       for (
         let batch = await readEntries(reader);

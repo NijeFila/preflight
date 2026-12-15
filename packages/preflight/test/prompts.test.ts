@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/analyze.js';
 import { BUILTIN_PROFILES } from '../src/compat/builtin.js';
-import { generatePrompt, promptTemplates, quote } from '../src/prompts/prompts.js';
+import { generatePrompt, onlyChosen, promptTemplates, quote } from '../src/prompts/prompts.js';
 import { createMemorySource } from '../src/source/memory.js';
 import { analyzeFixture, fixtureFiles } from './helpers/fixtures.js';
 
@@ -144,5 +144,16 @@ describe('AI prompt templates', () => {
     expect(quote('a\nb`c')).toBe('`a b c`');
     expect(quote('x'.repeat(500), 20)).toHaveLength(22);
     expect(quote('')).toBe('`-`');
+  });
+});
+
+describe('values chosen from', () => {
+  it('trusts a value only when every message uses it to choose a wording', () => {
+    expect(onlyChosen('kind', ['{kind, select, php {PHP} other {other}}'])).toBe(true);
+    expect(onlyChosen('range', ['{range, select, any {any version} other {{range}}}'])).toBe(false);
+    expect(onlyChosen('range', ['{range, select, any {a} other {b}}', 'Needs {range}.'])).toBe(
+      false,
+    );
+    expect(onlyChosen('path', ['In {path}.'])).toBe(false);
   });
 });

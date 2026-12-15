@@ -35,4 +35,18 @@ describe('Markdown report', () => {
     expect(row).toContain('old \\| copy.bak');
     expect(row?.split(' | ')).toHaveLength(3);
   });
+
+  it('keeps project text at the start of a list item from becoming a heading or a list', async () => {
+    const report = await analyze(
+      createMemorySource({
+        'package.json': '{}',
+        '# Pwned/package.json': '{ not json',
+        '1. Step/package.json': '{ not json',
+      }),
+    );
+    const markdown = renderMarkdown(report);
+    expect(markdown).not.toMatch(/^- #/m);
+    expect(markdown).not.toMatch(/^- 1\. /m);
+    expect(markdown).toContain('\\# Pwned/package.json');
+  });
 });

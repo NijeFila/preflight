@@ -52,8 +52,8 @@ export interface PackagePlan {
   confidence: 'high' | 'low';
   /** Set when no package can be made; `files` is then empty. */
   blocked: Explanation | null;
-  /** Paths given in `include` that match no file that can be put back. */
-  unmatched: string[];
+  /** Paths given in `include` that match no file that can be put back. Set by `planPackage`. */
+  unmatched?: string[];
 }
 
 export interface DeploymentManifest {

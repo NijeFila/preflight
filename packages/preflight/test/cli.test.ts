@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -319,6 +319,23 @@ describe('command line options and errors', () => {
     expect(applyIgnores(report, [{ id: 'x', path: './staging/' }]).findings).toEqual([]);
   });
 
+  it('does not read a profile from preflight.json through a link out of the project', async () => {
+    const project = join(temp, 'linked-profile');
+    const outside = join(temp, 'outside-profiles');
+    await mkdir(project, { recursive: true });
+    await mkdir(outside, { recursive: true });
+    await writeFile(join(project, 'index.html'), '<title>x</title>');
+    await cp(join(EXAMPLES, 'node-platform.json'), join(outside, 'host.json'));
+    await symlink(outside, join(project, 'profiles'), 'junction');
+    await writeFile(
+      join(project, 'preflight.json'),
+      JSON.stringify({ profile: 'profiles/host.json' }),
+    );
+    const result = await cli(['check', project]);
+    expect(result.code).toBe(EXIT.usage);
+    expect(result.stderr).toContain('must be inside the project');
+  });
+
   it('treats a missing --config or --profile file as a usage error', async () => {
     expect((await cli(['check', 'static-html', '--config', 'missing.json'])).code).toBe(EXIT.usage);
     expect((await cli(['check', 'static-html', '--profile', 'missing.json'])).code).toBe(
@@ -345,6 +362,12 @@ describe('command line options and errors', () => {
     const result = await cli(['prompt', 'laravel', '--template', 'php-deploy', '--output', output]);
     expect(result).toMatchObject({ code: EXIT.ok, stdout: '' });
     expect(await readFile(output, 'utf8')).toContain('composer install --no-dev');
+  });
+
+  it('asks for hosting when the fix-compatibility template has none', async () => {
+    const result = await cli(['prompt', 'static-html', '--template', 'fix-compatibility']);
+    expect(result.code).toBe(EXIT.usage);
+    expect(result.stderr).toContain('--target or --profile');
   });
 
   it('explains why a template does not apply', async () => {

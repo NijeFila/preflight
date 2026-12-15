@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Detection of React Router (framework mode), Remix, Docusaurus, VitePress and Ruby on Rails, with their build output, server needs and services. Rails projects also get their background job gems, Action Cable, Active Storage and `.ruby-version` read.
 - `prompt --output <file>`.
 - Deployment packages warn about files left out because of a possible credential and about text files too large to check, and leave out earlier packages saved into the folder.
-- `planPackage()` accepts `exclude` and lists `include` paths that matched nothing in `unmatched`.
+- `planPackage()` accepts `exclude` and lists `include` paths that matched nothing in `plan.unmatched`.
 - A folder that cannot be opened is reported as a limitation (`unreadable-directory`) and the analysis continues.
 
 ### Changed
@@ -24,6 +24,9 @@ All notable changes to this project are documented here. The format follows [Kee
 - Files with only a heuristic secret match can be put back into a package with `include`; confirmed credentials still cannot. A package whose `index.html` would be left out is refused.
 - `.envrc`, `.dev.vars`, `.git-credentials`, `.pgpass`, `.my.cnf`, `.aws/`, `.ssh/`, `.gnupg/` and PKCS #12 bundles are always left out of packages.
 - The GitHub Pages deployment runs for release tags only, not when the `v1` tag moves.
+- API: `openDirectory().read()` refuses paths that were not listed first; `normalizeEntryPath` reports names with control characters as `control-character`; `loadConfig` reports a missing explicit file as `options-invalid`; `PackagePlan` has an optional `unmatched` and `ExclusionReason` a `deployment-package` value; the `@nijefila/preflight/cli` helpers add `confineToProject` and `optionPath`.
+- The action's `path` input must stay inside the workspace also through symbolic links, and `report-path` and `sarif-path` cannot be written through a link whose target does not exist yet.
+- `prompt --template fix-compatibility` without `--target` or `--profile` is a usage error (2).
 
 ### Fixed
 
@@ -44,6 +47,12 @@ All notable changes to this project are documented here. The format follows [Kee
 - Action: annotations for ZIP inputs no longer point at files that are not in the repository, errors name the input that is wrong, `report-path` cannot be written through a link that leaves the workspace, and failures other than invalid inputs exit with 3.
 - Web app: a package built while another analysis started contains the files of the project it was made for; dropped folders skip the same folders as the analysis and stop at the file limit.
 - Reports show the build command alone for builds without an output folder.
+- Scanning stays fast on crafted files: private key headers followed by name-value pairs, unclosed tags, comments, titles and `url(` in pages and stylesheets, repeated connection string prefixes, Next.js export lists, YAML and `go.mod` files could take minutes or never finish.
+- Private keys built from concatenated string literals are found; route paths and form field names such as `forgotPassword: '/forgot-password'` are not taken for passwords; Gemini API keys are reported as secrets.
+- Angular with `outputMode: 'static'` or `ssr: false` is static even when `@angular/ssr` is installed; FastAPI app factories start with `uvicorn --factory`; a workspace member's own `.nvmrc` wins over the workspace's `engines.node`; a top folder that only runs nested client and server apps shares its lockfile and Node.js version with them; a history router next to a hash router still needs a fallback; comments in `install_requires` no longer hide the list.
+- A missing folder counts as a site's base path only when at least two files are reached through it, so a single reference into a missing folder is reported again.
+- An archive whose central directory does not end at the end record is refused, so extractors cannot see different entries than the analysis.
+- SARIF paths are percent-encoded; Markdown list items that start with `#`, `-`, `+` or a number stay plain text; Serbian keeps the count for 21, 31, … PHP extensions; dropped folders past the depth limit are reported; the action says when `lang` in `preflight.json` is invalid.
 
 ## [1.0.2] - 2026-12-05
 
