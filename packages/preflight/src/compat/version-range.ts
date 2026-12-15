@@ -70,7 +70,8 @@ function comparator(token: string, flavor: RangeFlavor): Interval | null {
     case '>=':
       return { low: low(version), high: INFINITY };
     case '>':
-      return { low: nextAfter(version), high: INFINITY };
+      // npm reads `>3.8` as `>=3.9.0`; PEP 440 and Composer as anything above 3.8.0.
+      return { low: flavor === 'npm' ? nextAfter(version) : low(version) + 1, high: INFINITY };
     case '<=':
       return { low: 0, high: nextAfter(version) };
     case '<':

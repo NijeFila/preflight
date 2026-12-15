@@ -211,6 +211,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.build.local':
     'Ovaj hosting ne pokreće build: pokrenite {command} na svom računaru ili u CI-ju i otpremite rezultat.',
   'compat.build.on-server': 'Build ({command}) može da se pokrene tokom postavljanja.',
+  'compat.build.unknown':
+    'Profil ne navodi da li se build pokreće tokom postavljanja; {command} uvek možete da pokrenete na svom računaru ili u CI-ju i otpremite rezultat.',
   'compat.runtime.any-version':
     '{runtime, ref, runtime} je dostupan; projekat ne navodi ograničenje verzije.',
   'compat.runtime.verify-version':
@@ -226,6 +228,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.process.unsupported':
     'Ovaj hosting ne pokreće stalne {runtime, select, - {serverske} other {{runtime, ref, runtime}}} procese.',
   'compat.process.unknown': 'Profil ne navodi da li su dozvoljeni stalno pokrenuti procesi.',
+  'compat.process.unknown-runtime':
+    'Nije poznato na kom jeziku radi server, pa ne može da se proveri sa ovim hostingom.',
   'compat.process.container': 'Radi kao kontejner napravljen iz Dockerfile-a projekta.',
   'compat.process.containerize': 'Moguće je kada se aplikacija spakuje u kontejnersku sliku.',
   'compat.process.static-alternative':
@@ -243,6 +247,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.change.external-database':
     'Koristite upravljani {engine, ref, engine} servis i prosledite podatke za povezivanje kroz promenljive okruženja.',
   'compat.database.unmet': '{engine, ref, engine} nije dostupan.',
+  'compat.database.unlisted':
+    '{engine, ref, engine} nije naveden, a profil ne navodi da li može da se koristi baza smeštena na drugom mestu.',
   'compat.database.unknown': 'Profil ne navodi koje su baze podataka dostupne.',
   'compat.websockets.met': 'WebSocket veze su podržane.',
   'compat.websockets.unmet': 'WebSocket veze nisu podržane.',

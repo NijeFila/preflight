@@ -106,10 +106,15 @@ function isObject(value: unknown): value is Record<string, unknown> {
 const boolean: Validator = (value, path, issues) => {
   if (typeof value !== 'boolean') issues.push({ path, message: 'must be true or false' });
 };
+/** Length in Unicode code points, which is how JSON Schema's maxLength counts. */
+function codePoints(value: string): number {
+  return value.length - (value.match(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g)?.length ?? 0);
+}
+
 const text =
   (max = 2000): Validator =>
   (value, path, issues) => {
-    if (typeof value !== 'string' || value.trim() === '' || value.length > max) {
+    if (typeof value !== 'string' || value.trim() === '' || codePoints(value) > max) {
       issues.push({ path, message: `must be a non-empty string of at most ${max} characters` });
     }
   };
@@ -154,9 +159,11 @@ function object(shape: Record<string, Validator>, required: readonly string[] = 
       return;
     }
     for (const key of required)
-      if (!(key in value)) issues.push({ path: `${path}.${key}`, message: 'is required' });
+      if (!Object.hasOwn(value, key))
+        issues.push({ path: `${path}.${key}`, message: 'is required' });
     for (const [key, entry] of Object.entries(value)) {
-      const validate = shape[key];
+      // Own keys only: `constructor` or `__proto__` must not find Object.prototype members.
+      const validate = Object.hasOwn(shape, key) ? shape[key] : undefined;
       if (validate) validate(entry, `${path}.${key}`, issues);
       // Keys starting with `x-` are reserved for integrators' own data and pass through untouched.
       else if (!key.startsWith('x-'))

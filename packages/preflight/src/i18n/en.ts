@@ -208,6 +208,8 @@ const core = {
   'compat.build.local':
     'This hosting does not build projects: run {command} on your computer or in CI and upload the result.',
   'compat.build.on-server': 'The build ({command}) can run during deployment.',
+  'compat.build.unknown':
+    'The profile does not say whether builds run during deployment; you can always run {command} on your computer or in CI and upload the result.',
   'compat.runtime.any-version':
     '{runtime, ref, runtime} is available; the project declares no version constraint.',
   'compat.runtime.verify-version':
@@ -224,6 +226,8 @@ const core = {
   'compat.process.unsupported':
     'This hosting does not run long-running {runtime, select, - {server} other {{runtime, ref, runtime}}} processes.',
   'compat.process.unknown': 'The profile does not say whether long-running processes are allowed.',
+  'compat.process.unknown-runtime':
+    'The language the server runs on is not known, so it cannot be checked against this hosting.',
   'compat.process.container': "Runs as a container built from the project's Dockerfile.",
   'compat.process.containerize': 'Possible once the application is packaged as a container image.',
   'compat.process.static-alternative':
@@ -240,6 +244,8 @@ const core = {
   'compat.change.external-database':
     'Use a managed {engine, ref, engine} service and pass its connection details as environment variables.',
   'compat.database.unmet': '{engine, ref, engine} is not available.',
+  'compat.database.unlisted':
+    '{engine, ref, engine} is not listed, and the profile does not say whether a database hosted elsewhere can be used.',
   'compat.database.unknown': 'The profile does not list the available databases.',
   'compat.websockets.met': 'WebSocket connections are supported.',
   'compat.websockets.unmet': 'WebSocket connections are not supported.',

@@ -27,6 +27,10 @@ describe('version ranges', () => {
     ['!=8.2.15', ['8.2.14', '8.2.15', '8.2.16'], 'composer', ['8.2.14', '8.2.16']],
     ['!=3.11.0', ['3.11', '3.11.0', '3.11.1'], 'pep440', ['3.11', '3.11.1']],
     ['>=3.10,<3.13,!=3.10.*,!=3.12.*', ['3.10', '3.11', '3.12'], 'pep440', ['3.11']],
+    // A partial version after > means "above 3.8.0" in PEP 440 and Composer, but ">=3.9" in npm.
+    ['>3.8', ['3.8', '3.9'], 'pep440', ['3.8', '3.9']],
+    ['>8.1', ['8.1', '8.2'], 'composer', ['8.1', '8.2']],
+    ['>3.8', ['3.8', '3.9'], 'npm', ['3.9']],
   ] as const)('%s against %j (%s)', (range, available, flavor, expected) => {
     expect(matchingVersions(range, available, flavor)).toEqual(expected);
   });
@@ -120,6 +124,43 @@ describe('compatibility verdicts', () => {
     }
   });
 
+  it('rejects a server on hosting that states it runs no long-running processes', async () => {
+    const app = appAt(await analyzeFixture('node-express'));
+    const result = evaluateApp(
+      app,
+      profile({ static: { supported: true }, processes: { persistent: false } }),
+    );
+    expect(result.verdict).toBe('incompatible');
+  });
+
+  it('does not say processes are unsupported when only the language is unknown', async () => {
+    const app = appAt(await analyzeFixture('docker-app'));
+    const result = evaluateApp(app, BUILTIN_PROFILES.node);
+    const process = result.checks.find((c) => c.requirement.startsWith('persistent-process'));
+    expect(process?.reason.code).not.toBe('compat.process.unsupported');
+  });
+
+  it('treats an unstated external database setting as unknown', async () => {
+    const app = appAt(await analyzeFixture('symfony'));
+    const result = evaluateApp(
+      app,
+      profile({
+        runtimes: { php: { supported: true } },
+        databases: { engines: [{ engine: 'mysql' }] },
+      }),
+    );
+    expect(result.checks.find((c) => c.requirement === 'database:postgresql')?.status).toBe(
+      'unknown',
+    );
+  });
+
+  it('does not say the hosting cannot build when the profile does not tell', async () => {
+    const app = appAt(await analyzeFixture('react-vite'));
+    const result = evaluateApp(app, profile({ static: { supported: true } }));
+    const build = result.checks.find((c) => c.requirement.startsWith('build-step'));
+    expect(build?.reason.code).toBe('compat.build.unknown');
+  });
+
   it('orders verdicts: one unmet check makes the whole result incompatible', async () => {
     const app = appAt(await analyzeFixture('node-express'));
     const result = evaluateApp(
@@ -165,6 +206,23 @@ describe('hosting profiles', () => {
         ]),
       );
     }
+  });
+
+  it('reports profile keys named like object built-ins instead of throwing', () => {
+    for (const key of ['constructor', '__proto__', 'valueOf', 'hasOwnProperty', 'toString']) {
+      const top = validateProfile(JSON.parse(`{"schemaVersion":1,"id":"a","name":"A","${key}":1}`));
+      expect(top.ok, key).toBe(false);
+      const nested = validateProfile(
+        JSON.parse(`{"schemaVersion":1,"id":"a","name":"A","static":{"${key}":1}}`),
+      );
+      expect(nested.ok, key).toBe(false);
+    }
+  });
+
+  it('counts characters, not UTF-16 units, in text limits', () => {
+    expect(validateProfile({ schemaVersion: 1, id: 'a', name: '\u{1F680}'.repeat(100) }).ok).toBe(
+      true,
+    );
   });
 
   it('rejects other schema versions', () => {

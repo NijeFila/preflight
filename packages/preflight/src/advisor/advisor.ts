@@ -78,12 +78,23 @@ export function nextQuestion(answers: Answers): AdvisorQuestion | null {
   return relevantQuestions(answers).find((question) => answers[question.id] === undefined) ?? null;
 }
 
+/**
+ * Walks the questions in order and keeps the answers that apply, so `fill` can stand in for
+ * questions that were not answered. Relevance depends only on earlier questions.
+ */
+function applicable(answers: Answers, fill?: 'unknown'): Answers {
+  const kept: Partial<Record<QuestionId, string>> = {};
+  for (const id of ORDER) {
+    if (!isRelevant(id, kept as Answers)) continue;
+    const value = answers[id] ?? fill;
+    if (value !== undefined) kept[id] = value;
+  }
+  return kept as Answers;
+}
+
 /** Drops answers to questions that are no longer relevant, e.g. after an earlier answer changed. */
 export function pruneAnswers(answers: Answers): Answers {
-  const relevant = new Set(relevantQuestions(answers).map((q) => q.id));
-  return Object.fromEntries(
-    Object.entries(answers).filter(([id]) => (relevant as Set<string>).has(id)),
-  );
+  return applicable(answers);
 }
 
 export interface Recommendation {
@@ -138,7 +149,7 @@ class Builder {
 
 /** A deterministic recommendation from the answers. Unanswered questions count as unknown. */
 export function recommendHosting(input: Answers): Recommendation {
-  const answers = pruneAnswers(input);
+  const answers = applicable(input, 'unknown');
   const r = new Builder();
   const { purpose, platform, stack, backend, experience } = answers;
 
@@ -162,7 +173,7 @@ export function recommendHosting(input: Answers): Recommendation {
 
   if (staticSite && !needsDatabase && !background) {
     r.choose('static', 'advisor.reason.static');
-    if (answers.database === 'unknown') {
+    if (answers.database === 'unknown' || backend === 'unknown') {
       r.confidence = 'tentative';
       r.alternative('shared', 'advisor.alt.shared-if-forms');
     }

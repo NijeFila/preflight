@@ -41,6 +41,9 @@
         }
       },
       "required": ["supported"],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "runtimes": {
@@ -63,6 +66,9 @@
             }
           },
           "required": ["supported"],
+          "patternProperties": {
+            "^x-": {}
+          },
           "additionalProperties": false
         },
         "php": {
@@ -91,6 +97,9 @@
             }
           },
           "required": ["supported"],
+          "patternProperties": {
+            "^x-": {}
+          },
           "additionalProperties": false
         },
         "python": {
@@ -110,6 +119,9 @@
             }
           },
           "required": ["supported"],
+          "patternProperties": {
+            "^x-": {}
+          },
           "additionalProperties": false
         },
         "go": {
@@ -129,6 +141,9 @@
             }
           },
           "required": ["supported"],
+          "patternProperties": {
+            "^x-": {}
+          },
           "additionalProperties": false
         },
         "rust": {
@@ -148,6 +163,9 @@
             }
           },
           "required": ["supported"],
+          "patternProperties": {
+            "^x-": {}
+          },
           "additionalProperties": false
         },
         "ruby": {
@@ -167,10 +185,16 @@
             }
           },
           "required": ["supported"],
+          "patternProperties": {
+            "^x-": {}
+          },
           "additionalProperties": false
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "processes": {
@@ -190,6 +214,9 @@
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "containers": {
@@ -203,6 +230,9 @@
         }
       },
       "required": ["supported"],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "databases": {
@@ -234,6 +264,9 @@
               }
             },
             "required": ["engine"],
+            "patternProperties": {
+              "^x-": {}
+            },
             "additionalProperties": false
           },
           "maxItems": 20
@@ -244,6 +277,9 @@
         }
       },
       "required": ["engines"],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "access": {
@@ -263,6 +299,9 @@
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "deployment": {
@@ -280,6 +319,9 @@
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "storage": {
@@ -302,6 +344,9 @@
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "resources": {
@@ -317,6 +362,9 @@
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "domains": {
@@ -328,6 +376,9 @@
         }
       },
       "required": [],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "email": {
@@ -338,6 +389,9 @@
         }
       },
       "required": ["included"],
+      "patternProperties": {
+        "^x-": {}
+      },
       "additionalProperties": false
     },
     "notes": {

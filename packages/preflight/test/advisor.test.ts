@@ -93,6 +93,43 @@ describe('hosting advisor', () => {
     expect(result.requirements.unknowns.length).toBeGreaterThan(0);
   });
 
+  it('stays tentative when it is not known whether there is server work', () => {
+    const result = recommendHosting({
+      purpose: 'webapp',
+      stack: 'frontend',
+      backend: 'unknown',
+      database: 'no',
+    });
+    expect(result.category).toBe('static');
+    expect(result.confidence).toBe('tentative');
+  });
+
+  it('drops answers that depend on dropped answers', () => {
+    const pruned = pruneAnswers({
+      purpose: 'webapp',
+      platform: 'wordpress',
+      stack: 'frontend',
+      backend: 'no',
+      database: 'yes',
+    });
+    expect(pruned).toEqual({
+      purpose: 'webapp',
+      stack: 'frontend',
+      backend: 'no',
+      database: 'yes',
+    });
+    // A front end that stores data has its back end elsewhere; that is not a plain static site.
+    const result = recommendHosting(pruned);
+    expect(result.reasons.map((r) => r.code)).toEqual(['advisor.reason.static-with-backend']);
+    expect(result.confidence).toBe('tentative');
+  });
+
+  it('treats a question that was not answered like "I don\'t know"', () => {
+    expect(recommendHosting({ purpose: 'store' })).toEqual(
+      recommendHosting({ purpose: 'store', platform: 'unknown' }),
+    );
+  });
+
   it('drops answers that no longer apply after an earlier answer changes', () => {
     const answers: Answers = { purpose: 'store', platform: 'wordpress', storeSize: 'large' };
     expect(pruneAnswers({ ...answers, purpose: 'blog' })).not.toHaveProperty('storeSize');

@@ -82,13 +82,16 @@ function checkRequirement(
       );
     }
     case 'build-step': {
-      const onServer = profile.deployment?.buildOnServer === true;
+      const onServer = profile.deployment?.buildOnServer;
       const support = requirement.runtime
         ? runtimeSupport(profile, requirement.runtime)
         : undefined;
-      if (onServer && support?.supported)
-        return check(id, 'met', 'compat.build.on-server', { command: app.build.command ?? '-' });
-      return check(id, 'met', 'compat.build.local', { command: app.build.command ?? '-' });
+      const command = app.build.command ?? '-';
+      if (onServer === true && support?.supported)
+        return check(id, 'met', 'compat.build.on-server', { command });
+      // Building before the upload works everywhere; only the wording depends on the profile.
+      if (onServer === undefined) return check(id, 'met', 'compat.build.unknown', { command });
+      return check(id, 'met', 'compat.build.local', { command });
     }
     case 'runtime':
     case 'persistent-process': {
@@ -118,17 +121,14 @@ function checkRequirement(
           requirement.alternatives,
         );
       }
+      if (needsProcess && processes === false)
+        return check(id, 'unmet', 'compat.process.unsupported', { runtime: runtime ?? '-' });
       if (needsProcess && processes === undefined && (support?.supported || !runtime)) {
         return check(id, 'unknown', 'compat.process.unknown', { runtime: runtime ?? '-' });
       }
-      if (runtime && support === undefined)
-        return check(id, 'unknown', 'compat.runtime.unknown', { runtime });
-      return check(
-        id,
-        'unmet',
-        needsProcess ? 'compat.process.unsupported' : 'compat.runtime.unsupported',
-        { runtime: runtime ?? '-' },
-      );
+      if (!runtime) return check(id, 'unknown', 'compat.process.unknown-runtime');
+      if (support === undefined) return check(id, 'unknown', 'compat.runtime.unknown', { runtime });
+      return check(id, 'unmet', 'compat.runtime.unsupported', { runtime });
     }
     case 'database': {
       const engine = requirement.engine ?? '';
@@ -149,6 +149,8 @@ function checkRequirement(
           explain('compat.change.external-database', { engine }),
         ]);
       }
+      if (profile.databases.external === undefined)
+        return check(id, 'unknown', 'compat.database.unlisted', { engine });
       return check(id, 'unmet', 'compat.database.unmet', { engine });
     }
     case 'php-extension':

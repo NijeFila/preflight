@@ -33,6 +33,19 @@ describe('report schema', () => {
 });
 
 describe('hosting profile schema', () => {
+  it('allows x- keys at every level, as the validator does', () => {
+    const profile = {
+      schemaVersion: 1,
+      id: 'a',
+      name: 'A',
+      'x-plan': 'S1',
+      runtimes: { php: { supported: true, 'x-note': 'FPM' } },
+      static: { supported: true, 'x-cdn': true },
+    };
+    expect(validateProfile(profile).ok).toBe(true);
+    expect(validateProfileSchema(profile), ajv.errorsText(validateProfileSchema.errors)).toBe(true);
+  });
+
   it('accepts the built-in profiles', () => {
     for (const profile of Object.values(BUILTIN_PROFILES)) {
       expect(validateProfileSchema(profile), ajv.errorsText(validateProfileSchema.errors)).toBe(
