@@ -109,10 +109,13 @@ export function renderText(
     );
     for (const reason of app.server.reasons)
       out.push(`  ${' '.repeat(LABEL_WIDTH)}${style.dim(wrap(reason.message, VALUE_INDENT))}`);
-    if (app.build.command)
-      out.push(
-        `  ${pad(t('report.build-label'))}${app.build.command} -> ${app.build.outputDir ?? '-'}${app.build.artifact ? '' : style.dim(` (${t('finding.deploy.build-required.title').toLowerCase()})`)}`,
-      );
+    if (app.build.command) {
+      const output =
+        app.build.outputDir === null
+          ? ''
+          : ` -> ${app.build.outputDir}${app.build.artifact ? '' : style.dim(` (${t('finding.deploy.build-required.title').toLowerCase()})`)}`;
+      out.push(`  ${pad(t('report.build-label'))}${app.build.command}${output}`);
+    }
     for (const runtime of app.runtimes) {
       out.push(
         `  ${pad(t(`runtime.${runtime.runtime}`))}${runtime.range ?? '*'} ${style.dim(`(${t(`phase.${runtime.phase}`)})`)}`,

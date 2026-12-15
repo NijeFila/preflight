@@ -375,6 +375,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'role.application': 'aplikacija',
   'role.library': 'biblioteka',
   'role.workspace': 'koren monorepozitorijuma',
+  'report.build-command': 'Build: {command}',
   'role.build-output': 'produkcijski build',
   'role.static-site': 'statički sajt',
   'role.unknown': 'nije prepoznato',

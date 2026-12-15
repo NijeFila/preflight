@@ -372,6 +372,7 @@ const core = {
   'report.fix': 'What to do',
   'report.limitations': 'Limits of this analysis',
   'role.application': 'application',
+  'report.build-command': 'Build: {command}',
   'role.library': 'library',
   'role.workspace': 'monorepo root',
   'role.build-output': 'production build',

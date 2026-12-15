@@ -57,7 +57,14 @@ export function renderMarkdown(
     for (const reason of app.server.reasons) lines.push(`- ${escapeMarkdown(reason.message)}`);
     if (app.build.command)
       lines.push(
-        `- ${t('report.build', { command: escapeMarkdown(app.build.command), output: escapeMarkdown(app.build.outputDir ?? '-') })}`,
+        `- ${
+          app.build.outputDir === null
+            ? t('report.build-command', { command: escapeMarkdown(app.build.command) })
+            : t('report.build', {
+                command: escapeMarkdown(app.build.command),
+                output: escapeMarkdown(app.build.outputDir),
+              })
+        }`,
       );
     const recommendation = report.recommendations.find((r) => r.app === app.root);
     if (recommendation)
@@ -163,7 +170,7 @@ export function renderHtml(input: Report, options: { locale?: Locale } = {}): st
         .join('');
       return `<section><h3>${html(appTitle(app, t))}</h3><dl>
 <dt>${html(t('report.server'))}</dt><dd>${app.server.reasons.map((r) => html(r.message)).join('<br>') || html(t('execution.unknown'))}</dd>
-${app.build.command ? `<dt>${html(t('report.build-label'))}</dt><dd><code>${html(app.build.command)}</code> → <code>${html(app.build.outputDir ?? '-')}</code></dd>` : ''}
+${app.build.command ? `<dt>${html(t('report.build-label'))}</dt><dd><code>${html(app.build.command)}</code>${app.build.outputDir === null ? '' : ` → <code>${html(app.build.outputDir)}</code>`}</dd>` : ''}
 ${recommendation ? `<dt>${html(t('report.recommended'))}</dt><dd>${html(recommendation.explanation.message)}</dd>` : ''}
 </dl>${requirements ? `<h4>${html(t('report.requirements'))}</h4><ul>${requirements}</ul>` : ''}${app.missing.length ? `<ul>${app.missing.map((m) => `<li>${html(m.message)}</li>`).join('')}</ul>` : ''}${compatibility}</section>`;
     })
