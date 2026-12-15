@@ -30,8 +30,17 @@ function profileName(result: CompatibilityResult, t: (key: MessageKey) => string
     : result.profile.name;
 }
 
+/** Escapes Markdown syntax and keeps the text on one line, so project text cannot add headings. */
 function escapeMarkdown(value: string): string {
-  return value.replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
+  return value.replace(/\s*[\r\n]+\s*/g, ' ').replace(/[\\`*_[\]<>|]/g, (char) => `\\${char}`);
+}
+
+/** A file location in a table cell: a code span on one line, with table separators escaped. */
+function codeCell(value: string): string {
+  return `\`${value
+    .replace(/\s*[\r\n]+\s*/g, ' ')
+    .replace(/`/g, "'")
+    .replace(/\|/g, '\\|')}\``;
 }
 
 /** A Markdown summary, used for terminal output files and CI job summaries. */
@@ -94,7 +103,7 @@ export function renderMarkdown(
     for (const finding of report.findings.slice(0, max)) {
       const where = finding.locations
         .slice(0, 3)
-        .map((l) => `\`${l.path.replace(/`/g, "'")}${l.line ? `:${l.line}` : ''}\``)
+        .map((l) => codeCell(`${l.path}${l.line ? `:${l.line}` : ''}`))
         .join(', ');
       lines.push(
         `| ${t(`severity.${finding.severity}`)} | ${escapeMarkdown(finding.title)} | ${where || '-'} |`,

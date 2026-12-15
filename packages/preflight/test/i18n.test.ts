@@ -121,6 +121,21 @@ describe('message catalogs', () => {
     ]);
   });
 
+  it('mentions the total of large files from two files on, also for 21 in Serbian', () => {
+    const detail = (locale: 'en' | 'sr', count: number) =>
+      translate(locale, 'finding.deploy.large-file.detail', { path: 'a.mp4', size: 120, count });
+    expect(detail('en', 1)).not.toContain('(');
+    expect(detail('sr', 1)).not.toContain('(');
+    expect(detail('sr', 21)).toContain('(ukupno 21 ');
+    expect(detail('en', 21)).toContain('(21 large files in total)');
+  });
+
+  it('keeps # in argument values inside plural branches', () => {
+    expect(
+      formatMessage('{n, plural, other {# files in {path}}}', { n: 3, path: 'docs/#notes' }, 'en'),
+    ).toBe('3 files in docs/#notes');
+  });
+
   it('formats sizes for each language', () => {
     expect(formatBytes(1536, 'en')).toBe('1.5 KB');
     expect(formatBytes(1536, 'sr')).toBe('1,5 KB');

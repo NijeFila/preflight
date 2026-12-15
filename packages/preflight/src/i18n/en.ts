@@ -82,7 +82,7 @@ const core = {
   'next.change.enable-export':
     "Set `output: 'export'` in next.config so the build produces static files.",
   'next.change.images-unoptimized':
-    'The project uses next/image. Set `images: { unoptimized: true }` or a custom image loader, because a static export has no image optimization server.',
+    'The project uses next/image. Set `images.unoptimized` to `true` or use a custom image loader, because a static export has no image optimization server.',
   'next.change.generate-static-params':
     'Add generateStaticParams to the dynamic route {path} so all its pages are generated at build time.',
   'next.change.config-routing':
@@ -287,7 +287,8 @@ const core = {
     '{count, plural, one {# file fits} other {# files fit}} within the limit of {limit}.',
   'compat.files.unmet':
     '{count, plural, one {# file exceeds} other {# files exceed}} the limit of {limit}.',
-  'compat.extensions.met': 'All {count} required PHP extensions are available.',
+  'compat.extensions.met':
+    '{count, plural, one {The required PHP extension is} other {All # required PHP extensions are}} available.',
   'compat.extensions.unmet': 'Missing PHP extensions: {names}.',
   'compat.extensions.verify': 'Confirm that these PHP extensions are enabled: {names}.',
   'compat.verdict.compatible':
@@ -313,7 +314,7 @@ const core = {
   'limitation.no-guarantee':
     'The security checks look for common mistakes only. Finding nothing is not a security guarantee.',
   'limitation.max-files':
-    'The file limit was reached; at least {files} more files were not analyzed.',
+    'The file limit was reached; at least {files, plural, one {one more file was} other {# more files were}} not analyzed.',
   'limitation.max-total-bytes':
     '{files, plural, one {One file} other {# files}} ({bytes, size}) were left out because the total size limit was reached.',
   'limitation.max-depth':
@@ -535,7 +536,7 @@ const core = {
     "Add a fallback rule (for example an .htaccess rewrite to /index.html) or turn on your hosting's SPA option.",
   'finding.deploy.large-file.title': 'Very large file',
   'finding.deploy.large-file.detail':
-    '{path} is {size} MB{count, plural, one {} other { (# large files in total)}}. Uploads and some platforms limit file size.',
+    '{path} is {size} MB{count, plural, =1 {} other { (# large files in total)}}. Uploads and some platforms limit file size.',
   'finding.deploy.large-file.fix':
     "Serve large media from a storage or video service, or check your host's limits.",
   'finding.deploy.provider-config.title': 'Settings for one specific platform',

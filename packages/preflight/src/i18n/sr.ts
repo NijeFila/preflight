@@ -78,7 +78,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'next.change.enable-export':
     "Postavite `output: 'export'` u next.config da bi build napravio statičke fajlove.",
   'next.change.images-unoptimized':
-    'Projekat koristi next/image. Postavite `images: { unoptimized: true }` ili sopstveni loader slika, jer statički izvoz nema server za optimizaciju slika.',
+    'Projekat koristi next/image. Postavite `images.unoptimized` na `true` ili koristite sopstveni loader slika, jer statički izvoz nema server za optimizaciju slika.',
   'next.change.generate-static-params':
     'Dodajte generateStaticParams u dinamičku rutu {path} kako bi se sve njene stranice napravile tokom build-a.',
   'next.change.config-routing':
@@ -289,7 +289,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     '{count, plural, one {# fajl staje} few {# fajla staju} other {# fajlova staje}} u ograničenje od {limit}.',
   'compat.files.unmet':
     '{count, plural, one {# fajl premašuje} few {# fajla premašuju} other {# fajlova premašuje}} ograničenje od {limit}.',
-  'compat.extensions.met': 'Sve potrebne PHP ekstenzije ({count}) su dostupne.',
+  'compat.extensions.met':
+    '{count, plural, one {Potrebna PHP ekstenzija je dostupna} few {Sve potrebne PHP ekstenzije (#) su dostupne} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.',
   'compat.extensions.unmet': 'Nedostaju PHP ekstenzije: {names}.',
   'compat.extensions.verify': 'Proverite da li su uključene ove PHP ekstenzije: {names}.',
   'compat.verdict.compatible':
@@ -315,7 +316,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'limitation.no-guarantee':
     'Bezbednosne provere traže samo česte greške. To što ništa nije pronađeno nije garancija bezbednosti.',
   'limitation.max-files':
-    'Dostignuto je ograničenje broja fajlova; još najmanje {files} fajlova nije analizirano.',
+    'Dostignuto je ograničenje broja fajlova; još najmanje {files, plural, one {# fajl nije analiziran} few {# fajla nisu analizirana} other {# fajlova nije analizirano}}.',
   'limitation.max-total-bytes':
     '{files, plural, one {# fajl ({bytes, size}) je izostavljen} few {# fajla ({bytes, size}) su izostavljena} other {# fajlova ({bytes, size}) je izostavljeno}} jer je dostignuto ograničenje ukupne veličine.',
   'limitation.max-depth':
@@ -537,7 +538,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     'Dodajte rezervno pravilo (na primer .htaccess preusmeravanje na /index.html) ili uključite SPA opciju na hostingu.',
   'finding.deploy.large-file.title': 'Veoma veliki fajl',
   'finding.deploy.large-file.detail':
-    '{path} ima {size} MB{count, plural, one {} few { (ukupno # velika fajla)} other { (ukupno # velikih fajlova)}}. Otpremanje i neke platforme ograničavaju veličinu fajla.',
+    '{path} ima {size} MB{count, plural, =1 {} one { (ukupno # veliki fajl)} few { (ukupno # velika fajla)} other { (ukupno # velikih fajlova)}}. Otpremanje i neke platforme ograničavaju veličinu fajla.',
   'finding.deploy.large-file.fix':
     'Velike medijske fajlove služite iz servisa za skladištenje ili video, ili proverite ograničenja hostinga.',
   'finding.deploy.provider-config.title': 'Podešavanja za jednu određenu platformu',

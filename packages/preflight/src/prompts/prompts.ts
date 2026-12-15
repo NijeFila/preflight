@@ -1,11 +1,13 @@
 import { isBuiltinProfile } from '../compat/builtin.js';
 import { evaluateApp, isDeployable } from '../compat/evaluate.js';
 import type { HostingProfile } from '../compat/profile.js';
+import { en } from '../i18n/en.js';
 import { hasMessage, translate, type MessageKey } from '../i18n/messages.js';
 import { localizeReport } from '../report/localize.js';
 import type {
   AppReport,
   CompatibilityResult,
+  Explanation,
   Finding,
   Locale,
   Params,
@@ -127,17 +129,64 @@ export function promptTemplates(
   });
 }
 
-/** Built-in categories are named and described in the prompt's language; custom profiles as written. */
+/**
+ * Built-in categories are named and described in the prompt's language. Custom profiles are
+ * quoted: a profile can come from the project's own preflight.json.
+ */
 function profileLabel(profile: { id: string; name: string }, locale: Locale): string {
   const key = `category.${profile.id}`;
-  return isBuiltinProfile(profile) && hasMessage(key) ? translate(locale, key) : profile.name;
+  return isBuiltinProfile(profile) && hasMessage(key)
+    ? translate(locale, key)
+    : quote(profile.name, 100);
 }
 
 function profileDescription(profile: HostingProfile, locale: Locale): string {
   const key = `category.${profile.id}.description`;
   const description =
-    isBuiltinProfile(profile) && hasMessage(key) ? translate(locale, key) : profile.description;
+    isBuiltinProfile(profile) && hasMessage(key)
+      ? translate(locale, key)
+      : profile.description
+        ? quote(profile.description, 300)
+        : undefined;
   return `${profileLabel(profile, locale)}${description ? `: ${description}` : ''}`;
+}
+
+/**
+ * A message from the analysis, rendered again in the prompt's language with every plain text
+ * argument quoted. Arguments carry project text such as paths, version ranges and references,
+ * which must stay data even inside a finding or a compatibility check.
+ */
+function render(w: Writer, explanation: Pick<Explanation, 'code' | 'params' | 'message'>): string {
+  if (!hasMessage(explanation.code)) return quote(explanation.message, 300);
+  const template = en[explanation.code];
+  const choices = new Set(
+    [...template.matchAll(/\{\s*([\w-]+)\s*,\s*(?:select|plural|size)\b/g)].map((m) => m[1]),
+  );
+  const refs = new Map(
+    [...template.matchAll(/\{\s*([\w-]+)\s*,\s*ref\s*,\s*([\w.-]+)\s*\}/g)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  const params: Record<string, string | number> = {};
+  for (const [name, value] of Object.entries(explanation.params)) {
+    const prefix = refs.get(name);
+    // Choices and names of other messages are not project text; anything else may be.
+    const trusted =
+      typeof value !== 'string' ||
+      choices.has(name) ||
+      (prefix !== undefined && hasMessage(`${prefix}.${value}`));
+    params[name] = trusted ? value : quote(value);
+  }
+  return w.t(explanation.code, params);
+}
+
+function findingText(w: Writer, finding: Finding, part: 'title' | 'detail' | 'fix'): string {
+  return render(w, {
+    code: `finding.${finding.id}.${part}`,
+    params: finding.params,
+    message: finding[part],
+  });
 }
 
 class Writer {
@@ -252,7 +301,7 @@ function describeProject(w: Writer, app: AppReport): void {
       }),
     );
   }
-  for (const provider of app.providers) w.bullet(provider.explanation.message);
+  for (const provider of app.providers) w.bullet(render(w, provider.explanation));
 }
 
 function describeFindings(w: Writer, findings: readonly Finding[]): void {
@@ -266,15 +315,15 @@ function describeFindings(w: Writer, findings: readonly Finding[]): void {
       )
       .join(', ');
     w.bullet(
-      `**${w.t(`severity.${finding.severity}`)}, ${w.t(`finding-certainty.${finding.certainty}`)}:** ${finding.title}. ${finding.detail} ${w.t('prompt.finding.fix', { fix: finding.fix })}${where ? ` ${w.t('prompt.finding.where', { where })}` : ''}`,
+      `**${w.t(`severity.${finding.severity}`)}, ${w.t(`finding-certainty.${finding.certainty}`)}:** ${findingText(w, finding, 'title')}. ${findingText(w, finding, 'detail')} ${w.t('prompt.finding.fix', { fix: findingText(w, finding, 'fix') })}${where ? ` ${w.t('prompt.finding.where', { where })}` : ''}`,
     );
   }
 }
 
 function describeUncertainty(w: Writer, app: AppReport): void {
   const items = [
-    ...app.missing.map((m) => m.message),
-    ...app.requirements.filter((r) => r.certainty === 'possible').map((r) => r.reason.message),
+    ...app.missing.map((m) => render(w, m)),
+    ...app.requirements.filter((r) => r.certainty === 'possible').map((r) => render(w, r.reason)),
   ];
   if (items.length === 0) return;
   w.heading('prompt.section.uncertain');
@@ -283,11 +332,11 @@ function describeUncertainty(w: Writer, app: AppReport): void {
 
 function describeCompatibility(w: Writer, result: CompatibilityResult): void {
   w.heading('prompt.section.compatibility', { profile: profileLabel(result.profile, w.locale) });
-  w.line(result.summary.message);
+  w.line(render(w, result.summary));
   w.line('');
   for (const check of result.checks.filter((c) => c.status !== 'met')) {
-    w.bullet(`**${w.t(`status.${check.status}`)}:** ${check.reason.message}`);
-    for (const change of check.changes) w.line(`  - ${change.message}`);
+    w.bullet(`**${w.t(`status.${check.status}`)}:** ${render(w, check.reason)}`);
+    for (const change of check.changes) w.line(`  - ${render(w, change)}`);
   }
 }
 
@@ -363,9 +412,9 @@ export function generatePrompt(report: Report, options: PromptOptions): Generate
     case 'static-export': {
       w.heading('prompt.section.static-changes');
       for (const blocker of app.static.blockers)
-        w.bullet(`**${w.t('prompt.label.blocker')}:** ${blocker.message}`);
+        w.bullet(`**${w.t('prompt.label.blocker')}:** ${render(w, blocker)}`);
       for (const change of app.static.changes)
-        w.bullet(`**${w.t('prompt.label.change')}:** ${change.message}`);
+        w.bullet(`**${w.t('prompt.label.change')}:** ${render(w, change)}`);
       describeUncertainty(w, app);
       w.heading('prompt.section.task');
       w.steps([

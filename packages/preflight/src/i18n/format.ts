@@ -73,13 +73,28 @@ function formatArgument(body: string, params: Params, locale: Locale, resolve?: 
     }
     const branch =
       branches.get(`=${count}`) ?? branches.get(rules.select(count)) ?? branches.get('other') ?? '';
-    return formatMessage(branch, params, locale, resolve).replaceAll('#', String(count));
+    return formatMessage(countSigns(branch, count), params, locale, resolve);
   }
   if (type === 'select') {
     const branch = branches.get(String(value)) ?? branches.get('other') ?? '';
     return formatMessage(branch, params, locale, resolve);
   }
   throw new Error(`Unsupported message argument type "${type}"`);
+}
+
+/**
+ * Replaces `#` with the count in a plural branch, but not inside nested arguments: their values
+ * come from the project and may contain `#`, and nested plurals have their own count.
+ */
+function countSigns(branch: string, count: number): string {
+  let depth = 0;
+  let output = '';
+  for (const char of branch) {
+    if (char === '{') depth++;
+    else if (char === '}') depth--;
+    output += char === '#' && depth === 0 ? String(count) : char;
+  }
+  return output;
 }
 
 function parseBranches(text: string): Map<string, string> {
