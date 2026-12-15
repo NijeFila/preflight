@@ -9,6 +9,8 @@ import type { EntryKind, ProjectSource, SourceEntry } from '../source/source.js'
 // Refuse to follow a symbolic link that replaced a file between listing and reading. Windows has
 // no O_NOFOLLOW; there the listing's lstat is the only guard.
 const READ_FLAGS = constants.O_RDONLY | ((constants as { O_NOFOLLOW?: number }).O_NOFOLLOW ?? 0);
+// eslint-disable-next-line no-control-regex -- control characters are exactly what is matched
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 function notFound(path: string, cause: unknown): PreflightError {
   return new PreflightError('input-not-found', `"${path}" does not exist or cannot be opened.`, {
@@ -49,23 +51,34 @@ export async function openDirectory(path: string): Promise<ProjectSource> {
     async list(directory) {
       const entries = await readdir(absolute(directory), { withFileTypes: true });
       return Promise.all(
-        entries.map(async (entry): Promise<SourceEntry> => {
-          const childPath = directory === '' ? entry.name : `${directory}/${entry.name}`;
-          let kind: EntryKind = 'other';
-          let size = 0;
-          if (entry.isSymbolicLink()) kind = 'symlink';
-          else if (entry.isDirectory()) kind = 'directory';
-          else if (entry.isFile()) {
-            kind = 'file';
-            size = (await lstat(absolute(childPath))).size;
-            sizes.set(childPath, size);
-          }
-          return { name: entry.name, kind, size };
-        }),
+        entries
+          // Names with control characters cannot be shown or packaged safely; macOS's `Icon\r`
+          // is the usual one, and it is folder metadata.
+          .filter((entry) => !CONTROL_CHARACTERS.test(entry.name))
+          .map(async (entry): Promise<SourceEntry> => {
+            const childPath = directory === '' ? entry.name : `${directory}/${entry.name}`;
+            let kind: EntryKind = 'other';
+            let size = 0;
+            if (entry.isSymbolicLink()) kind = 'symlink';
+            else if (entry.isDirectory()) kind = 'directory';
+            else if (entry.isFile()) {
+              try {
+                size = (await lstat(absolute(childPath))).size;
+                kind = 'file';
+                sizes.set(childPath, size);
+              } catch {
+                // Removed or locked since the listing: left out like other special entries.
+              }
+            }
+            return { name: entry.name, kind, size };
+          }),
       );
     },
     async read(relativePath) {
-      const expected = sizes.get(relativePath) ?? (await lstat(absolute(relativePath))).size;
+      // Only listed files: a path through a link or junction that was never listed is refused.
+      const expected = sizes.get(relativePath);
+      if (expected === undefined)
+        throw new PreflightError('input-unreadable', `"${relativePath}" was not listed.`);
       const handle = await open(absolute(relativePath), READ_FLAGS);
       try {
         const buffer = new Uint8Array(expected);
@@ -86,11 +99,18 @@ export async function openDirectory(path: string): Promise<ProjectSource> {
 async function fileReader(path: string): Promise<RandomAccessReader> {
   let handle;
   try {
-    handle = await open(path, READ_FLAGS);
+    // The archive path is the one the person gave, so a link to it is followed.
+    handle = await open(path, constants.O_RDONLY);
   } catch (error) {
     throw notFound(path, error);
   }
-  const { size } = await handle.stat();
+  let size: number;
+  try {
+    ({ size } = await handle.stat());
+  } catch (error) {
+    await handle.close();
+    throw notFound(path, error);
+  }
   return {
     size,
     async read(offset, length) {

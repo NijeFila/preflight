@@ -30,7 +30,8 @@ export type SourceIssueCode =
   | 'encrypted-entry'
   | 'unsupported-compression'
   | 'suspicious-compression'
-  | 'case-collision';
+  | 'case-collision'
+  | 'invalid-name';
 
 export interface SourceIssue {
   code: SourceIssueCode;

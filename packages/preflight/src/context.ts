@@ -61,6 +61,9 @@ export class AnalysisContext {
       this.unreadable.set(path, unsafe ? 'unsafe' : 'unreadable');
       return null;
     }
+    // UTF-16 text, as Windows PowerShell writes by default, is full of zero bytes.
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+    if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) {
       this.unreadable.set(path, 'binary');
       return null;

@@ -1,4 +1,4 @@
-import { throwIfAborted } from '../errors.js';
+import { isPreflightError, throwIfAborted } from '../errors.js';
 import type { Limits } from '../limits.js';
 import { depthOf, joinPath } from '../source/paths.js';
 import type { ProjectSource, SourceEntry } from '../source/source.js';
@@ -47,6 +47,9 @@ const SKIPPED_BY_NAME: Readonly<Record<string, SkipReason>> = {
   '.wrangler': 'provider-cache',
   '.firebase': 'provider-cache',
 };
+
+/** Folder names that are never entered, whatever is beside them. */
+export const SKIPPED_DIRECTORY_NAMES: ReadonlySet<string> = new Set(Object.keys(SKIPPED_BY_NAME));
 
 function skipReason(name: string, siblings: readonly SourceEntry[]): SkipReason | undefined {
   const byName = Object.hasOwn(SKIPPED_BY_NAME, name) ? SKIPPED_BY_NAME[name] : undefined;
@@ -99,9 +102,17 @@ export async function walkSource(source: ProjectSource, options: WalkOptions): P
   walk: for (let head = 0; head < queue.length; head++) {
     throwIfAborted(signal);
     const directory = queue[head] ?? '';
-    const entries = (await source.list(directory)).sort((a, b) =>
-      a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-    );
+    let listing: SourceEntry[];
+    try {
+      listing = await source.list(directory);
+    } catch (error) {
+      // A folder without read permission (a database volume, for example) is left out; the
+      // analysis goes on with the rest. An unreadable top folder is still an error.
+      if (directory === '' || signal?.aborted || isPreflightError(error)) throw error;
+      omit('unreadable-directory', 0);
+      continue;
+    }
+    const entries = listing.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
     for (const entry of entries) {
       const path = joinPath(directory, entry.name);
@@ -109,7 +120,7 @@ export async function walkSource(source: ProjectSource, options: WalkOptions): P
         case 'directory': {
           let reason = skipReason(entry.name, entries);
           if (!reason && (entry.name === 'venv' || entry.name === 'env')) {
-            const inside = await source.list(path);
+            const inside = await source.list(path).catch(() => []);
             if (inside.some((child) => child.name === 'pyvenv.cfg')) reason = 'virtual-environment';
           }
           if (reason) {

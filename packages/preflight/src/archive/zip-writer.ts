@@ -1,4 +1,6 @@
 import { deflateSync } from 'fflate';
+import { PreflightError } from '../errors.js';
+import { normalizeEntryPath } from '../source/paths.js';
 import { crc32 } from './crc32.js';
 
 export interface ZipInput {
@@ -14,12 +16,36 @@ const DOS_TIME = 0;
 const UTF8_FLAG = 0x800;
 const VERSION = 20;
 const STORE_EXTENSIONS = /\.(png|jpe?g|gif|webp|avif|woff2?|zip|gz|br|mp4|webm|mp3|ogg|pdf)$/i;
+const MAX_ENTRIES = 0xffff;
+const MAX_OFFSET = 0xffffffff;
+
+function invalid(message: string): PreflightError {
+  return new PreflightError('options-invalid', message);
+}
+
+/**
+ * Every name must already be in the form the reader accepts, so the archive extracts the same way
+ * everywhere and can be read back by Preflight itself.
+ */
+function checkNames(files: readonly ZipInput[]): void {
+  if (files.length > MAX_ENTRIES)
+    throw invalid(`A ZIP archive holds at most ${MAX_ENTRIES} files.`);
+  const seen = new Set<string>();
+  for (const { path } of files) {
+    const normalized = normalizeEntryPath(path);
+    if (!normalized.ok || normalized.directory || normalized.path !== path)
+      throw invalid(`${JSON.stringify(path)} cannot be used as a file name in a ZIP archive.`);
+    if (seen.has(path)) throw invalid(`${JSON.stringify(path)} appears more than once.`);
+    seen.add(path);
+  }
+}
 
 /**
  * Writes a ZIP archive deterministically: entries sorted by path, fixed timestamps, no extra
  * fields. Already-compressed formats are stored; everything else is deflated.
  */
 export function writeZip(files: readonly ZipInput[]): Uint8Array {
+  checkNames(files);
   const sorted = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   const chunks: Uint8Array[] = [];
   const central: Uint8Array[] = [];
@@ -34,6 +60,8 @@ export function writeZip(files: readonly ZipInput[]): Uint8Array {
     const useDeflate = deflated !== null && deflated.byteLength < file.content.byteLength;
     const data = useDeflate ? deflated : file.content;
     const method = useDeflate ? 8 : 0;
+    if (offset + 30 + name.byteLength + data.byteLength > MAX_OFFSET)
+      throw invalid('The files are too large for a ZIP archive without ZIP64.');
 
     const local = new Uint8Array(30 + name.byteLength);
     const localView = new DataView(local.buffer);

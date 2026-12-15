@@ -901,7 +901,7 @@
             "type": "object",
             "properties": {
               "reason": {
-                "enum": ["max-files", "max-total-bytes", "max-depth"]
+                "enum": ["max-files", "max-total-bytes", "max-depth", "unreadable-directory"]
               },
               "files": {
                 "type": "integer",

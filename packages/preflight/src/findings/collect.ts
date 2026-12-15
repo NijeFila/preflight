@@ -443,8 +443,13 @@ function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): v
       set.add({ id: 'archive.compression-bomb', app, location });
     else if (issue.code === 'case-collision')
       set.add({ id: 'archive.case-collision', app, location });
-    else if (issue.code === 'encrypted-entry' || issue.code === 'unsupported-compression') {
-      set.add({ id: 'archive.unreadable-entry', app, params: { reason: issue.code }, location });
+    else if (
+      issue.code === 'encrypted-entry' ||
+      issue.code === 'unsupported-compression' ||
+      issue.code === 'invalid-name'
+    ) {
+      const reason = issue.code === 'invalid-name' ? 'invalid-name' : 'format';
+      set.add({ id: 'archive.unreadable-entry', app, group: reason, params: { reason }, location });
     }
   }
   for (const [path, reason] of context.unreadable) {

@@ -249,6 +249,7 @@ export const sr: Readonly<Record<keyof typeof en, string>> = {
   'omission.max-total-bytes':
     'Dostignuto ograničenje veličine; izostavljeno fajlova: {files} ({size})',
   'omission.max-depth': 'Previše duboko ugnežđeni folderi; izostavljeno: {files}',
+  'omission.unreadable-directory': 'Folderi koji nisu mogli da se otvore: {files}',
 
   'package.title': 'Paket za postavljanje',
   'package.intro':

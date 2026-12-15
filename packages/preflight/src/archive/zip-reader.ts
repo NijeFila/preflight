@@ -32,6 +32,8 @@ const EOCD_SIGNATURE = 0x06054b50;
 const ZIP64_LOCATOR_SIGNATURE = 0x07064b50;
 const ZIP64_EOCD_SIGNATURE = 0x06064b50;
 const CENTRAL_SIGNATURE = 0x02014b50;
+/** Optional record after the central directory in archives signed with PKWARE's tools. */
+const DIGITAL_SIGNATURE = 0x05054b50;
 const LOCAL_SIGNATURE = 0x04034b50;
 const EOCD_SIZE = 22;
 const CENTRAL_HEADER_SIZE = 46;
@@ -43,8 +45,9 @@ const UNIX_HOST = 3;
 const FILE_TYPE_MASK = 0o170000;
 const SYMLINK_TYPE = 0o120000;
 
-const utf8 = new TextDecoder('utf-8', { fatal: true });
-const utf8Lenient = new TextDecoder('utf-8');
+// A byte order mark in a name is part of the name, as other extractors read it.
+const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+const utf8Lenient = new TextDecoder('utf-8', { ignoreBOM: true });
 const CP437_HIGH =
   'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
 
@@ -224,8 +227,18 @@ export async function openZipArchive(
   const seenFolded = new Map<string, string>();
   const records: { offset: number; minimumEnd: number; entry?: ZipEntry }[] = [];
 
+  // Records are read until the central directory ends, the way extractors read it, so a smaller
+  // count in the end record cannot hide entries from the analysis.
   let cursor = 0;
-  for (let index = 0; index < location.entries; index++) {
+  let count = 0;
+  while (cursor < central.byteLength) {
+    if (data.byteLength - cursor >= 4 && data.getUint32(cursor, true) === DIGITAL_SIGNATURE) break;
+    if (++count > maxArchiveEntries(limits)) {
+      throw new PreflightError(
+        'archive-too-large',
+        `The archive lists more than ${maxArchiveEntries(limits)} entries.`,
+      );
+    }
     if (cursor + CENTRAL_HEADER_SIZE > central.byteLength)
       throw malformed('the central directory is truncated');
     if (data.getUint32(cursor, true) !== CENTRAL_SIGNATURE)
@@ -271,6 +284,17 @@ export async function openZipArchive(
     const normalized = normalizeEntryPath(rawName);
     if (!normalized.ok) {
       if (normalized.reason === 'empty') continue;
+      // Names with control characters, such as macOS's `Icon\r`, are left out and reported.
+      if (normalized.reason === 'control-character') {
+        if (localHeaderOffset + LOCAL_HEADER_SIZE > location.offset)
+          throw malformed(`"${printable(rawName)}" points outside the archive data`);
+        records.push({
+          offset: localHeaderOffset,
+          minimumEnd: localHeaderOffset + LOCAL_HEADER_SIZE + nameLength + compressedSize,
+        });
+        issues.push({ code: 'invalid-name', path: printable(rawName) });
+        continue;
+      }
       const reason =
         normalized.reason === 'traversal'
           ? 'it contains a path that leaves the archive folder'
@@ -282,7 +306,8 @@ export async function openZipArchive(
     const path = normalized.path;
     if (seen.has(path)) throw unsafe(`"${printable(path)}" appears more than once`);
     seen.add(path);
-    const folded = path.toLowerCase();
+    // Names that differ only in case or in Unicode normalization collide on macOS and Windows.
+    const folded = path.normalize('NFC').toLowerCase();
     const sameButCase = seenFolded.get(folded);
     if (sameButCase !== undefined) issues.push({ code: 'case-collision', path });
     else seenFolded.set(folded, path);
@@ -331,6 +356,10 @@ export async function openZipArchive(
     }
     tree.push({ path, kind, size, handle: entry });
   }
+  // Writers without ZIP64 store the entry count modulo 65536; any other difference means the
+  // archive was written inconsistently and extractors would disagree about its contents.
+  if (count % 0x10000 !== location.entries % 0x10000)
+    throw malformed('the end record does not match the central directory');
 
   // Overlapping entries are the basis of non-recursive zip bombs: many central records pointing
   // into the same compressed data. Well-formed archives never overlap.

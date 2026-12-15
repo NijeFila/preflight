@@ -14,11 +14,14 @@ export interface SkippedDirectory {
   reason: SkipReason;
 }
 
-export type OmissionReason = 'max-files' | 'max-total-bytes' | 'max-depth';
+export type OmissionReason = 'max-files' | 'max-total-bytes' | 'max-depth' | 'unreadable-directory';
 
 export interface Omission {
   reason: OmissionReason;
-  /** Files left out for this reason. For `max-files` the walk stopped, so this is a lower bound. */
+  /**
+   * Files left out for this reason. For `max-files` the walk stopped, so this is a lower bound; for
+   * `unreadable-directory` it counts the folders that could not be listed.
+   */
   files: number;
   bytes: number;
 }

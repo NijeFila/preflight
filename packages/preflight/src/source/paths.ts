@@ -1,4 +1,4 @@
-export type PathRejection = 'empty' | 'absolute' | 'traversal' | 'invalid';
+export type PathRejection = 'empty' | 'absolute' | 'traversal' | 'invalid' | 'control-character';
 
 export type NormalizedPath =
   { ok: true; path: string; directory: boolean } | { ok: false; reason: PathRejection };
@@ -15,9 +15,8 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
  */
 export function normalizeEntryPath(raw: string): NormalizedPath {
   if (raw.length === 0) return { ok: false, reason: 'empty' };
-  if (raw.length > MAX_PATH_LENGTH || CONTROL_CHARACTERS.test(raw)) {
-    return { ok: false, reason: 'invalid' };
-  }
+  if (raw.length > MAX_PATH_LENGTH) return { ok: false, reason: 'invalid' };
+  if (CONTROL_CHARACTERS.test(raw)) return { ok: false, reason: 'control-character' };
   const unified = raw.replaceAll('\\', '/');
   if (unified.startsWith('/') || /^[A-Za-z]:/.test(unified)) {
     return { ok: false, reason: 'absolute' };
@@ -31,6 +30,8 @@ export function normalizeEntryPath(raw: string): NormalizedPath {
     segments.push(segment);
   }
   if (segments.length === 0) return { ok: false, reason: 'empty' };
+  // `./C:/x` only shows its drive letter once the dot segment is gone.
+  if (/^[A-Za-z]:/.test(segments[0] ?? '')) return { ok: false, reason: 'absolute' };
   return { ok: true, path: segments.join('/'), directory };
 }
 

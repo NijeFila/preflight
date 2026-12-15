@@ -330,6 +330,8 @@ const core = {
   'limitation.unreadable': '{count, plural, one {One file} other {# files}} could not be read.',
   'limitation.unsafe-entries':
     '{count, plural, one {One archive entry} other {# archive entries}} expanded beyond the declared size and {count, plural, one {was} other {were}} skipped.',
+  'limitation.unreadable-directory':
+    '{files, plural, one {One folder} other {# folders}} could not be opened and {files, plural, one {was} other {were}} left out.',
   'limitation.max-roots':
     'The project contains more applications than Preflight analyzes at once; only the first 40 are included.',
 
@@ -482,9 +484,9 @@ const core = {
     'Replace links with the files they point to before you create the archive.',
   'finding.archive.unreadable-entry.title': 'Archive entries that could not be read',
   'finding.archive.unreadable-entry.detail':
-    '{count, plural, one {One entry is encrypted or uses an unsupported compression method and was} other {# entries are encrypted or use an unsupported compression method and were}} not analyzed, first: {path}.',
+    '{reason, select, invalid-name {{count, plural, one {One entry has a name} other {# entries have names}} with control characters} other {{count, plural, one {One entry is encrypted or uses} other {# entries are encrypted or use}} an unsupported compression method}} and {count, plural, one {was} other {were}} not analyzed, first: {path}.',
   'finding.archive.unreadable-entry.fix':
-    'Create the archive again without a password and with standard ZIP compression.',
+    '{reason, select, invalid-name {Rename these files or leave them out of the archive; names with control characters cannot be uploaded reliably.} other {Create the archive again without a password and with standard ZIP compression.}}',
   'finding.archive.compression-bomb.title': 'Entry with suspicious compression',
   'finding.archive.compression-bomb.detail':
     '{path} expands far more than ordinary files do, or beyond its declared size. It was skipped to protect this device.',

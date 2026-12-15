@@ -333,6 +333,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     '{count, plural, one {# fajl nije moguće pročitati} few {# fajla nije moguće pročitati} other {# fajlova nije moguće pročitati}}.',
   'limitation.unsafe-entries':
     '{count, plural, one {# stavka arhive se raspakovala} few {# stavke arhive su se raspakovale} other {# stavki arhive se raspakovalo}} preko navedene veličine i preskočeno je.',
+  'limitation.unreadable-directory':
+    '{files, plural, one {# folder nije mogao da se otvori i izostavljen je} few {# foldera nisu mogla da se otvore i izostavljena su} other {# foldera nije moglo da se otvori i izostavljeno je}}.',
   'limitation.max-roots':
     'Projekat sadrži više aplikacija nego što Preflight analizira odjednom; uključeno je samo prvih 40.',
 
@@ -484,9 +486,9 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'finding.archive.symlink.fix': 'Pre pravljenja arhive zamenite veze fajlovima na koje pokazuju.',
   'finding.archive.unreadable-entry.title': 'Stavke arhive koje nije moguće pročitati',
   'finding.archive.unreadable-entry.detail':
-    '{count, plural, one {# stavka je šifrovana ili koristi} few {# stavke su šifrovane ili koriste} other {# stavki je šifrovano ili koristi}} nepodržanu kompresiju, prva: {path}. Nisu analizirane.',
+    '{reason, select, invalid-name {{count, plural, one {# stavka ima naziv} few {# stavke imaju nazive} other {# stavki ima nazive}} sa kontrolnim znakovima} other {{count, plural, one {# stavka je šifrovana ili koristi} few {# stavke su šifrovane ili koriste} other {# stavki je šifrovano ili koristi}} nepodržanu kompresiju}}, prva: {path}. {count, plural, one {Nije analizirana} few {Nisu analizirane} other {Nisu analizirane}}.',
   'finding.archive.unreadable-entry.fix':
-    'Napravite arhivu ponovo, bez lozinke i sa standardnom ZIP kompresijom.',
+    '{reason, select, invalid-name {Preimenujte ove fajlove ili ih izostavite iz arhive; nazivi sa kontrolnim znakovima ne mogu pouzdano da se otpreme.} other {Napravite arhivu ponovo, bez lozinke i sa standardnom ZIP kompresijom.}}',
   'finding.archive.compression-bomb.title': 'Stavka sa sumnjivom kompresijom',
   'finding.archive.compression-bomb.detail':
     '{path} se raspakuje mnogo više nego obični fajlovi ili preko navedene veličine. Preskočena je radi zaštite ovog uređaja.',

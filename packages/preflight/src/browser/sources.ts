@@ -1,6 +1,7 @@
 import { openZipArchive } from '../archive/zip-reader.js';
 import { PreflightError, throwIfAborted } from '../errors.js';
-import type { Limits } from '../limits.js';
+import { SKIPPED_DIRECTORY_NAMES } from '../inventory/walk.js';
+import { resolveLimits, type Limits } from '../limits.js';
 import { normalizeEntryPath } from '../source/paths.js';
 import type { ProjectSource, SourceEntry } from '../source/source.js';
 import { createTreeSource, type TreeEntry } from '../source/tree.js';
@@ -19,23 +20,8 @@ export interface SelectedFiles {
   skipped: string[];
 }
 
-/** Folder names never read in the browser, because they are large and generated. */
-const SKIPPED = new Set([
-  'node_modules',
-  '.git',
-  '.svn',
-  '.hg',
-  'bower_components',
-  'vendor',
-  '.next',
-  '.nuxt',
-  '.svelte-kit',
-  '.turbo',
-  '.cache',
-  '__pycache__',
-  '.venv',
-  '__MACOSX',
-]);
+/** Folder names never read in the browser: the same large, generated folders the walk skips. */
+const SKIPPED = SKIPPED_DIRECTORY_NAMES;
 
 function skippedPrefix(path: string): string | null {
   const segments = path.split('/');
@@ -95,7 +81,12 @@ export type DropResult =
  * handler: browsers clear the data transfer once the handler returns. Folders are walked lazily
  * and dependency folders are not entered.
  */
-export function readDrop(transfer: DataTransfer, signal?: AbortSignal): Promise<DropResult> {
+export function readDrop(
+  transfer: DataTransfer,
+  signal?: AbortSignal,
+  limits?: Partial<Limits>,
+): Promise<DropResult> {
+  const { maxFiles, maxDepth } = resolveLimits(limits);
   const entries: FileSystemEntry[] = [];
   const looseFiles: File[] = [];
   for (const item of Array.from(transfer.items)) {
@@ -122,8 +113,12 @@ export function readDrop(transfer: DataTransfer, signal?: AbortSignal): Promise<
     const files: FileWithPath[] = [];
     const skipped: string[] = [];
     const rootDirectory = single?.isDirectory ? (single as FileSystemDirectoryEntry) : undefined;
+    // One file over the limit is enough for the analysis to report that the limit was reached;
+    // collecting more would only hold on to memory.
+    const full = (): boolean => files.length > maxFiles;
     const walk = async (entry: FileSystemEntry, path: string): Promise<void> => {
       throwIfAborted(signal);
+      if (full()) return;
       if (entry.isFile) {
         files.push({ path, file: await entryFile(entry as FileSystemFileEntry) });
         return;
@@ -132,13 +127,17 @@ export function readDrop(transfer: DataTransfer, signal?: AbortSignal): Promise<
         skipped.push(path);
         return;
       }
+      if (path.split('/').length > maxDepth) return;
       const reader = (entry as FileSystemDirectoryEntry).createReader();
       for (
         let batch = await readEntries(reader);
         batch.length > 0;
         batch = await readEntries(reader)
       ) {
-        for (const child of batch) await walk(child, path ? `${path}/${child.name}` : child.name);
+        for (const child of batch) {
+          if (full()) return;
+          await walk(child, path ? `${path}/${child.name}` : child.name);
+        }
       }
     };
     if (rootDirectory) await walk(rootDirectory, '');

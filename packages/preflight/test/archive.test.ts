@@ -39,7 +39,8 @@ describe('path normalization', () => {
     ['/etc/passwd', 'absolute'],
     ['C:/Windows/win.ini', 'absolute'],
     ['C:\\Windows', 'absolute'],
-    ['bad\u0000name', 'invalid'],
+    ['bad\u0000name', 'control-character'],
+    ['x'.repeat(2000), 'invalid'],
     ['', 'empty'],
   ])('rejects %s as %s', (raw, reason) => {
     const result = normalizeEntryPath(raw);

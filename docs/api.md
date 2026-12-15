@@ -168,7 +168,7 @@ const plan = await client.planPackage({ include: [] });
 const built = await client.buildPackage({});
 ```
 
-The worker keeps the last analyzed project so a package can be built without asking for the files again. Aborting the signal terminates the worker, which is the only reliable way to stop work in progress; the next call starts a new one. `readDrop(event.dataTransfer)` must be called synchronously in the `drop` handler. `recommendedLimits()` lowers the limits on phones and devices that report little memory.
+The worker keeps the last analyzed project so a package can be built without asking for the files again. Aborting the signal terminates the worker, which is the only reliable way to stop work in progress; the next call starts a new one. `readDrop(event.dataTransfer, signal, limits)` must be called synchronously in the `drop` handler; it skips the same folders as the analysis and stops collecting files once `maxFiles` is passed. `recommendedLimits()` lowers the limits on phones and devices that report little memory.
 
 ## Command line as a function
 

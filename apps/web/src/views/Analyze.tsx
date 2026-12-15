@@ -3,6 +3,7 @@ import {
   formatBytes,
   isPreflightError,
   PreflightError,
+  type Limits,
   type Progress,
   type Report,
 } from '@nijefila/preflight';
@@ -123,6 +124,7 @@ export function Analyze() {
       error={phase.error}
       cancelled={phase.cancelled}
       archiveLimit={limits.maxArchiveBytes ?? DEFAULT_LIMITS.maxArchiveBytes}
+      limits={limits}
       onStart={start}
       onError={(code) => setPhase({ kind: 'input', error: code, cancelled: false })}
     />
@@ -148,11 +150,12 @@ interface ChooseProps {
   error: string | null;
   cancelled: boolean;
   archiveLimit: number;
+  limits: Partial<Limits>;
   onStart: (prepare: Prepare) => void;
   onError: (code: string) => void;
 }
 
-function Choose({ error, cancelled, archiveLimit, onStart, onError }: ChooseProps) {
+function Choose({ error, cancelled, archiveLimit, limits, onStart, onError }: ChooseProps) {
   const { t, locale } = useI18n();
   const heading = useRef<HTMLHeadingElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
@@ -229,7 +232,7 @@ function Choose({ error, cancelled, archiveLimit, onStart, onError }: ChooseProp
           const transfer = event.dataTransfer;
           if (!transfer) return;
           onStart(async (signal) => {
-            const dropped = await readDrop(transfer, signal);
+            const dropped = await readDrop(transfer, signal, limits);
             return dropped.kind === 'empty' ? null : dropped;
           });
         }}

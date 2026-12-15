@@ -249,6 +249,7 @@ export const en = {
   'omission.max-files': 'File limit reached; files left out: at least {files}',
   'omission.max-total-bytes': 'Size limit reached; files left out: {files} ({size})',
   'omission.max-depth': 'Folders nested too deeply; left out: {files}',
+  'omission.unreadable-directory': 'Folders that could not be opened: {files}',
 
   'package.title': 'Deployment package',
   'package.intro':

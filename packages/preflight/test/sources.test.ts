@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { sourceFromDirectoryHandle } from '../src/browser/sources.js';
+import { readDrop, sourceFromDirectoryHandle } from '../src/browser/sources.js';
 import { openDirectory } from '../src/node/index.js';
 
 describe('directory sources', () => {
@@ -56,5 +56,55 @@ describe('directory sources', () => {
     const source = sourceFromDirectoryHandle(handle);
     await source.list('');
     expect(new TextDecoder().decode(await source.read('app.js'))).toBe('small');
+  });
+});
+
+describe('dropped folders', () => {
+  type FakeEntry = FileSystemFileEntry | FileSystemDirectoryEntry;
+
+  function file(name: string): FakeEntry {
+    return {
+      isFile: true,
+      isDirectory: false,
+      name,
+      file: (resolve: (file: File) => void) => resolve(new File(['x'], name)),
+    } as unknown as FileSystemFileEntry;
+  }
+
+  function folder(name: string, children: FakeEntry[]): FakeEntry {
+    return {
+      isFile: false,
+      isDirectory: true,
+      name,
+      createReader: () => {
+        let done = false;
+        return {
+          readEntries: (resolve: (entries: FakeEntry[]) => void) => {
+            resolve(done ? [] : children);
+            done = true;
+          },
+        };
+      },
+    } as unknown as FileSystemDirectoryEntry;
+  }
+
+  function drop(root: FakeEntry): DataTransfer {
+    return {
+      items: [{ kind: 'file', webkitGetAsEntry: () => root, getAsFile: () => null }],
+    } as unknown as DataTransfer;
+  }
+
+  it('skips the same folders as the analysis and stops after the file limit', async () => {
+    const many = Array.from({ length: 50 }, (_, i) => file(`page-${i}.html`));
+    const root = folder('site', [
+      file('index.html'),
+      folder('coverage', [file('lcov.info')]),
+      folder('pages', many),
+    ]);
+    const result = await readDrop(drop(root), undefined, { maxFiles: 10 });
+    expect(result.kind).toBe('files');
+    if (result.kind !== 'files') return;
+    expect(result.selection.skipped).toEqual(['coverage']);
+    expect(result.selection.files.length).toBe(11);
   });
 });
