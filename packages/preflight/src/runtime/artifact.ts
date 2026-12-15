@@ -1,18 +1,20 @@
 import type { AnalysisContext } from '../context.js';
+import { readPage } from '../findings/html.js';
 import type { Artifact, FrameworkId } from '../report/types.js';
 import { baseName, relativeTo } from '../source/paths.js';
 
 const HASHED_ASSET = /[.-][A-Za-z0-9_-]{8,}\.(?:m?js|css)$/;
 
+/** Values of `<meta name="generator">` and the tool each names. */
 const GENERATOR_META: readonly [RegExp, FrameworkId][] = [
-  [/content=["']Hugo\b/i, 'hugo'],
-  [/content=["']Jekyll\b/i, 'jekyll'],
-  [/content=["']Eleventy\b/i, 'eleventy'],
-  [/content=["']Astro\b/i, 'astro'],
-  [/content=["']Gatsby\b/i, 'gatsby'],
-  [/content=["']Docusaurus\b/i, 'docusaurus'],
-  [/content=["']VitePress\b/i, 'vitepress'],
-  [/content=["']WordPress\b/i, 'wordpress'],
+  [/^Hugo\b/i, 'hugo'],
+  [/^Jekyll\b/i, 'jekyll'],
+  [/^Eleventy\b/i, 'eleventy'],
+  [/^Astro\b/i, 'astro'],
+  [/^Gatsby\b/i, 'gatsby'],
+  [/^Docusaurus\b/i, 'docusaurus'],
+  [/^VitePress\b/i, 'vitepress'],
+  [/^WordPress\b/i, 'wordpress'],
 ];
 
 /**
@@ -56,9 +58,8 @@ async function guessGenerator(
 
   const index = indexPath ? await context.readText(indexPath) : null;
   if (index) {
-    for (const [pattern, id] of GENERATOR_META) {
-      if (/<meta[^>]+name=["']generator["'][^>]*>/i.test(index) && pattern.test(index)) return id;
-    }
+    const generator = readPage(index).generator;
+    for (const [pattern, id] of GENERATOR_META) if (generator && pattern.test(generator)) return id;
     if (/<app-root[\s>]|\bng-version=/.test(index)) return 'angular';
   }
   if (names.some((name) => /^assets\/index-[A-Za-z0-9_-]{8,}\.js$/.test(name))) return 'vite';

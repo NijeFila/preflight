@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/analyze.js';
+import { readStylesheet } from '../src/findings/html.js';
 import { planPackage } from '../src/package/package.js';
 import type { Finding, Report } from '../src/report/types.js';
 import { createMemorySource } from '../src/source/memory.js';
@@ -125,6 +126,63 @@ describe('secret patterns', () => {
     expect(finding?.severity).toBe('critical');
   });
 
+  it('finds private keys written as concatenated string literals', async () => {
+    const lines = Array.from({ length: 3 }, () =>
+      chars(64, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'),
+    );
+    const report = await run({
+      'src/key.js': `const key = '-----BEGIN RSA ${KEY_LABEL}-----\\n' +\n${lines.map((line) => `  '${line}\\n' +`).join('\n')}\n  '-----END RSA ${KEY_LABEL}-----';\n`,
+      'key.py': `KEY = (\n    "-----BEGIN ${KEY_LABEL}-----\\n"\n${lines.map((line) => `    "${line}\\n"`).join('\n')}\n)\n`,
+    });
+    expect(find(report, 'secret.private-key')?.occurrences).toBe(2);
+    expect(JSON.stringify(report)).not.toContain(lines[0]?.slice(0, 20));
+  });
+
+  it('does not take route paths and form field names for passwords', async () => {
+    const report = await run({
+      'src/routes.js':
+        "export const routes = { forgotPassword: '/forgot-password', resetPassword: '/auth/reset-password' };\nconst changePassword = 'change_password';",
+      'src/login.js':
+        "const fields = { currentPassword: 'current-password', loginPassword: 'login-password-input' };",
+    });
+    expect(ids(report)).not.toContain('secret.assignment');
+  });
+
+  it('reports a Gemini API key as a secret', async () => {
+    const report = await run({
+      'index.html': `${PAGE}<script src="assets/index.js"></script>`,
+      'assets/index.js': `const ai = new GoogleGenAI({ apiKey: "${GOOGLE_KEY}" });`,
+    });
+    const finding = report.findings.find(
+      (f) => f.id === 'secret.token' && f.params.kind === 'Gemini API key',
+    );
+    expect(finding?.severity).toBe('critical');
+    expect(ids(report)).not.toContain('secret.browser-key');
+  });
+
+  it.each([
+    [
+      'a private key header followed by name-value pairs',
+      'notes.txt',
+      `-----BEGIN ${KEY_LABEL}-----\n${'Ab: c d '.repeat(40)}`,
+    ],
+    [
+      'a private key header followed by spaces',
+      'notes.txt',
+      `-----BEGIN ${KEY_LABEL}-----\nA: ${' '.repeat(20_000)}`,
+    ],
+    ['repeated connection string prefixes', 'notes.js', 'redis://:'.repeat(50_000)],
+    ['unclosed svg tags', 'index.html', `${PAGE}${'<svg>'.repeat(100_000)}`],
+  ])(
+    'scans %s quickly',
+    async (_, path, content) => {
+      const started = Date.now();
+      await run({ [path]: content });
+      expect(Date.now() - started).toBeLessThan(2000);
+    },
+    10_000,
+  );
+
   it('scans a large file with many matches in linear time', async () => {
     const line = `${['AK', 'IA'].join('')}ABCDEFGHIJKLMNOP `;
     const report = await run({ 'dump.txt': `${line}\n`.repeat(50_000) });
@@ -133,6 +191,29 @@ describe('secret patterns', () => {
 });
 
 describe('references in built pages', () => {
+  it('reads url() and @import references from stylesheets', () => {
+    const css = [
+      '@import "base.css";',
+      "a { background: url('a.png'); }",
+      'b { background: url( "b.png" ) url(c.png) url(  d.png  ); }',
+      '/* url(commented.png) */ c { background: url(data:image/png;base64,xx) }',
+      'd { background: url("mismatched.png\'); mask: url(#mask); }',
+    ].join('\n');
+    expect(readStylesheet(css)).toEqual([
+      { value: 'base.css', line: 1 },
+      { value: 'a.png', line: 2 },
+      { value: 'b.png', line: 3 },
+      { value: 'c.png', line: 3 },
+      { value: 'd.png', line: 3 },
+    ]);
+  });
+
+  it('reads a stylesheet full of unclosed url( quickly', () => {
+    const started = Date.now();
+    readStylesheet('url('.repeat(200_000));
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('keeps query strings out of the report', async () => {
     const report = await run({
       'index.html': `${PAGE}<img src="/pixel.gif?token=${GITHUB_TOKEN}">`,
@@ -164,11 +245,27 @@ describe('references in built pages', () => {
 
   it('accepts references that carry the base path of a project site', async () => {
     const report = await run({
-      'index.html': `${PAGE}<script type="module" src="/my-app/assets/index-Dx8f2kL1.js"></script>`,
+      'index.html': `${PAGE}<link rel="icon" href="/my-app/vite.svg"><script type="module" src="/my-app/assets/index-Dx8f2kL1.js"></script>`,
       'assets/index-Dx8f2kL1.js': 'console.log(1)',
+      'vite.svg': '<svg></svg>',
     });
     expect(ids(report)).not.toContain('deploy.broken-reference');
   });
+
+  it('reports a reference into a missing folder that only one file would explain', async () => {
+    const report = await run({
+      'index.html': `${PAGE}<script src="/static/app.js"></script><link rel="stylesheet" href="/site.css">`,
+      'app.js': 'console.log(1)',
+      'site.css': 'body { margin: 0 }',
+    });
+    expect(find(report, 'deploy.broken-reference')?.params.reference).toBe('/static/app.js');
+  });
+
+  it('reads pages full of unclosed meta tags quickly', async () => {
+    const started = Date.now();
+    await run({ 'index.html': `${PAGE}${'<meta'.repeat(100_000)}` });
+    expect(Date.now() - started).toBeLessThan(2000);
+  }, 10_000);
 });
 
 describe('file classification', () => {

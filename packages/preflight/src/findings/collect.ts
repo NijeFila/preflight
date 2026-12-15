@@ -19,7 +19,10 @@ import {
   ASSIGNMENT,
   BROWSER_KEY_PATTERNS,
   CONNECTION_STRING,
+  findPrivateKeys,
   isBrowserKey,
+  isFieldOrRoute,
+  isGeminiKeyAt,
   isDocumentedExample,
   isLeakyPublicVariable,
   isPlaceholder,
@@ -28,7 +31,6 @@ import {
   looksLikeSecretValue,
   mask,
   NPMRC_TOKEN,
-  PRIVATE_KEY,
   SECRET_SCAN_EXCLUDED,
   secretLikeVariables,
   TOKEN_PATTERNS,
@@ -241,12 +243,12 @@ async function scanFiles(
     const name = baseName(file.path);
     const lineAt = lineLocator(text);
 
-    for (const match of text.matchAll(PRIVATE_KEY)) {
+    for (const key of findPrivateKeys(text)) {
       set.add({
         id: 'secret.private-key',
         app,
         ...(lowered ? { severity: 'medium', certainty: 'heuristic' } : {}),
-        location: { path: file.path, line: lineAt(match.index), redacted: match[1] ?? '' },
+        location: { path: file.path, line: lineAt(key.index), redacted: key.header },
       });
     }
 
@@ -275,6 +277,21 @@ async function scanFiles(
 
     for (const pattern of BROWSER_KEY_PATTERNS) {
       for (const match of text.matchAll(pattern.pattern)) {
+        if (isGeminiKeyAt(text, match.index)) {
+          set.add({
+            id: 'secret.token',
+            app,
+            severity: lowered ? 'low' : exposed ? 'critical' : 'high',
+            certainty: 'heuristic',
+            params: { kind: 'Gemini API key' },
+            location: {
+              path: file.path,
+              line: lineAt(match.index),
+              redacted: mask(pattern.prefix, match[0].length),
+            },
+          });
+          continue;
+        }
         set.add({
           id: 'secret.browser-key',
           app,
@@ -330,6 +347,7 @@ async function scanFiles(
         const value = match[2] ?? '';
         if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value)) continue;
         if (!looksLikeSecretValue(value) || isBrowserKey(value)) continue;
+        if (isFieldOrRoute(match[1] ?? '', value)) continue;
         set.add({
           id: 'secret.assignment',
           app,
@@ -677,16 +695,27 @@ async function checkStaticOutputs(
       // The walk does not list skipped folders such as vendor/, so their files cannot be checked.
       context.inventory.skipped.some((skipped) => isWithin(target, skipped.path));
 
-    const checkReference = (from: string, value: string, line: number): void => {
+    const references: { from: string; value: string; line: number }[] = [];
+    /**
+     * A root-relative reference that does not resolve but would without its first folder, as in
+     * sites served from a sub-folder (`base: '/my-app/'`): the folder and the file it leads to.
+     */
+    const throughBase = (path: string, target: string): [string, string] | null => {
+      const inRoot = relativeTo(target, root);
+      if (!path.startsWith('/') || inRoot === null || !inRoot.includes('/')) return null;
+      const folder = inRoot.slice(0, inRoot.indexOf('/'));
+      const rest = joinPath(root, inRoot.slice(folder.length + 1));
+      return exists(rest) && !context.inventory.hasDirectory(joinPath(root, folder))
+        ? [folder, rest]
+        : null;
+    };
+    const checkReference = (from: string, value: string, line: number, bases: Set<string>) => {
       if (!isLocalReference(value)) return;
       const path = referencePath(value);
       const target = resolveReference(from, path, root);
       if (target === null || target === '' || exists(target)) return;
-      // Sites served from a sub-folder (`base: '/my-app/'`) refer to their files with that prefix.
-      const inRoot = relativeTo(target, root);
-      if (path.startsWith('/') && inRoot !== null && inRoot.includes('/')) {
-        if (exists(joinPath(root, inRoot.slice(inRoot.indexOf('/') + 1)))) return;
-      }
+      const base = throughBase(path, target);
+      if (base && bases.has(base[0])) return;
       // Query strings can carry tokens; only the path is shown.
       const shown = path.slice(0, MAX_SHOWN_REFERENCE);
       const caseVariant = lowerIndex.get(target.toLowerCase());
@@ -711,8 +740,7 @@ async function checkStaticOutputs(
       const html = await context.readText(page.path);
       if (html === null) continue;
       const facts = readPage(html);
-      const redirectOnly = /<meta[^>]+http-equiv=["']refresh["']/i.test(html);
-      if (!redirectOnly) {
+      if (!facts.refresh) {
         if (!facts.title) missing.title.push(page.path);
         if (!facts.description) missing.description.push(page.path);
         if (!facts.lang) missing.lang.push(page.path);
@@ -728,15 +756,30 @@ async function checkStaticOutputs(
         });
       }
       if (!facts.hasBase)
-        for (const asset of facts.assets) checkReference(page.path, asset.value, asset.line);
+        for (const asset of facts.assets)
+          references.push({ from: page.path, value: asset.value, line: asset.line });
       scanLocalhost(html, page.path, app.root, set);
     }
     for (const stylesheet of stylesheets) {
       const css = await context.readText(stylesheet.path);
       if (css === null) continue;
       for (const reference of readStylesheet(css))
-        checkReference(stylesheet.path, reference.value, reference.line);
+        references.push({ from: stylesheet.path, value: reference.value, line: reference.line });
     }
+    // A folder counts as the site's base path when it does not exist and at least two different
+    // files are reached through it, as with a script and a stylesheet or icon. One file alone is
+    // more likely a broken reference.
+    const reached = new Map<string, Set<string>>();
+    for (const { from, value } of references) {
+      if (!isLocalReference(value)) continue;
+      const path = referencePath(value);
+      const target = resolveReference(from, path, root);
+      if (target === null || target === '' || exists(target)) continue;
+      const base = throughBase(path, target);
+      if (base) reached.set(base[0], (reached.get(base[0]) ?? new Set()).add(base[1]));
+    }
+    const bases = new Set([...reached].filter(([, files]) => files.size >= 2).map(([f]) => f));
+    for (const { from, value, line } of references) checkReference(from, value, line, bases);
     for (const script of scripts) {
       const js = await context.readText(script.path);
       if (js !== null) scanLocalhost(js, script.path, app.root, set);

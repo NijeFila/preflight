@@ -103,6 +103,40 @@ describe('frameworks and build tools', () => {
     expect(result.server.startCommand).toBe('node dist/shop/server/server.mjs');
   });
 
+  it.each([
+    [
+      'outputMode static',
+      { outputPath: 'dist/shop', outputMode: 'static', ssr: { entry: 'src/server.ts' } },
+    ],
+    ['ssr turned off', { outputPath: 'dist/shop', ssr: false, prerender: true }],
+  ])(
+    'builds Angular with %s as static files although @angular/ssr is installed',
+    async (_, options) => {
+      const result = await app({
+        'package.json': json({
+          scripts: { build: 'ng build' },
+          dependencies: {
+            '@angular/core': '^20.0.0',
+            '@angular/ssr': '^20.0.0',
+            express: '^5.1.0',
+          },
+        }),
+        'angular.json': json({
+          projects: {
+            shop: {
+              projectType: 'application',
+              architect: { build: { builder: '@angular/build:application', options } },
+            },
+          },
+        }),
+        'src/server.ts': "import express from 'express';\nexpress().listen(4000);",
+      });
+      expect(result.primary).toBe('angular');
+      expect(result.server.execution).toBe('none');
+      expect(result.build.outputDir).toBe('dist/shop/browser');
+    },
+  );
+
   it('does not take a development mock server for the application', async () => {
     const result = await app({
       'package.json': json({
@@ -158,6 +192,29 @@ describe('application roots', () => {
     expect(report.project.monorepo).toBeNull();
   });
 
+  it('treats a top folder that only runs nested client and server apps as their workspace', async () => {
+    const report = await run({
+      'package.json': json({
+        scripts: { dev: 'concurrently "npm:client" "npm:server"' },
+        devDependencies: { concurrently: '^9.0.0' },
+      }),
+      'package-lock.json': '{"lockfileVersion": 3}',
+      '.nvmrc': '20',
+      'client/package.json': json({
+        scripts: { build: 'vite build' },
+        dependencies: { react: '^19.2.0' },
+        devDependencies: { vite: '^7.1.0' },
+      }),
+      'client/index.html': '<script type="module" src="/src/main.jsx"></script>',
+      'server/package.json': json({ dependencies: { express: '^5.1.0' } }),
+      'server/index.js': "require('express')().listen(process.env.PORT);",
+    });
+    expect(appAt(report).role).toBe('workspace');
+    const server = appAt(report, 'server');
+    expect(server.packageManager).toBe('npm');
+    expect(server.runtimes.find((r) => r.runtime === 'node')?.range).toBe('20.x');
+  });
+
   it('does not take a dev container for an application', async () => {
     const report = await run({
       'package.json': json({ dependencies: { '@angular/core': '^20.0.0' } }),
@@ -204,6 +261,28 @@ describe('application roots', () => {
     expect(appAt(report, 'apps/web').packageManager).toBe('pnpm');
   });
 
+  it('reads a workspace file with long runs of spaces quickly', async () => {
+    const started = Date.now();
+    await run({
+      'pnpm-workspace.yaml': `packages:\n  - a${' '.repeat(100_000)}b\n`,
+      'package.json': '{}',
+    });
+    expect(Date.now() - started).toBeLessThan(2000);
+  }, 10_000);
+
+  it("prefers a workspace member's own .nvmrc to the workspace's engines", async () => {
+    const report = await run({
+      'package.json': json({ workspaces: ['apps/*'], engines: { node: '>=18' } }),
+      'apps/web/package.json': json({ dependencies: { express: '^5.1.0' } }),
+      'apps/web/server.js': "require('express')().listen(process.env.PORT);",
+      'apps/web/.nvmrc': '22.11.0',
+    });
+    expect(appAt(report, 'apps/web').runtimes.find((r) => r.runtime === 'node')).toMatchObject({
+      range: '22.x',
+      source: 'apps/web/.nvmrc',
+    });
+  });
+
   it('gives workspace members the Node version of the workspace', async () => {
     const report = await run({
       'package.json': json({ workspaces: ['apps/*'], engines: { node: '>=22' } }),
@@ -234,6 +313,30 @@ describe('Next.js server features', () => {
     );
   });
 
+  it.each([
+    ['unclosed export lists', 'app/api/x/route.ts', 'export{'.repeat(40_000)],
+    ['leading comments without a directive', 'lib/a.ts', `${'/**/'.repeat(40)}x`],
+  ])(
+    'reads a module with %s quickly',
+    async (_, path, content) => {
+      const started = Date.now();
+      await app({ ...NEXT_EXPORT, [path]: content });
+      expect(Date.now() - started).toBeLessThan(2000);
+    },
+    10_000,
+  );
+
+  it('finds a server action after leading comments', async () => {
+    const result = await app({
+      ...NEXT_EXPORT,
+      'lib/actions.ts': "// Actions\n/* shared */\n'use server';\nexport async function save() {}",
+    });
+    expect(result.routing.serverRoutes).toContainEqual({
+      kind: 'server-action',
+      path: 'lib/actions.ts',
+    });
+  });
+
   it('finds server actions defined outside the app folder', async () => {
     const result = await app({
       ...NEXT_EXPORT,
@@ -259,6 +362,22 @@ describe('routing', () => {
       'src/Nav.jsx': "import { useLocation } from 'react-router-dom';\nuseLocation();",
     });
     expect(result.routing.spaFallback).toBe('not-required');
+  });
+});
+
+describe('routing with more than one router', () => {
+  it('asks for a fallback when a history router is used next to a hash router', async () => {
+    const result = await app({
+      'package.json': json({
+        scripts: { build: 'vite build' },
+        dependencies: { react: '^19.2.0', 'react-router-dom': '^7.9.0' },
+        devDependencies: { vite: '^7.1.0' },
+      }),
+      'index.html': '<script type="module" src="/src/main.jsx"></script>',
+      'src/main.jsx': "import { createBrowserRouter } from 'react-router-dom';",
+      'src/electron/main.jsx': "import { createHashRouter } from 'react-router-dom';",
+    });
+    expect(result.routing.spaFallback).toBe('required');
   });
 });
 
@@ -301,6 +420,23 @@ describe('PHP and Python', () => {
     expect(result.server.startCommand).toBe(command);
   });
 
+  it('starts a FastAPI app factory with --factory', async () => {
+    const result = await app({
+      'requirements.txt': 'fastapi\nuvicorn\n',
+      'main.py':
+        'from fastapi import FastAPI\ndef create_app() -> FastAPI:\n    return FastAPI()\n',
+    });
+    expect(result.server.startCommand).toBe('uvicorn --factory main:create_app --host 0.0.0.0');
+  });
+
+  it('does not guess a start command for a package at the top of the project', async () => {
+    const result = await app({
+      'requirements.txt': 'flask\n',
+      '__init__.py': 'from flask import Flask\napp = Flask(__name__)\n',
+    });
+    expect(result.server.startCommand).toBeNull();
+  });
+
   it('starts FastAPI with the name of its app variable', async () => {
     const result = await app({
       'requirements.txt': 'fastapi\nuvicorn\n',
@@ -316,6 +452,16 @@ describe('PHP and Python', () => {
       'main.py': 'from fastapi import FastAPI\napp = FastAPI()\n',
     });
     expect(result.primary).toBe('fastapi');
+    expect(result.services.map((s) => s.engine)).toContain('postgresql');
+  });
+
+  it('reads install_requires with comments that contain quotes', async () => {
+    const result = await app({
+      'setup.py':
+        "setup(\n  name='svc',\n  install_requires=[\n    'flask',  # don't pin\n    'psycopg2-binary',\n  ],\n)\n",
+      'app.py': 'from flask import Flask\napp = Flask(__name__)\n',
+    });
+    expect(result.primary).toBe('flask');
     expect(result.services.map((s) => s.engine)).toContain('postgresql');
   });
 

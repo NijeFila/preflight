@@ -164,8 +164,8 @@ export function yamlList(source: string, key: string): string[] {
     if (inline.startsWith('[')) return stringArray(inline).concat(plainFlowItems(inline));
     for (let j = i + 1; j < lines.length; j++) {
       // Block items may be indented or start at the key's own column.
-      const item = /^\s*-\s+(.+?)\s*$/.exec(lines[j] ?? '');
-      if (item?.[1]) items.push(unquote(item[1]) ?? '');
+      const item = /^\s*-\s+(.*)$/.exec(lines[j] ?? '')?.[1]?.trim();
+      if (item) items.push(unquote(item) ?? '');
       else if ((lines[j] ?? '').trim() !== '') break;
     }
     return items;

@@ -397,8 +397,14 @@ async function readGoMod(
   const clean = text.replace(/\/\/.*$/gm, '');
   const goVersion = /^go\s+(\d+\.\d+(?:\.\d+)?)\s*$/m.exec(clean)?.[1] ?? null;
   const requireLines: string[] = [];
-  for (const block of clean.matchAll(/^require\s*\(([\s\S]*?)^\)/gm))
-    requireLines.push(...(block[1] ?? '').split('\n'));
+  // Blocks are read line by line: a pattern would rescan the file for every unclosed `require (`.
+  let inBlock = false;
+  for (const line of clean.split('\n')) {
+    if (inBlock) {
+      if (/^\)/.test(line)) inBlock = false;
+      else requireLines.push(line);
+    } else if (/^require\s*\(\s*$/.test(line)) inBlock = true;
+  }
   for (const single of clean.matchAll(/^require\s+([^\s(]+\s+\S+)\s*$/gm))
     requireLines.push(single[1] ?? '');
   for (const line of requireLines) {
@@ -408,10 +414,13 @@ async function readGoMod(
   facts.go = { file, goVersion };
 }
 
-/** A bracketed list starting at `open`, read with nested brackets and quoted strings. */
+/** A bracketed list starting at `open`, read with nested brackets, quoted strings and comments. */
 function bracketBlock(text: string, open: number): string | undefined {
   let depth = 0;
   let quote: string | null = null;
+  // The list without its comments: a quote in `# don't pin` opens no string.
+  let block = '';
+  let from = open;
   for (let i = open; i < text.length; i++) {
     const char = text.charAt(i);
     if (quote !== null) {
@@ -419,9 +428,15 @@ function bracketBlock(text: string, open: number): string | undefined {
       else if (char === quote) quote = null;
       continue;
     }
-    if (char === '"' || char === "'") quote = char;
+    if (char === '#') {
+      const end = text.indexOf('\n', i);
+      if (end === -1) return undefined;
+      block += text.slice(from, i);
+      from = end;
+      i = end;
+    } else if (char === '"' || char === "'") quote = char;
     else if (char === '[') depth++;
-    else if (char === ']' && --depth === 0) return text.slice(open, i + 1);
+    else if (char === ']' && --depth === 0) return block + text.slice(from, i + 1);
   }
   return undefined;
 }

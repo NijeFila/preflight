@@ -56,14 +56,22 @@ export async function analyze(
     inventory.files.size > 0
       ? await discoverRoots(context)
       : { roots: [], monorepo: null, truncated: false };
-  // Only a real monorepo shares its top's lockfile, Node version and workspace role with the
-  // applications inside it; unrelated folders side by side share nothing.
-  const monorepoTop = discovery.monorepo ? (discovery.roots[0] ?? null) : null;
+  // A monorepo's top shares its lockfile, Node version and workspace role with the applications
+  // inside it. So does a top folder with no framework of its own that only runs nested apps, as
+  // in client/ and server/ projects started with concurrently. An application with a folder of
+  // its own inside, such as a React app with Firebase functions, shares nothing.
+  const top = discovery.roots[0] ?? null;
+  let monorepoTop = discovery.monorepo ? top : null;
   const apps: AppReport[] = [];
   for (const root of discovery.roots) {
     throwIfAborted(signal);
     const nested = discovery.roots.filter((other) => other !== root && isWithin(other, root));
-    apps.push(await analyzeApp(context, root, nested, monorepoTop));
+    let app = await analyzeApp(context, root, nested, monorepoTop);
+    if (root === top && monorepoTop === null && nested.length > 0 && app.primary === null) {
+      monorepoTop = top;
+      app = await analyzeApp(context, root, nested, monorepoTop);
+    }
+    apps.push(app);
   }
 
   const findings = await collectFindings(context, apps, onProgress);

@@ -104,21 +104,25 @@ async function appTarget(
   entry: string,
   constructor: RegExp,
   entryPoint: 'wsgi.py' | 'asgi.py',
-): Promise<string> {
+): Promise<{ target: string; factory: boolean } | null> {
   const top = python.find((path) => path === relative(input, entryPoint));
   const topText = top ? ((await input.context.readText(top)) ?? '') : '';
   const exported = /^(app|application)\s*=/m.exec(topText)?.[1];
-  if (top && exported) return `${moduleName(input, top)}:${exported}`;
+  if (top && exported) return { target: `${moduleName(input, top)}:${exported}`, factory: false };
 
   const text = (await input.context.readText(entry)) ?? '';
   const module = moduleName(input, entry);
+  // A package at the top of the project is imported from the folder above, which is unknown.
+  if (module === '') return null;
   const variable = new RegExp(
     `^([A-Za-z_]\\w*)\\s*(?::[^=\\n]+)?=\\s*${constructor.source}`,
     'm',
   ).exec(text)?.[1];
-  if (variable) return `${module}:${variable}`;
+  if (variable) return { target: `${module}:${variable}`, factory: false };
   const factory = /^def\s+(create_app|make_app|create_application|get_app)\s*\(/m.exec(text)?.[1];
-  return factory ? `"${module}:${factory}()"` : `${module}:app`;
+  return factory
+    ? { target: `${module}:${factory}`, factory: true }
+    : { target: `${module}:app`, factory: false };
 }
 
 export async function inspectPython(
@@ -161,13 +165,17 @@ export async function inspectPython(
   } else if (framework.id === 'flask') {
     const constructor = /Flask\s*\(\s*__name__/;
     entry = await firstMatch(input, python, constructor);
-    if (!command && entry)
-      command = `gunicorn ${await appTarget(input, python, entry, constructor, 'wsgi.py')}`;
+    const app =
+      !command && entry ? await appTarget(input, python, entry, constructor, 'wsgi.py') : null;
+    // Gunicorn calls an application factory written as `module:create_app()`.
+    if (app) command = `gunicorn ${app.factory ? `"${app.target}()"` : app.target}`;
   } else if (framework.id === 'fastapi') {
     const constructor = /FastAPI\s*\(/;
     entry = await firstMatch(input, python, constructor);
-    if (!command && entry)
-      command = `uvicorn ${await appTarget(input, python, entry, constructor, 'asgi.py')} --host 0.0.0.0`;
+    const app =
+      !command && entry ? await appTarget(input, python, entry, constructor, 'asgi.py') : null;
+    // Uvicorn calls a factory when told so with --factory; it does not accept `module:f()`.
+    if (app) command = `uvicorn ${app.factory ? '--factory ' : ''}${app.target} --host 0.0.0.0`;
   }
   const evidence: Evidence[] = entry ? [{ kind: 'file', path: entry }] : framework.evidence;
   setServer(

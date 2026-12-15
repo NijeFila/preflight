@@ -104,4 +104,13 @@ describe('SARIF output', () => {
     const rule = run?.tool.driver.rules.find((r) => r.id === 'deploy.broken-reference');
     expect(rule?.shortDescription.text).toBe('Stranice upućuju na fajlove koji ne postoje');
   });
+
+  it('percent-encodes paths so they are valid URIs', async () => {
+    const report = await analyze(
+      createMemorySource({ 'index.html': '<title>x</title>', 'docs/100% #1 draft.html': '<p>x' }),
+    );
+    const run = parse(renderSarif(report, { root: 'my site' })).runs[0];
+    const uris = run?.results.map((r) => r.locations[0]?.physicalLocation.artifactLocation.uri);
+    expect(uris).toContain('my%20site/docs/100%25%20%231%20draft.html');
+  });
 });

@@ -74,6 +74,8 @@ export function renderSarif(input: Report, options: SarifOptions = {}): string {
 
   const repositoryPath = (path: string): string =>
     root === '' ? path : path === '.' || path === '' ? root : `${root}/${path}`;
+  // URIs must be percent-encoded: `#` would start a fragment and `%` an escape.
+  const uri = (path: string): string => path.split('/').map(encodeURIComponent).join('/');
 
   const results: unknown[] = [];
   for (const finding of report.findings) {
@@ -94,7 +96,9 @@ export function renderSarif(input: Report, options: SarifOptions = {}): string {
           {
             physicalLocation: {
               artifactLocation: {
-                uri: archive ? root || report.source.name : repositoryPath(location.path || '.'),
+                uri: uri(
+                  archive ? root || report.source.name : repositoryPath(location.path || '.'),
+                ),
                 uriBaseId: '%SRCROOT%',
               },
               ...(location.line && !archive ? { region: { startLine: location.line } } : {}),

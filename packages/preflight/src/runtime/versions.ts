@@ -68,26 +68,30 @@ export async function collectRuntimeVersions(
       versions.push({ runtime, range, phase: 'runtime', source });
   };
 
+  // The application's own settings come first. Workspace members often leave the Node version
+  // to the top of the monorepo, whose settings come next.
   const engines = manifests.npm?.engines.node;
   if (engines && manifests.npm) add('node', engines, manifests.npm.file);
-  // Workspace members usually leave the Node version to the top of the monorepo.
-  if (manifests.npm && monorepoTop !== null && monorepoTop !== manifests.root) {
-    const top = joinPath(monorepoTop, 'package.json');
-    const json = await context.readJson(top);
-    const node =
-      typeof json === 'object' && json !== null
-        ? (json as { engines?: { node?: unknown } }).engines?.node
-        : undefined;
-    if (typeof node === 'string' && node.trim() !== '') add('node', node, top);
-  }
-  for (const directory of [manifests.root, monorepoTop]) {
-    if (directory === null) continue;
+  const pins = async (directory: string): Promise<void> => {
     for (const name of ['.nvmrc', '.node-version']) {
       const path = joinPath(directory, name);
       const text = await context.readText(path);
       const range = text === null ? null : pinToRange(text);
       if (range) add('node', range, path);
     }
+  };
+  await pins(manifests.root);
+  if (monorepoTop !== null && monorepoTop !== manifests.root) {
+    if (manifests.npm) {
+      const top = joinPath(monorepoTop, 'package.json');
+      const json = await context.readJson(top);
+      const node =
+        typeof json === 'object' && json !== null
+          ? (json as { engines?: { node?: unknown } }).engines?.node
+          : undefined;
+      if (typeof node === 'string' && node.trim() !== '') add('node', node, top);
+    }
+    await pins(monorepoTop);
   }
   if (manifests.php?.php) add('php', manifests.php.php, manifests.php.file);
   if (manifests.python?.requiresPython)

@@ -18,7 +18,9 @@ const HTTP_METHOD = /\b(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b/g;
 const ROUTE_METHOD =
   /export\s+(?:async\s+)?function\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\b|export\s+const\s+(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)\s*=/g;
 /** `export { handler as GET }` (NextAuth) and `export const { GET, POST } = handlers` (Auth.js). */
-const EXPORT_LIST = /export\s*(?:const\s*)?\{([^}]*)\}/g;
+const EXPORT_LIST_OPEN = /export\s*(?:const\s*)?\{/g;
+/** Export lists longer than this are not route handler exports. */
+const MAX_EXPORT_LIST = 2000;
 /** The name of a GET handler's first parameter, in function or arrow form. */
 const GET_PARAMETER =
   /function\s+GET\s*\(\s*([A-Za-z_$][\w$]*)|\bGET\s*=\s*(?:async\s*)?\(?\s*([A-Za-z_$][\w$]*)/;
@@ -27,8 +29,15 @@ const GET_PARAMETER =
 function routeMethods(text: string): string[] {
   const methods = new Set<string>();
   for (const match of text.matchAll(ROUTE_METHOD)) methods.add(match[1] ?? match[2] ?? '');
-  for (const list of text.matchAll(EXPORT_LIST)) {
-    for (const method of (list[1] ?? '').matchAll(HTTP_METHOD)) methods.add(method[1] ?? '');
+  // The closing brace is found by hand and remembered, so text full of unclosed lists is read once.
+  let close = -1;
+  for (const open of text.matchAll(EXPORT_LIST_OPEN)) {
+    const start = open.index + open[0].length;
+    if (close < start) close = text.indexOf('}', start);
+    if (close === -1) break;
+    if (close - start > MAX_EXPORT_LIST) continue;
+    for (const method of text.slice(start, close).matchAll(HTTP_METHOD))
+      methods.add(method[1] ?? '');
   }
   return [...methods].filter(Boolean);
 }
@@ -41,7 +50,22 @@ function readsRequest(text: string): boolean {
   return name !== undefined && new RegExp(`\\b${name.replace(/\$/g, '\\$')}\\s*[.[]`).test(text);
 }
 
-const USE_SERVER = /^\s*(?:\/\/.*\n\s*|\/\*[\s\S]*?\*\/\s*)*['"]use server['"]/;
+/** A module whose first statement, after comments, is the 'use server' directive. */
+function startsWithUseServer(text: string): boolean {
+  let position = 0;
+  for (;;) {
+    while (position < text.length && /\s/.test(text.charAt(position))) position++;
+    if (text.startsWith('//', position) || text.startsWith('/*', position)) {
+      const block = text.startsWith('/*', position);
+      const end = text.indexOf(block ? '*/' : '\n', position + 2);
+      if (end === -1) return false;
+      position = end + (block ? 2 : 1);
+      continue;
+    }
+    return /^['"]use server['"]/.test(text.slice(position, position + 12));
+  }
+}
+
 const INLINE_USE_SERVER = /\{\s*['"]use server['"]/;
 const DYNAMIC_API = /from\s+['"]next\/headers['"]/;
 const FORCE_DYNAMIC = /export\s+const\s+dynamic\s*=\s*['"]force-dynamic['"]/;
@@ -100,7 +124,7 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
     if (!inApp && !inPages && !isMiddleware) {
       // Server Actions can live in any module marked 'use server', such as lib/actions.ts, or
       // inside a component outside app/.
-      if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile))
+      if (startsWithUseServer(textOfFile) || INLINE_USE_SERVER.test(textOfFile))
         blockers.push({ kind: 'server-action', path });
       continue;
     }
@@ -121,7 +145,7 @@ export async function inspectNext(input: InspectorInput, inspection: Inspection)
         }
         continue;
       }
-      if (USE_SERVER.test(textOfFile) || INLINE_USE_SERVER.test(textOfFile)) {
+      if (startsWithUseServer(textOfFile) || INLINE_USE_SERVER.test(textOfFile)) {
         blockers.push({ kind: 'server-action', path });
       }
       if (

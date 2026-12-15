@@ -133,6 +133,16 @@ const BROWSER_KEY_VALUES = BROWSER_KEY_PATTERNS.map(
   (entry) => new RegExp(`^(?:${entry.pattern.source})$`),
 );
 
+/**
+ * Gemini API keys have the same form as other Google API keys but are secret: anyone who has one
+ * can spend the owner's quota. They are recognized by what the code around them says.
+ */
+const GEMINI_CONTEXT = /gemini|genai|generative-?ai|generativelanguage/i;
+
+export function isGeminiKeyAt(text: string, index: number): boolean {
+  return GEMINI_CONTEXT.test(text.slice(Math.max(0, index - 200), index + 100));
+}
+
 /** True when a whole value is a key meant for browsers, such as a Firebase `apiKey`. */
 export function isBrowserKey(value: string): boolean {
   return BROWSER_KEY_VALUES.some((pattern) => pattern.test(value));
@@ -143,16 +153,37 @@ export function isDocumentedExample(token: string): boolean {
   return token.includes('EXAMPLE');
 }
 
+const PRIVATE_KEY_BEGIN =
+  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----/g;
 /**
- * A PEM private key: the BEGIN line (group 1), optional header lines, then the start of a base64
- * body. Line breaks may be real or written as `\n` inside a string. A BEGIN line on its own, as in
- * libraries that assemble PEM text, is not a key.
+ * The start of a base64 key body on a following line. The line break may be real or written as
+ * `\n` in a string, and the line may open with quotes or `+`, as in keys built from string literals.
+ * Only horizontal characters are skipped, so each line start is tried once.
  */
-export const PRIVATE_KEY =
-  /(-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED |PGP )?PRIVATE KEY(?: BLOCK)?-----)(?:\s|\\[rn])+(?:[A-Za-z-]+: [^\r\n\\]*(?:\s|\\[rn])+)*[A-Za-z0-9+/]{40}/g;
-/** Scheme (group 1), with an optional driver such as `+pymysql`, user (2) and password (3). */
+const KEY_BODY = /(?:\n|\\[rn])[ \t"'`+,]*[A-Za-z0-9+/]{40}/;
+/** How far after its BEGIN line a key body must start; header lines such as DEK-Info fit. */
+const KEY_BODY_WINDOW = 600;
+
+/**
+ * PEM private keys: the position and BEGIN line of each one that has a key body after it. A BEGIN
+ * line on its own, as in libraries that assemble PEM text, is not a key.
+ */
+export function findPrivateKeys(text: string): { index: number; header: string }[] {
+  const keys: { index: number; header: string }[] = [];
+  for (const match of text.matchAll(PRIVATE_KEY_BEGIN)) {
+    const end = match.index + match[0].length;
+    if (KEY_BODY.test(text.slice(end, end + KEY_BODY_WINDOW)))
+      keys.push({ index: match.index, header: match[0] });
+  }
+  return keys;
+}
+
+/**
+ * Scheme (group 1), with an optional driver such as `+pymysql`, user (2) and password (3). The
+ * lengths are bounded so a line without `@` is given up on quickly.
+ */
 export const CONNECTION_STRING =
-  /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)(?:\+[a-z0-9]+)?:\/\/([^:\s/@'"`]*):([^@\s'"`]+)@/g;
+  /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?)(?:\+[a-z0-9]+)?:\/\/([^:\s/@'"`]{0,128}):([^@\s'"`]{1,256})@/g;
 /** A secret-like name (group 1), possibly with a prefix such as `JWT_` or `admin`, and its value (2). */
 export const ASSIGNMENT =
   /(?<![A-Za-z0-9_-])([A-Za-z0-9_-]*?(?:password|passwd|db_pass|secret(?:[_-]?access)?(?:[_-]?key)?|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret))\b["']?\s*[:=]>?\s*["']([^"'\s]{8,})["']/gi;
@@ -177,6 +208,15 @@ export function isPlaceholder(value: string): boolean {
 export function looksLikeSecretValue(value: string): boolean {
   if (value.includes('|')) return false;
   return /\d/.test(value) || /[^\p{L}\p{N}]/u.test(value) || value.length >= 20;
+}
+
+/**
+ * Names such as `forgotPassword` and `currentPassword` in UI code hold route paths and form field
+ * names (`/forgot-password`, `current-password`), not credentials. Upper-case names such as
+ * `DB_PASSWORD` are configuration and are always checked.
+ */
+export function isFieldOrRoute(name: string, value: string): boolean {
+  return /^[a-z]+[A-Z]/.test(name) && /^[a-z_./-]+$/.test(value);
 }
 
 export function mask(prefix: string, matchLength: number): string {

@@ -77,10 +77,11 @@ export async function inspectSpaRouting(
   const vueRouter = getDependency(input.manifests, 'npm', 'vue-router');
   const legacyVueRouterDefaultsToHash =
     vueRouter !== undefined && /^[\^~]?3\./.test(vueRouter.version) && !history;
-  // A hash router is chosen on purpose; the History API is the default of most routers.
-  if (hash || (legacyVueRouterDefaultsToHash && !history))
-    inspection.routing.spaFallback = 'not-required';
-  else if (history || router === '@angular/router') inspection.routing.spaFallback = 'required';
+  // When both kinds are used, as with a hash router for a desktop build, the web build may use the
+  // history router, and a missing fallback breaks every deep link.
+  if (history || (router === '@angular/router' && !hash))
+    inspection.routing.spaFallback = 'required';
+  else if (hash || legacyVueRouterDefaultsToHash) inspection.routing.spaFallback = 'not-required';
   else inspection.routing.spaFallback = 'unknown';
 
   if (
@@ -139,6 +140,9 @@ export async function inspectAngular(input: InspectorInput, inspection: Inspecti
   let outputDir = 'dist';
   let base = 'dist';
   let ssr = false;
+  // Whether angular.json describes an application build; only without one do the installed
+  // server packages decide.
+  let describesBuild = false;
   if (typeof workspace === 'object' && workspace !== null) {
     const projects = (workspace as { projects?: Record<string, unknown> }).projects ?? {};
     type Target = { builder?: string; options?: Record<string, unknown> };
@@ -168,14 +172,16 @@ export async function inspectAngular(input: InspectorInput, inspection: Inspecti
       const applicationBuilder = /:application$/.test(build.builder ?? '');
       outputDir = applicationBuilder && browser !== '' ? `${base}/${browser}` : base;
       ssr = options.ssr !== undefined && options.ssr !== false && options.outputMode !== 'static';
+      describesBuild = true;
       break;
     }
   }
   inspection.build.command = buildScript(input) ?? 'ng build';
   if (
     ssr ||
-    getDependency(input.manifests, 'npm', '@nguniversal/express-engine') ||
-    getDependency(input.manifests, 'npm', '@angular/ssr')
+    (!describesBuild &&
+      (getDependency(input.manifests, 'npm', '@nguniversal/express-engine') ||
+        getDependency(input.manifests, 'npm', '@angular/ssr')))
   ) {
     setServer(inspection, 'persistent', 'likely', 'angular.server.ssr', {}, [
       { kind: 'file', path: relative(input, 'angular.json'), detail: 'ssr' },
