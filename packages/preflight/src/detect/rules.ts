@@ -156,6 +156,35 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
     version: { ecosystem: 'npm', name: 'gatsby' },
   },
   {
+    id: 'react-router',
+    name: 'React Router',
+    role: 'meta-framework',
+    signals: [
+      dep('npm', '@react-router/dev'),
+      file(configFiles('react-router.config', JS)),
+      script(/\breact-router\s+(build|dev)\b/),
+    ],
+    supersedes: ['react', 'vite', 'node-http'],
+    version: { ecosystem: 'npm', name: '@react-router/dev' },
+  },
+  {
+    id: 'remix',
+    name: 'Remix',
+    role: 'meta-framework',
+    signals: [
+      dep('npm', ['@remix-run/dev', '@remix-run/react']),
+      file(configFiles('remix.config', JS)),
+      content(
+        configFiles('vite.config', JS),
+        /@remix-run\/dev/,
+        'vite.config uses the Remix plugin',
+      ),
+      script(/\bremix\s+(vite:)?(build|dev)\b/),
+    ],
+    supersedes: ['react', 'vite', 'node-http'],
+    version: { ecosystem: 'npm', name: '@remix-run/react' },
+  },
+  {
     id: 'angular',
     name: 'Angular',
     role: 'frontend',
@@ -265,6 +294,30 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
       script(/\beleventy\b/),
     ],
     version: { ecosystem: 'npm', name: '@11ty/eleventy' },
+  },
+  {
+    id: 'docusaurus',
+    name: 'Docusaurus',
+    role: 'static-site-generator',
+    signals: [
+      dep('npm', '@docusaurus/core'),
+      file(configFiles('docusaurus.config', JS)),
+      script(/\bdocusaurus\s+(build|start)\b/),
+    ],
+    supersedes: ['react'],
+    version: { ecosystem: 'npm', name: '@docusaurus/core' },
+  },
+  {
+    id: 'vitepress',
+    name: 'VitePress',
+    role: 'static-site-generator',
+    signals: [
+      dep('npm', 'vitepress'),
+      dir(['.vitepress', 'docs/.vitepress', 'src/.vitepress'], 'strong'),
+      script(/\bvitepress\s+(build|dev)\b/),
+    ],
+    supersedes: ['vue', 'vite'],
+    version: { ecosystem: 'npm', name: 'vitepress' },
   },
   {
     id: 'wordpress',
@@ -420,6 +473,17 @@ export const FRAMEWORK_RULES: readonly FrameworkRule[] = [
       file(['pyproject.toml', 'requirements.txt', 'Pipfile', 'setup.py']),
       code(['py'], /\S/, 'Python source files'),
     ],
+  },
+  {
+    id: 'rails',
+    name: 'Ruby on Rails',
+    role: 'backend',
+    signals: [
+      dep('gem', 'rails'),
+      file(['bin/rails', 'config/application.rb']),
+      file('config.ru', 'supporting'),
+    ],
+    version: { ecosystem: 'gem', name: 'rails' },
   },
   {
     id: 'gin',

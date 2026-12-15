@@ -1,4 +1,6 @@
 import { explain } from '../i18n/messages.js';
+import { getDependency } from '../manifests/manifests.js';
+import { stripHashComments } from '../manifests/text.js';
 import type { DetectedFramework, Evidence } from '../report/types.js';
 import { baseName, parentOf, relativeTo } from '../source/paths.js';
 import {
@@ -177,6 +179,75 @@ export function inspectCompiledServer(
   inspection.buildRuntime = language;
   inspection.build.command = language === 'go' ? 'go build -o server .' : 'cargo build --release';
   inspection.server.startCommand = language === 'go' ? './server' : null;
+}
+
+/** Gems that compile assets during `assets:precompile`. */
+const RAILS_ASSET_GEMS = [
+  'propshaft',
+  'sprockets-rails',
+  'jsbundling-rails',
+  'cssbundling-rails',
+  'tailwindcss-rails',
+  'dartsass-rails',
+];
+
+export async function inspectRails(
+  input: InspectorInput,
+  inspection: Inspection,
+  framework: DetectedFramework,
+): Promise<void> {
+  const { context, manifests } = input;
+  const procfile = await readProcfile(input);
+  setServer(
+    inspection,
+    'persistent',
+    framework.confidence === 'high' ? 'confirmed' : 'likely',
+    'rails.server',
+    {},
+    framework.evidence,
+  );
+  serverDefaults(inspection);
+  inspection.server.startCommand = procfile.get('web') ?? 'bin/rails server';
+
+  const assetGem = RAILS_ASSET_GEMS.find(
+    (name) => getDependency(manifests, 'gem', name) !== undefined,
+  );
+  if (assetGem || context.inventory.directories.has(relative(input, 'app/assets'))) {
+    inspection.build.required = true;
+    inspection.build.command = 'bin/rails assets:precompile';
+    inspection.buildRuntime = 'ruby';
+  } else {
+    inspection.build.required = false;
+  }
+
+  // Active Storage on the local disk keeps uploads in storage/, which must survive deployments.
+  const production = relative(input, 'config/environments/production.rb');
+  const settings = stripHashComments((await context.readText(production)) ?? '');
+  if (/active_storage\.service\s*=\s*:local\b/.test(settings)) {
+    inspection.writableStorage.push({
+      kind: 'setting',
+      path: production,
+      detail: 'active_storage.service = :local',
+    });
+  }
+  // Action Cable channels other than the generated base classes keep WebSocket connections open.
+  const channels = input.files
+    .sourceUnder('app/channels', ['rb'])
+    .filter((path) => !/(^|\/)application_cable\//.test(path));
+  if (channels[0]) {
+    inspection.background.websockets.push({
+      kind: 'file',
+      path: channels[0],
+      detail: 'Action Cable',
+    });
+  }
+  if (context.inventory.hasFile(relative(input, 'config/recurring.yml'))) {
+    inspection.background.scheduledTasks.push({
+      kind: 'file',
+      path: relative(input, 'config/recurring.yml'),
+      detail: 'Solid Queue recurring tasks',
+    });
+  }
 }
 
 export function inspectContainerOnly(input: InspectorInput, inspection: Inspection): void {

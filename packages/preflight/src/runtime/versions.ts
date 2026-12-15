@@ -51,6 +51,12 @@ function pinToRange(pin: string): string | null {
   return match?.[1] ? `${match[1]}.x` : null;
 }
 
+/** `.ruby-version` holds one version, such as `3.3.6` or `ruby-3.3.6`; hosts offer minor lines. */
+function rubyPinToRange(pin: string): string | null {
+  const match = /^(?:ruby-)?(\d+)\.(\d+)(?:\.\d+)?$/.exec(pin.trim());
+  return match?.[1] && match[2] ? `${match[1]}.${match[2]}.x` : null;
+}
+
 export async function collectRuntimeVersions(
   context: AnalysisContext,
   manifests: ManifestFacts,
@@ -80,6 +86,12 @@ export async function collectRuntimeVersions(
   if (manifests.cargo?.rustVersion)
     add('rust', `>=${manifests.cargo.rustVersion}`, manifests.cargo.file);
   if (manifests.ruby?.version) add('ruby', manifests.ruby.version, manifests.ruby.file);
+  if (manifests.ruby) {
+    const path = joinPath(manifests.root, '.ruby-version');
+    const text = await context.readText(path);
+    const range = text === null ? null : rubyPinToRange(text);
+    if (range) add('ruby', range, path);
+  }
 
   for (const entry of DOCUMENTED_MINIMUMS) {
     if (versions.some((v) => v.runtime === entry.runtime)) continue;

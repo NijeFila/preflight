@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/analyze.js';
 import type { FrameworkId } from '../src/report/types.js';
 import { createMemorySource } from '../src/source/memory.js';
-import { analyzeFixture, appAt } from './helpers/fixtures.js';
+import { analyzeFixture, appAt, fixtureFiles } from './helpers/fixtures.js';
 
 interface Expectation {
   fixture: string;
@@ -60,6 +60,21 @@ const CASES: Expectation[] = [
   },
   { fixture: 'hugo', primary: 'hugo', execution: 'none', category: 'static', output: 'public' },
   { fixture: 'jekyll', primary: 'jekyll', execution: 'none', category: 'static', output: '_site' },
+  {
+    fixture: 'docusaurus',
+    primary: 'docusaurus',
+    execution: 'none',
+    category: 'static',
+    output: 'build',
+  },
+  {
+    fixture: 'vitepress',
+    primary: 'vitepress',
+    execution: 'none',
+    category: 'static',
+    output: 'docs/.vitepress/dist',
+  },
+  { fixture: 'react-router', primary: 'react-router', execution: 'persistent', category: 'node' },
   { fixture: 'nextjs-runtime', primary: 'nextjs', execution: 'persistent', category: 'node' },
   { fixture: 'nuxt-ssr', primary: 'nuxt', execution: 'persistent', category: 'node' },
   { fixture: 'gatsby', primary: 'gatsby', execution: 'persistent', category: 'node' },
@@ -75,6 +90,7 @@ const CASES: Expectation[] = [
   { fixture: 'go-gin', primary: 'gin', execution: 'persistent', category: 'managed' },
   { fixture: 'rust-axum', primary: 'axum', execution: 'persistent', category: 'managed' },
   { fixture: 'docker-app', primary: 'docker', execution: 'persistent', category: 'container' },
+  { fixture: 'rails', primary: 'rails', execution: 'persistent', category: 'managed' },
 ];
 
 describe('framework detection and hosting category', () => {
@@ -235,5 +251,152 @@ describe('runtime and deployment facts', () => {
   it('reports nothing for the clean static site', async () => {
     const report = await analyzeFixture('static-html');
     expect(report.findings).toEqual([]);
+  });
+});
+
+describe('React Router, Remix, Docusaurus, VitePress and Rails', () => {
+  const decoder = new TextDecoder();
+
+  async function variant(fixture: string, changes: Record<string, string>) {
+    const files = { ...(await fixtureFiles(fixture)), ...changes };
+    return appAt(await analyze(createMemorySource(files)));
+  }
+
+  it('lists loaders and actions as server code in a React Router app', async () => {
+    const app = appAt(await analyzeFixture('react-router'));
+    expect(app.routing.serverRoutes).toEqual([
+      { kind: 'server-rendered-page', path: 'app/routes/home.tsx' },
+      { kind: 'server-action', path: 'app/routes/contact.tsx' },
+    ]);
+    expect(app.static.status).toBe('not-possible');
+    expect(app.server.startCommand).toBe('npm run start');
+    expect(app.build.outputDir).toBe('build');
+    expect(app.frameworks.map((f) => f.id)).not.toContain('react');
+  });
+
+  it('suggests SPA mode for a server-rendered React Router app without server code', async () => {
+    const app = await variant('react-router', {
+      'app/routes/home.tsx': 'export default function Home() { return null; }',
+      'app/routes/contact.tsx': 'export default function Contact() { return null; }',
+    });
+    expect(app.server.execution).toBe('persistent');
+    expect(app.static.status).toBe('after-changes');
+    expect(app.static.changes.map((c) => c.code)).toEqual(['react-router.change.spa-mode']);
+  });
+
+  it('treats React Router SPA mode as a static build that needs a fallback', async () => {
+    const files = await fixtureFiles('react-router');
+    const config = decoder
+      .decode(files['react-router.config.ts'])
+      .replace('ssr: true', 'ssr: false');
+    const app = await variant('react-router', {
+      'react-router.config.ts': config,
+      'app/routes/home.tsx': 'export async function clientLoader() { return {}; }',
+    });
+    expect(app.server.execution).toBe('none');
+    expect(app.build.outputDir).toBe('build/client');
+    expect(app.routing.spaFallback).toBe('required');
+    expect(app.static.blockers.map((b) => b.code)).toEqual(['react-router.blocker.spa-export']);
+    expect(app.static.blockers[0]?.params.path).toBe('app/routes/contact.tsx');
+  });
+
+  it('allows loaders in SPA mode when routes are prerendered', async () => {
+    const app = await variant('react-router', {
+      'react-router.config.ts':
+        'export default { ssr: false, async prerender() { return ["/"]; } };',
+      'app/routes/contact.tsx': 'export default function Contact() { return null; }',
+      'public/_redirects': '/*  /index.html  200',
+    });
+    expect(app.static.blockers).toEqual([]);
+    expect(app.routing.spaFallback).toBe('configured');
+  });
+
+  it('recognizes Remix with the Vite plugin and the classic compiler', async () => {
+    const vite = appAt(
+      await analyze(
+        createMemorySource({
+          'package.json': JSON.stringify({
+            scripts: { build: 'remix vite:build', start: 'remix-serve ./build/server/index.js' },
+            dependencies: { '@remix-run/node': '^2.17.0', '@remix-run/react': '^2.17.0' },
+            devDependencies: { '@remix-run/dev': '^2.17.0', vite: '^6.3.0' },
+          }),
+          'vite.config.ts':
+            'import { vitePlugin as remix } from "@remix-run/dev";\nexport default { plugins: [remix({ ssr: false })] };',
+          'app/root.tsx': 'export default function App() { return null; }',
+        }),
+      ),
+    );
+    expect(vite.primary).toBe('remix');
+    expect(vite.server.execution).toBe('none');
+    expect(vite.build.outputDir).toBe('build/client');
+
+    const classic = appAt(
+      await analyze(
+        createMemorySource({
+          'package.json': JSON.stringify({
+            scripts: { build: 'remix build' },
+            dependencies: { '@remix-run/react': '^2.17.0', '@remix-run/serve': '^2.17.0' },
+            devDependencies: { '@remix-run/dev': '^2.17.0' },
+          }),
+          'remix.config.js': 'module.exports = { ignoredRouteFiles: ["**/.*"] };',
+          'app/routes/_index.tsx': 'export const loader = async () => ({ ok: true });',
+        }),
+      ),
+    );
+    expect(classic.primary).toBe('remix');
+    expect(classic.server.execution).toBe('persistent');
+    expect(classic.server.startCommand).toBe('remix-serve build/index.js');
+    expect(classic.static.status).toBe('not-possible');
+  });
+
+  it('reads the Docusaurus output folder from the build script', async () => {
+    const app = await variant('docusaurus', {
+      'package.json': JSON.stringify({
+        scripts: { build: 'docusaurus build --out-dir ./public-site' },
+        dependencies: { '@docusaurus/core': '3.9.2', react: '^19.2.0' },
+      }),
+    });
+    expect(app.primary).toBe('docusaurus');
+    expect(app.build.outputDir).toBe('public-site');
+  });
+
+  it('finds a VitePress site at the project root and its configured output folder', async () => {
+    const app = appAt(
+      await analyze(
+        createMemorySource({
+          'package.json': JSON.stringify({
+            scripts: { build: 'vitepress build' },
+            devDependencies: { vitepress: '^1.6.4' },
+          }),
+          '.vitepress/config.ts': 'export default { outDir: "../site" };',
+          'index.md': '# Home',
+        }),
+      ),
+    );
+    expect(app.primary).toBe('vitepress');
+    // An outDir that would leave the project falls back to the default.
+    expect(app.build.outputDir).toBe('.vitepress/dist');
+    expect(app.build.command).toBe('npm run build');
+  });
+
+  it('describes what a Rails application needs on the server', async () => {
+    const app = appAt(await analyzeFixture('rails'));
+    expect(app.frameworks.find((f) => f.id === 'rails')?.version).toBe('~> 8.0.3');
+    expect(app.runtimes).toEqual([
+      { runtime: 'ruby', range: '3.4.x', phase: 'runtime', source: '.ruby-version' },
+    ]);
+    expect(app.build.command).toBe('bin/rails assets:precompile');
+    expect(app.server.startCommand).toBe('bin/rails server');
+    expect(app.services.map((s) => s.engine)).toEqual(['postgresql']);
+    const kinds = app.requirements.map((r) => r.id);
+    expect(kinds).toEqual(
+      expect.arrayContaining([
+        'persistent-process:ruby',
+        'database:postgresql',
+        'websockets',
+        'background-workers',
+        'writable-storage',
+      ]),
+    );
   });
 });

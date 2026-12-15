@@ -10,7 +10,7 @@ It runs where your files are: in the browser, in a terminal or in a GitHub Actio
 
 If you have no project yet, the hosting advisor asks a few questions, each of which you can answer with "I don't know", and suggests a hosting category. It keeps what follows from your answers apart from your estimates and from what is still unknown.
 
-If you have a project, point Preflight at its folder, a ZIP archive of it, or a build folder such as `dist`, `build` or `out`. It finds each application inside, recognizes about 40 frameworks and tools, and works out what has to run at build time and what has to run on the server while the site is in use. From that it lists the hosting requirements and checks them against a hosting category or a hosting profile, which is a JSON description of a real plan. Every check says why it passed or failed and what change would fix it.
+If you have a project, point Preflight at its folder, a ZIP archive of it, or a build folder such as `dist`, `build` or `out`. It finds each application inside, recognizes about 45 frameworks and tools, and works out what has to run at build time and what has to run on the server while the site is in use. From that it lists the hosting requirements and checks them against a hosting category or a hosting profile, which is a JSON description of a real plan. Every check says why it passed or failed and what change would fix it.
 
 The same analysis looks for things that go wrong at deployment: secrets in the code (always shown masked), files that should not be published, debug settings left on, broken references, client-side routing without a server rule, and basic SEO problems. Each finding says whether it was observed directly or is only a likely match.
 
@@ -75,7 +75,7 @@ The core has no Node.js dependencies and works in browsers and workers. See [doc
 
 ## What it recognizes
 
-Next.js, Nuxt, SvelteKit, Astro, Gatsby, Angular, React, Vue, Svelte, Vite, Create React App, Vue CLI, Hugo, Jekyll, Eleventy, WordPress, Laravel, Symfony, plain PHP, Express, Fastify, Koa, Hono, NestJS, Django, Flask, FastAPI, Gin, Echo, Fiber, chi, Actix Web, Axum, Rocket, warp, plain Node.js, Go and Python servers, Dockerfiles and Compose files, monorepos (pnpm, npm, Yarn, Bun, Cargo and Go workspaces, Turborepo, Nx, Lerna, Rush) and plain static sites. The signals behind each detection and every finding rule are listed in [docs/rules.md](docs/rules.md).
+Next.js, Nuxt, SvelteKit, Astro, Gatsby, React Router, Remix, Angular, React, Vue, Svelte, Vite, Create React App, Vue CLI, Hugo, Jekyll, Eleventy, Docusaurus, VitePress, WordPress, Laravel, Symfony, plain PHP, Express, Fastify, Koa, Hono, NestJS, Django, Flask, FastAPI, Ruby on Rails, Gin, Echo, Fiber, chi, Actix Web, Axum, Rocket, warp, plain Node.js, Go and Python servers, Dockerfiles and Compose files, monorepos (pnpm, npm, Yarn, Bun, Cargo and Go workspaces, Turborepo, Nx, Lerna, Rush) and plain static sites. The signals behind each detection and every finding rule are listed in [docs/rules.md](docs/rules.md).
 
 ## What it cannot tell you
 

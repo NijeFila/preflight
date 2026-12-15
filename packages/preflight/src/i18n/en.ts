@@ -128,6 +128,17 @@ const core = {
   'gatsby.blocker.function': 'Gatsby Function {path} runs on the server.',
   'gatsby.blocker.ssr': '{path} uses getServerData (server-side rendering).',
   'gatsby.blocker.dsg': '{path} defers page generation to request time (DSG).',
+  'react-router.server.spa':
+    'SPA mode (`ssr: false`) is set; the build writes static files and no server runs in production.',
+  'react-router.server.ssr': '{framework} renders pages on a Node.js server at request time.',
+  'react-router.blocker.server-export':
+    '{path} exports a loader or an action, which runs on the server for every request.',
+  'react-router.blocker.spa-export':
+    '{path} exports a loader or an action, which SPA mode does not allow; use clientLoader and clientAction instead.',
+  'react-router.change.spa-mode':
+    'Set `ssr: false` in {config} to build a single-page app that needs no server.',
+  'react-router.change.remix-vite':
+    'Move to the Remix Vite plugin and set `ssr: false` (SPA mode) to build static files.',
   'ssg.server.none': 'The site generator writes static files; no server runs in production.',
   'static.server.none': 'These are finished files; they can be uploaded as they are.',
 
@@ -141,6 +152,7 @@ const core = {
   'python.server': '{framework} runs as a long-running Python process (WSGI or ASGI).',
   'python.server.generic': 'The Python code appears to start a web server.',
   'compiled.server': '{framework} compiles to a program that runs as a long-running process.',
+  'rails.server': 'Rails runs as a long-running Ruby process (Puma or another Rack server).',
   'container.server': 'The application is described only by its container image.',
   'server.blocker.process':
     'The application is a server program; it cannot be turned into static files.',
@@ -360,6 +372,7 @@ const core = {
   'report.server': 'On the server',
   'report.build': 'Build: {command}, output in {output}',
   'report.build-label': 'Build',
+  'report.build-command': 'Build: {command}',
   'report.recommended': 'Suggested hosting',
   'report.requirements': 'Requirements',
   'report.findings': 'Findings',
@@ -372,7 +385,6 @@ const core = {
   'report.fix': 'What to do',
   'report.limitations': 'Limits of this analysis',
   'role.application': 'application',
-  'report.build-command': 'Build: {command}',
   'role.library': 'library',
   'role.workspace': 'monorepo root',
   'role.build-output': 'production build',

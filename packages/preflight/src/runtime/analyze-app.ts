@@ -14,14 +14,17 @@ import { joinPath } from '../source/paths.js';
 import {
   inspectAngular,
   inspectAstro,
+  inspectDocusaurus,
   inspectEleventy,
   inspectGatsby,
   inspectHugo,
   inspectJekyll,
   inspectNuxt,
+  inspectReactRouter,
   inspectSpa,
   inspectStaticFiles,
   inspectSvelteKit,
+  inspectVitePress,
 } from './frontend.js';
 import { newInspection, type Inspection, type InspectorInput } from './inspection.js';
 import { inspectNext } from './nextjs.js';
@@ -39,6 +42,7 @@ import {
   inspectContainerOnly,
   inspectNodeServer,
   inspectPython,
+  inspectRails,
 } from './servers.js';
 import {
   detectBackgroundDependencies,
@@ -160,12 +164,23 @@ async function inspectByFramework(
       await inspectGatsby(input, inspection);
       language = 'node';
       break;
+    case 'react-router':
+    case 'remix':
+      await inspectReactRouter(input, inspection, primary);
+      language = 'node';
+      break;
     case 'angular':
       await inspectAngular(input, inspection);
       language = 'node';
       break;
     case 'eleventy':
       await inspectEleventy(input, inspection);
+      break;
+    case 'docusaurus':
+      await inspectDocusaurus(input, inspection);
+      break;
+    case 'vitepress':
+      await inspectVitePress(input, inspection);
       break;
     case 'hugo':
       await inspectHugo(input, inspection);
@@ -179,6 +194,12 @@ async function inspectByFramework(
     case 'docker':
       inspectContainerOnly(input, inspection);
       break;
+    case 'rails': {
+      const rails = framework('rails');
+      if (rails) await inspectRails(input, inspection, rails);
+      language = 'ruby';
+      break;
+    }
     case null:
       break;
     default: {
@@ -358,7 +379,7 @@ export async function analyzeApp(
   for (const version of runtimes) {
     const buildOnly =
       version.runtime === 'hugo' ||
-      version.runtime === 'ruby' ||
+      (version.runtime === 'ruby' && language !== 'ruby') ||
       (version.runtime === 'node' && !persistentNode && (inspection.build.required ?? false));
     version.phase = buildOnly ? 'build' : 'runtime';
   }

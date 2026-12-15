@@ -77,6 +77,8 @@ Confidence comes from the signals that matched: high for two strong signals, or 
 | `sveltekit` | SvelteKit | meta-framework | npm package `@sveltejs/kit`; svelte.config imports SvelteKit in `svelte.config.js` or `svelte.config.mjs` or `svelte.config.cjs` or `svelte.config.ts` or `svelte.config.mts` or `svelte.config.cts` | folder `src/routes/` |
 | `astro` | Astro | meta-framework | npm package `astro`; file `astro.config.js` or `astro.config.mjs` or `astro.config.cjs` or `astro.config.ts` or `astro.config.mts` or `astro.config.cts` | folder `src/pages/` |
 | `gatsby` | Gatsby | meta-framework | npm package `gatsby`; file `gatsby-config.js` or `gatsby-config.mjs` or `gatsby-config.cjs` or `gatsby-config.ts` or `gatsby-config.mts` or `gatsby-config.cts` | package script matching `\bgatsby\s+(build\|develop)\b` |
+| `react-router` | React Router | meta-framework | npm package `@react-router/dev`; file `react-router.config.js` or `react-router.config.mjs` or `react-router.config.cjs` or `react-router.config.ts` or `react-router.config.mts` or `react-router.config.cts` | package script matching `\breact-router\s+(build\|dev)\b` |
+| `remix` | Remix | meta-framework | npm package `@remix-run/dev` or `@remix-run/react`; file `remix.config.js` or `remix.config.mjs` or `remix.config.cjs` or `remix.config.ts` or `remix.config.mts` or `remix.config.cts`; vite.config uses the Remix plugin in `vite.config.js` or `vite.config.mjs` or `vite.config.cjs` or `vite.config.ts` or `vite.config.mts` or `vite.config.cts` | package script matching `\bremix\s+(vite:)?(build\|dev)\b` |
 | `angular` | Angular | frontend | npm package `@angular/core`; file `angular.json` | package script matching `\bng\s+(build\|serve)\b` |
 | `react` | React | frontend | npm package `react` | npm package `react-dom`; imports react in .jsx, .tsx, .js, .ts files |
 | `vue` | Vue | frontend | npm package `vue` | npm package `@vitejs/plugin-vue` or `@vue/cli-service`; single-file components in .vue files |
@@ -87,6 +89,8 @@ Confidence comes from the signals that matched: high for two strong signals, or 
 | `hugo` | Hugo | static-site-generator | file `hugo.toml` or `hugo.yaml` or `hugo.yml` or `hugo.json` | file `config.toml` or `config.yaml` or `config.yml`; folder `archetypes/`; folder `layouts/`; folder `themes/` |
 | `jekyll` | Jekyll | static-site-generator | gem package `jekyll` or `github-pages` | file `_config.yml`; folder `_posts/` or `_layouts/` |
 | `eleventy` | Eleventy | static-site-generator | npm package `@11ty/eleventy`; file `.eleventy.js` or `.eleventy.cjs` or `eleventy.config.js` or `eleventy.config.mjs` or `eleventy.config.cjs` or `eleventy.config.ts` | package script matching `\beleventy\b` |
+| `docusaurus` | Docusaurus | static-site-generator | npm package `@docusaurus/core`; file `docusaurus.config.js` or `docusaurus.config.mjs` or `docusaurus.config.cjs` or `docusaurus.config.ts` or `docusaurus.config.mts` or `docusaurus.config.cts` | package script matching `\bdocusaurus\s+(build\|start)\b` |
+| `vitepress` | VitePress | static-site-generator | npm package `vitepress`; folder `.vitepress/` or `docs/.vitepress/` or `src/.vitepress/` | package script matching `\bvitepress\s+(build\|dev)\b` |
 | `wordpress` | WordPress | cms | file `wp-includes/version.php`; file `wp-config.php` or `wp-config-sample.php` | folder `wp-content/` or `wp-admin/`; file `wp-login.php` |
 | `laravel` | Laravel | backend | composer package `laravel/framework`; file `artisan` | file `bootstrap/app.php` |
 | `symfony` | Symfony | backend | composer package `symfony/framework-bundle`; file `config/bundles.php` | file `bin/console` or `symfony.lock` |
@@ -101,6 +105,7 @@ Confidence comes from the signals that matched: high for two strong signals, or 
 | `flask` | Flask | backend | pypi package `flask`; creates a Flask app in .py files | - |
 | `fastapi` | FastAPI | backend | pypi package `fastapi`; creates a FastAPI app in .py files | - |
 | `python` | Python | language | file `pyproject.toml` or `requirements.txt` or `Pipfile` or `setup.py` | Python source files in .py files |
+| `rails` | Ruby on Rails | backend | gem package `rails`; file `bin/rails` or `config/application.rb` | file `config.ru` |
 | `gin` | Gin | backend | go package `github.com/gin-gonic/gin` | creates a Gin router in .go files |
 | `echo` | Echo | backend | go package `github.com/labstack/echo/v4` or `github.com/labstack/echo` | creates an Echo server in .go files |
 | `fiber` | Fiber | backend | go package `github.com/gofiber/fiber/v2` or `github.com/gofiber/fiber/v3` | creates a Fiber app in .go files |

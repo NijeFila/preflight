@@ -10,6 +10,8 @@ const GENERATOR_META: readonly [RegExp, FrameworkId][] = [
   [/content=["']Eleventy\b/i, 'eleventy'],
   [/content=["']Astro\b/i, 'astro'],
   [/content=["']Gatsby\b/i, 'gatsby'],
+  [/content=["']Docusaurus\b/i, 'docusaurus'],
+  [/content=["']VitePress\b/i, 'vitepress'],
   [/content=["']WordPress\b/i, 'wordpress'],
 ];
 

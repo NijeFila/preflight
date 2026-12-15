@@ -1,6 +1,6 @@
 import { explain } from '../i18n/messages.js';
 import { getDependency } from '../manifests/manifests.js';
-import { stripHashComments } from '../manifests/text.js';
+import { stripHashComments, stripJsComments } from '../manifests/text.js';
 import type { Evidence, FrameworkId } from '../report/types.js';
 import { baseName, joinPath } from '../source/paths.js';
 import { describeArtifact, fileNamesUnder, looksBuilt } from './artifact.js';
@@ -412,6 +412,192 @@ export async function inspectGatsby(input: InspectorInput, inspection: Inspectio
   }
   staticBuild(inspection, 'gatsby.server.static');
   await setOutput(input, inspection, 'public');
+}
+
+const ROUTE_ACTION = /export\s+(?:async\s+)?function\s+action\b|export\s+const\s+action\s*=/;
+const ROUTE_LOADER = /export\s+(?:async\s+)?function\s+loader\b|export\s+const\s+loader\s*=/;
+
+/**
+ * React Router in framework mode and its predecessor Remix. Both render on a Node.js server by
+ * default; with `ssr: false` they build a single-page app into `build/client`. Route modules that
+ * export a `loader` or an `action` run code on the server for every request.
+ */
+export async function inspectReactRouter(
+  input: InspectorInput,
+  inspection: Inspection,
+  framework: 'react-router' | 'remix',
+): Promise<void> {
+  const classicRemix =
+    framework === 'remix' &&
+    input.context.inventory.firstFile(input.root, configFiles('remix.config')) !== undefined;
+  const config = classicRemix
+    ? null
+    : await readJsConfig(
+        input,
+        configFiles(framework === 'remix' ? 'vite.config' : 'react-router.config'),
+      );
+  const text = config?.text ?? '';
+  const spaMode = /\bssr\s*:\s*false\b/.test(text);
+  const prerender = /\bprerender\s*[:(]/.test(text);
+  const configured = /\bbuildDirectory\s*:\s*(['"])([^'"]+)\1/.exec(text)?.[2];
+  const buildDirectory = (configured !== undefined ? withinRoot(configured) : null) || 'build';
+  const evidence: Evidence[] = config
+    ? [{ kind: 'setting', path: config.path, detail: `ssr: ${spaMode ? 'false' : 'true'}` }]
+    : [];
+
+  const loaders: string[] = [];
+  const actions: string[] = [];
+  for (const path of input.files.sourceUnder('app', JS_SOURCE_EXTENSIONS)) {
+    if (/\.client\.[^/]+$/.test(path)) continue;
+    const source = stripJsComments((await input.context.readText(path)) ?? '');
+    if (ROUTE_ACTION.test(source)) actions.push(path);
+    else if (ROUTE_LOADER.test(source)) loaders.push(path);
+  }
+  inspection.routing.serverRoutes.push(
+    ...loaders.map((path) => ({ kind: 'server-rendered-page' as const, path })),
+    ...actions.map((path) => ({ kind: 'server-action' as const, path })),
+  );
+  const cli =
+    framework === 'react-router'
+      ? 'react-router build'
+      : classicRemix
+        ? 'remix build'
+        : 'remix vite:build';
+  inspection.build.command = buildScript(input) ?? cli;
+  inspection.build.required = true;
+
+  if (spaMode) {
+    staticBuild(inspection, 'react-router.server.spa', evidence);
+    await setOutput(input, inspection, `${buildDirectory}/client`);
+    inspection.routing.spaFallback = (await hasFallbackConfig(input, inspection))
+      ? 'configured'
+      : 'required';
+    // Loaders are allowed in SPA mode only for routes that are prerendered at build time.
+    const serverOnly = prerender ? actions : [...actions, ...loaders];
+    for (const path of serverOnly) {
+      inspection.static.blockers.push(
+        explain('react-router.blocker.spa-export', { path }, [{ kind: 'file', path }]),
+      );
+    }
+    if (serverOnly.length > 0) inspection.static.status = 'after-changes';
+    return;
+  }
+
+  const scripts = input.manifests.npm?.scripts ?? {};
+  const serve = framework === 'react-router' ? 'react-router-serve' : 'remix-serve';
+  inspection.server.startCommand =
+    scripts.start !== undefined
+      ? `${input.run} start`
+      : classicRemix
+        ? `${serve} build/index.js`
+        : `${serve} ./${buildDirectory}/server/index.js`;
+  inspection.build.outputDir = relative(input, buildDirectory);
+  const serverCode = loaders.length + actions.length;
+  setServer(
+    inspection,
+    'persistent',
+    serverCode > 0 ? 'confirmed' : 'likely',
+    'react-router.server.ssr',
+    { framework: framework === 'remix' ? 'Remix' : 'React Router' },
+    evidence,
+  );
+  if (serverCode > 0) {
+    inspection.static.status = 'not-possible';
+    for (const path of [...loaders, ...actions]) {
+      inspection.static.blockers.push(
+        explain('react-router.blocker.server-export', { path }, [{ kind: 'file', path }]),
+      );
+    }
+  } else {
+    inspection.static.status = 'after-changes';
+    inspection.static.changes.push(
+      explain(classicRemix ? 'react-router.change.remix-vite' : 'react-router.change.spa-mode', {
+        config: config?.path ?? relative(input, 'react-router.config.ts'),
+      }),
+    );
+  }
+}
+
+export async function inspectDocusaurus(
+  input: InspectorInput,
+  inspection: Inspection,
+): Promise<void> {
+  const config = await readJsConfig(input, configFiles('docusaurus.config'));
+  const build = input.manifests.npm?.scripts.build ?? '';
+  const outDir =
+    /\bdocusaurus\s+build\b[^&;|]*?--out-dir[\s=](['"]?)([^\s'"&;|]+)\1/.exec(build)?.[2] ??
+    'build';
+  inspection.build.command = buildScript(input) ?? 'docusaurus build';
+  inspection.routing.spaFallback = 'not-required';
+  staticBuild(
+    inspection,
+    'ssg.server.none',
+    config ? [{ kind: 'file', path: config.path }] : undefined,
+  );
+  await setOutput(input, inspection, withinRoot(outDir) || 'build');
+}
+
+/** Joins relative folder names and returns null when the result would leave the app root. */
+function withinRoot(...parts: string[]): string | null {
+  const segments: string[] = [];
+  for (const segment of parts.join('/').split('/')) {
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') {
+      if (segments.length === 0) return null;
+      segments.pop();
+    } else segments.push(segment);
+  }
+  return segments.join('/');
+}
+
+/**
+ * VitePress builds the folder given to `vitepress build` (often `docs`) into
+ * `<folder>/.vitepress/dist`, or into `outDir` from its config, which is relative to that folder.
+ */
+export async function inspectVitePress(
+  input: InspectorInput,
+  inspection: Inspection,
+): Promise<void> {
+  const scripts = input.manifests.npm?.scripts ?? {};
+  const named = Object.entries(scripts).sort(([a], [b]) =>
+    a === 'build' ? -1 : b === 'build' ? 1 : a.localeCompare(b),
+  );
+  let siteDir: string | null = null;
+  let command: string | null = null;
+  for (const [name, script] of named) {
+    const match = /\bvitepress\s+build(?:\s+([^\s&;|-][^\s&;|]*))?/.exec(script);
+    if (!match) continue;
+    siteDir = withinRoot(match[1] ?? '.');
+    command = `${input.run} ${name}`;
+    break;
+  }
+  if (siteDir === null) {
+    siteDir =
+      ['', 'docs', 'src'].find((dir) =>
+        input.context.inventory.directories.has(
+          relative(input, withinRoot(dir, '.vitepress') ?? ''),
+        ),
+      ) ?? '';
+  }
+  const config = await readJsConfig(
+    input,
+    ['js', 'mjs', 'ts', 'mts', 'cjs', 'cts'].map(
+      (ext) => withinRoot(siteDir, '.vitepress', `config.${ext}`) ?? '',
+    ),
+  );
+  const configured = config ? /\boutDir\s*:\s*(['"])([^'"]+)\1/.exec(config.text)?.[2] : undefined;
+  const outDir =
+    (configured !== undefined ? withinRoot(siteDir, configured) : null) ??
+    withinRoot(siteDir, '.vitepress/dist') ??
+    '.vitepress/dist';
+  inspection.build.command = command ?? `npx vitepress build${siteDir ? ` ${siteDir}` : ''}`;
+  inspection.routing.spaFallback = 'not-required';
+  staticBuild(
+    inspection,
+    'ssg.server.none',
+    config ? [{ kind: 'file', path: config.path }] : undefined,
+  );
+  await setOutput(input, inspection, outDir);
 }
 
 export async function inspectEleventy(

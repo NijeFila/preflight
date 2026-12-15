@@ -106,6 +106,12 @@ const SERVICE_PACKAGES: Readonly<Record<Ecosystem, Readonly<Record<string, Servi
   gem: {
     pg: ['database', 'postgresql'],
     mysql2: ['database', 'mysql'],
+    trilogy: ['database', 'mysql'],
+    sqlite3: ['database', 'sqlite'],
+    mongoid: ['database', 'mongodb'],
+    redis: ['cache', 'redis'],
+    sidekiq: ['queue', 'redis'],
+    'aws-sdk-s3': ['object-storage', 's3'],
   },
 };
 
@@ -377,13 +383,21 @@ const BACKGROUND_PACKAGES: Readonly<Record<string, keyof Inspection['background'
   '@nestjs/schedule': 'scheduledTasks',
   apscheduler: 'scheduledTasks',
   'django-celery-beat': 'scheduledTasks',
+  sidekiq: 'workers',
+  good_job: 'workers',
+  solid_queue: 'workers',
+  resque: 'workers',
+  delayed_job: 'workers',
+  'sidekiq-cron': 'scheduledTasks',
+  whenever: 'scheduledTasks',
+  clockwork: 'scheduledTasks',
 };
 
 export function detectBackgroundDependencies(
   manifests: ManifestFacts,
   inspection: Inspection,
 ): void {
-  for (const ecosystem of ['npm', 'pypi'] as const) {
+  for (const ecosystem of ['npm', 'pypi', 'gem'] as const) {
     for (const dependency of dependenciesOf(manifests, ecosystem)) {
       const slot =
         BACKGROUND_PACKAGES[dependency.name] ?? BACKGROUND_PACKAGES[dependency.name.toLowerCase()];

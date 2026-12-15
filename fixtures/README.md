@@ -37,6 +37,10 @@ Lockfiles are deliberately tiny: they are valid enough to parse and to identify 
 | `docker-app` | Deno app that is only described through a Dockerfile and `compose.yaml`. | Container-based detection: `FROM denoland/deno`, `EXPOSE 8000`; compose services for PostgreSQL 16 and Redis 7; no Node or PHP manifest to fall back on. |
 | `build-output` | Production build folder with no source and no `package.json`. | Treated as ready-to-upload static output; hashed assets; `history.pushState` in the bundle suggests client-side routing and matches the SPA fallback in `.htaccess`; source map and `.well-known/security.txt` present. |
 | `vue-cli-hash` | Vue 2 project built with `@vue/cli-service`, hash-mode router and relative `publicPath`. | Vue CLI detection (not Vite); hash routing needs no server rewrite; relative `publicPath` allows hosting in a sub-folder; output directory `dist`. |
+| `react-router` | React Router 7 app in framework mode with a loader in one route and an action in another. | React Router detection (not plain React); server rendering by default needs a Node server; loaders and actions are listed as server code; start command from `package.json`; output directory `build`. |
+| `docusaurus` | Docusaurus 3 documentation site with the classic preset. | Docusaurus detection (not plain React); static site generator with the default output directory `build`. |
+| `vitepress` | VitePress site whose sources live in `docs/`, built with `vitepress build docs`. | VitePress detection (not plain Vue); build command from the `docs:build` script; output directory `docs/.vitepress/dist`. |
+| `rails` | Rails 8 application with Propshaft, PostgreSQL, Solid Queue, an Action Cable channel and Active Storage on the local disk. | Ruby on Rails detection; Ruby `3.4` from `.ruby-version` needed while the site runs; `assets:precompile` build step; PostgreSQL; WebSockets, background workers and writable storage. |
 
 ## Notes
 

@@ -126,6 +126,18 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'gatsby.blocker.function': 'Gatsby Function {path} se izvršava na serveru.',
   'gatsby.blocker.ssr': '{path} koristi getServerData (renderovanje na serveru).',
   'gatsby.blocker.dsg': '{path} odlaže generisanje stranica do trenutka zahteva (DSG).',
+  'react-router.server.spa':
+    'Podešen je SPA režim (`ssr: false`); build pravi statičke fajlove i u produkciji ne radi nikakav server.',
+  'react-router.server.ssr':
+    '{framework} renderuje stranice na Node.js serveru u trenutku zahteva.',
+  'react-router.blocker.server-export':
+    '{path} izvozi loader ili action, koji se izvršava na serveru pri svakom zahtevu.',
+  'react-router.blocker.spa-export':
+    '{path} izvozi loader ili action, što SPA režim ne dozvoljava; umesto njih koristite clientLoader i clientAction.',
+  'react-router.change.spa-mode':
+    'Podesite `ssr: false` u {config} da biste napravili aplikaciju na jednoj stranici kojoj nije potreban server.',
+  'react-router.change.remix-vite':
+    'Pređite na Remix Vite dodatak i podesite `ssr: false` (SPA režim) da biste dobili statičke fajlove.',
   'ssg.server.none': 'Generator sajta pravi statičke fajlove; u produkciji ne radi nikakav server.',
   'static.server.none': 'Ovo su gotovi fajlovi; mogu da se postave takvi kakvi jesu.',
 
@@ -139,6 +151,8 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'python.server': '{framework} radi kao Python proces koji je stalno pokrenut (WSGI ili ASGI).',
   'python.server.generic': 'Izgleda da Python kod pokreće veb server.',
   'compiled.server': '{framework} se kompajlira u program koji radi kao stalno pokrenut proces.',
+  'rails.server':
+    'Rails radi kao Ruby proces koji je stalno pokrenut (Puma ili drugi Rack server).',
   'container.server': 'Aplikacija je opisana samo kontejnerskom slikom.',
   'server.blocker.process':
     'Aplikacija je serverski program; ne može da se pretvori u statičke fajlove.',
@@ -361,6 +375,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'report.server': 'Na serveru',
   'report.build': 'Build: {command}, izlaz u {output}',
   'report.build-label': 'Build',
+  'report.build-command': 'Build: {command}',
   'report.recommended': 'Predloženi hosting',
   'report.requirements': 'Zahtevi',
   'report.findings': 'Nalazi',
@@ -375,7 +390,6 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'role.application': 'aplikacija',
   'role.library': 'biblioteka',
   'role.workspace': 'koren monorepozitorijuma',
-  'report.build-command': 'Build: {command}',
   'role.build-output': 'produkcijski build',
   'role.static-site': 'statički sajt',
   'role.unknown': 'nije prepoznato',
