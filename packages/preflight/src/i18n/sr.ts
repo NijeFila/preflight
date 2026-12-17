@@ -332,7 +332,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'limitation.max-depth':
     '{files, plural, one {# folder je} few {# foldera su} other {# foldera je}} previše duboko ugnežđeno i nije analizirano.',
   'limitation.text-too-large':
-    '{count, plural, one {# tekstualni fajl je veći} few {# tekstualna fajla su veća} other {# tekstualnih fajlova je veće}} od {limit, size} i nije pregledan sadržaj.',
+    '{count, plural, one {# tekstualni fajl je veći od {limit, size} i nije u potpunosti pregledan} few {# tekstualna fajla su veća od {limit, size} i nisu u potpunosti pregledana} other {# tekstualnih fajlova je veće od {limit, size} i nije u potpunosti pregledano}}.',
   'limitation.unreadable':
     '{count, plural, one {# fajl nije moguće pročitati} few {# fajla nije moguće pročitati} other {# fajlova nije moguće pročitati}}.',
   'limitation.unsafe-entries':
@@ -366,8 +366,6 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
     'Ovi skriveni fajlovi su uključeni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.',
   'package.warning.secret-exclusions':
     '{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je pronađen pristupni podatak: {files}. Sajt možda neće raditi bez {count, plural, =1 {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje lažna uzbuna i označeno je kao opciono, vratite fajl.',
-  'package.warning.unscanned':
-    'Ovi fajlovi su preveliki da bi se proverili na pristupne podatke, pa ih proverite ručno: {files}.',
   'package.note.static-only':
     'Ovaj paket sadrži samo statičke fajlove i Preflight ga nije napravio build-om.',
   'package.note.server-validation':

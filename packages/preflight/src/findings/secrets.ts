@@ -272,3 +272,7 @@ export function isLeakyPublicVariable(name: string): boolean {
 /** Files that hold hashes and checksums that would only produce noise. */
 export const SECRET_SCAN_EXCLUDED =
   /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|go\.sum|Gemfile\.lock)$/;
+
+/** Formats without text, which are not read at all when they are larger than the text limit. */
+export const BINARY_FILE =
+  /\.(?:png|jpe?g|gif|webp|avif|ico|bmp|tiff?|heic|psd|woff2?|ttf|otf|eot|mp[34]|m4[av]|webm|og[gav]|wav|flac|aac|mov|avi|mkv|zip|gz|tgz|br|bz2|xz|zst|7z|rar|tar|jar|pdf|wasm|exe|dll|so|dylib|node|sqlite3?|db|glb|bin)$/i;

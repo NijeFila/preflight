@@ -49,6 +49,8 @@ The archive holds the files of the build folder. Environment files, credentials,
 
 When the output is written inside the folder being packaged, as with `preflight package .` for a site without a build step, the archive and its manifest are left out of later packages.
 
+Files are checked for credentials whatever their size; above the text limit they are read in parts, except images, fonts, archives and other formats that hold no text. The package is built from the files as they were checked: a file that changes in between is refused, and the package has to be made again.
+
 The ZIP is deterministic: the same files give the same bytes and the same SHA-256, whatever the time or machine. The manifest (`<name>.manifest.json`) lists every file with its size and SHA-256, the excluded files with the reason, the archive hash and the warnings. It is written beside the archive, not into it, so it is not published with the site.
 
 `package` refuses projects that need a server at request time, builds that do not exist yet (Preflight does not run builds) and analyses that hit a limit. It exits with 1 in those cases.

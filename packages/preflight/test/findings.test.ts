@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/analyze.js';
+import { AnalysisContext } from '../src/context.js';
+import { walkSource } from '../src/inventory/walk.js';
+import { DEFAULT_LIMITS } from '../src/limits.js';
 import { readStylesheet } from '../src/findings/html.js';
 import { planPackage } from '../src/package/package.js';
 import type { Finding, Report } from '../src/report/types.js';
+import { openDirectory } from '../src/node/index.js';
 import { createMemorySource } from '../src/source/memory.js';
+import type { ProjectSource } from '../src/source/source.js';
+import { FIXTURES } from './helpers/fixtures.js';
 
 /** Credential-shaped values are built at run time so the repository holds none. */
 function chars(
@@ -368,15 +374,146 @@ describe('deployment packages and credentials', () => {
     expect(warning?.params.files).toBe('app.js');
   });
 
-  it('warns about text files too large to check for credentials', async () => {
+  it('leaves out a text file larger than the text limit when it holds a credential', async () => {
+    const limits = { maxTextFileBytes: 1024 };
     const source = createMemorySource({
       'index.html': `${PAGE}<script src="app.js"></script>`,
-      'app.js': 'x'.repeat(2048),
+      'app.js': `${'x'.repeat(2048)}\nconst t = "${GITHUB_TOKEN}";`,
     });
-    const plan = await planPackage(source, await analyze(source), {
-      limits: { maxTextFileBytes: 1024 },
+    const plan = await planPackage(source, await analyze(source, { limits }), { limits });
+    expect(plan.files.map((f) => f.path)).toEqual(['index.html']);
+    expect(plan.excluded).toContainEqual(
+      expect.objectContaining({ path: 'app.js', reason: 'secret-finding' }),
+    );
+    expect(plan.warnings.map((w) => w.code)).not.toContain('package.warning.unscanned');
+  });
+
+  it('checks large files in any text format and keeps large binary files', async () => {
+    const limits = { maxTextFileBytes: 1024 };
+    const source = createMemorySource({
+      'index.html': PAGE,
+      'events.ics': `${'BEGIN:VCALENDAR\n'.repeat(200)}X-TOKEN:${GITHUB_TOKEN}\n`,
+      'downloads/app.dmg': new Uint8Array(4096).map((_, i) => i % 7),
     });
-    const warning = plan.warnings.find((w) => w.code === 'package.warning.unscanned');
-    expect(warning?.params.files).toBe('app.js');
+    const plan = await planPackage(source, await analyze(source, { limits }), { limits });
+    expect(plan.files.map((f) => f.path)).toEqual(['downloads/app.dmg', 'index.html']);
+    expect(plan.excluded).toContainEqual(
+      expect.objectContaining({ path: 'events.ics', reason: 'secret-finding' }),
+    );
+  });
+});
+
+describe('scanning large files', () => {
+  const limits = { maxTextFileBytes: 1024 };
+  /** Lines of 100 bytes, so line n starts at byte 100 * (n - 1). */
+  const line = (text = '') => text.padEnd(99, ' ');
+  const counting = (source: ProjectSource, reads: Map<string, number>): ProjectSource => ({
+    kind: source.kind,
+    name: source.name,
+    list: (directory) => source.list(directory),
+    read: (path) => {
+      reads.set(path, (reads.get(path) ?? 0) + 1);
+      return source.read(path);
+    },
+  });
+
+  it('checks text of any size for credentials, part by part, with the right lines', async () => {
+    // Parts are 64 KiB: the token on line 656 crosses the first boundary at byte 65,536.
+    const lines = Array.from({ length: 2000 }, () => line('let a = 1;'));
+    for (const index of [0, 655, 1999]) lines[index] = line(`const t = "${GITHUB_TOKEN}";`);
+    const report = await analyze(
+      createMemorySource({ 'index.html': PAGE, 'bundle.js': lines.join('\n') }),
+      { limits },
+    );
+    const token = find(report, 'secret.token');
+    expect(token?.occurrences).toBe(3);
+    expect(token?.locations.map((l) => l.line)).toEqual([1, 656, 2000]);
+  });
+
+  it('keeps line numbers when a character is split between two parts', async () => {
+    const lines = Array.from({ length: 2000 }, () => line('let a = 1;'));
+    // Three-byte characters from byte 65,501 put one across the boundary at 65,536.
+    lines[655] = line(`x${'€'.repeat(20)}`);
+    lines[656] = line(`const t = "${GITHUB_TOKEN}";`);
+    const report = await analyze(
+      createMemorySource({ 'index.html': PAGE, 'bundle.js': lines.join('\n') }),
+      { limits },
+    );
+    expect(find(report, 'secret.token')?.locations).toEqual([
+      expect.objectContaining({ path: 'bundle.js', line: 657 }),
+    ]);
+  });
+
+  it('keeps UTF-16 code units whole when the text limit is odd', async () => {
+    const lines = Array.from({ length: 400 }, () => line('let a = 1;'));
+    lines[330] = line(`const t = "${GITHUB_TOKEN}";`);
+    const text = `\ufeff${lines.join('\n')}`;
+    const bytes = new Uint8Array(text.length * 2);
+    for (let i = 0; i < text.length; i++) {
+      bytes[2 * i] = text.charCodeAt(i) & 0xff;
+      bytes[2 * i + 1] = text.charCodeAt(i) >> 8;
+    }
+    const report = await analyze(createMemorySource({ 'index.html': PAGE, 'data.json': bytes }), {
+      limits: { maxTextFileBytes: 65_537 },
+    });
+    expect(find(report, 'secret.token')?.locations).toEqual([
+      expect.objectContaining({ path: 'data.json', line: 331 }),
+    ]);
+  });
+
+  it('checks large source files of the languages it analyzes', async () => {
+    const report = await analyze(
+      createMemorySource({
+        'index.php': `<?php\n${'// x\n'.repeat(400)}$token = "${GITHUB_TOKEN}";\n`,
+      }),
+      { limits },
+    );
+    expect(find(report, 'secret.token')?.locations).toEqual([
+      expect.objectContaining({ path: 'index.php', line: 402 }),
+    ]);
+  });
+
+  it('reads large files only when their format may hold text', async () => {
+    const reads = new Map<string, number>();
+    const source = createMemorySource({
+      'index.html': PAGE,
+      'hero.png': new Uint8Array(4096),
+      'build/game.data': new Uint8Array(4096).map((_, i) => i % 7),
+      'backup/data.sql': `${'-- x\n'.repeat(1000)}INSERT INTO keys VALUES ('${GITHUB_TOKEN}');\n`,
+    });
+    const report = await analyze(counting(source, reads), { limits });
+    expect([...reads.keys()].sort()).toEqual(['backup/data.sql', 'build/game.data', 'index.html']);
+    expect(find(report, 'secret.token')?.locations).toEqual([
+      expect.objectContaining({ path: 'backup/data.sql', line: 1001 }),
+    ]);
+    expect(report.limitations.map((l) => l.code)).not.toContain('limitation.text-too-large');
+  });
+
+  it('reads each file of an analysis once', async () => {
+    for (const name of ['react-vite', 'monorepo', 'static-broken', 'laravel']) {
+      const reads = new Map<string, number>();
+      await analyze(counting(await openDirectory(`${FIXTURES}${name}`), reads));
+      expect([...reads].filter(([, count]) => count > 1)).toEqual([]);
+    }
+  });
+
+  it('does not keep the text of scanned files', async () => {
+    const reads = new Map<string, number>();
+    const source = counting(
+      createMemorySource({ 'index.html': PAGE, 'notes.txt': 'hello' }),
+      reads,
+    );
+    const inventory = await walkSource(source, { limits: DEFAULT_LIMITS });
+    const context = new AnalysisContext(source, inventory, DEFAULT_LIMITS);
+    const text = async () => {
+      const parts: string[] = [];
+      for await (const part of context.textParts('notes.txt')) parts.push(part.text);
+      return parts;
+    };
+    expect(await text()).toEqual(['hello']);
+    expect(await context.readText('notes.txt')).toBe('hello');
+    expect(reads.get('notes.txt')).toBe(2);
+    expect(await text()).toEqual(['hello']);
+    expect(reads.get('notes.txt')).toBe(2);
   });
 });

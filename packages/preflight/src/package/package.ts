@@ -7,7 +7,7 @@ import { explain, relocalize, translate } from '../i18n/messages.js';
 import { Inventory } from '../inventory/inventory.js';
 import { resolveLimits, type Limits } from '../limits.js';
 import type { AppReport, Explanation, Locale, Report } from '../report/types.js';
-import { baseName, extensionOf, joinPath, optionPath, relativeTo } from '../source/paths.js';
+import { baseName, joinPath, optionPath, relativeTo } from '../source/paths.js';
 import type { ProjectSource } from '../source/source.js';
 import { VERSION } from '../version.js';
 
@@ -31,6 +31,8 @@ export interface PlannedFile {
   /** Path inside the package. */
   path: string;
   size: number;
+  /** SHA-256 of the content checked for credentials; absent for files that were not read. */
+  sha256?: string;
 }
 
 export interface ExcludedEntry {
@@ -106,23 +108,6 @@ const OPTIONAL: readonly [RegExp, ExclusionReason][] = [
   ],
 ];
 
-/** Text formats that can hold a credential; larger ones than the text limit are not checked. */
-const TEXT_EXTENSIONS = new Set([
-  'html',
-  'htm',
-  'js',
-  'mjs',
-  'cjs',
-  'css',
-  'json',
-  'map',
-  'txt',
-  'xml',
-  'svg',
-  'md',
-  'csv',
-  'webmanifest',
-]);
 const MAX_LISTED = 5;
 
 /** Dot-files that static hosts read and that must be kept. */
@@ -151,9 +136,9 @@ function blockedPlan(app: string, root: string, reason: Explanation): PackagePla
 
 /**
  * Decides what goes into a deployment package for a static application, checking candidate files
- * for secrets within the text limits. Credentials, environment files and version-control data
- * are always left out; other development files are left out by default and can be put back with
- * `include`.
+ * for secrets and recording the digest of what was checked. Credentials, environment files and
+ * version-control data are always left out; other development files are left out by default and
+ * can be put back with `include`.
  */
 export async function planPackage(
   source: ProjectSource,
@@ -247,8 +232,21 @@ export async function planPackage(
     omissions: [],
   });
   // Files are checked again here, so exclusions do not depend on shortened or ignored findings.
-  const scan = new AnalysisContext(source, inventory, limits, options.signal);
-  const secrets = await collectSecretPaths(scan);
+  // What was read is recorded, so the package can be refused if a file changes before it is built.
+  const digests = new Map<string, string>();
+  const recording: ProjectSource = {
+    kind: source.kind,
+    name: source.name,
+    list: (directory) => source.list(directory),
+    read: async (path) => {
+      const content = await source.read(path);
+      digests.set(path, await sha256(content));
+      return content;
+    },
+  };
+  const secrets = await collectSecretPaths(
+    new AnalysisContext(recording, inventory, limits, options.signal),
+  );
   for (const finding of report.findings) {
     if (!excludesFromPackage(finding.id)) continue;
     for (const location of finding.locations) {
@@ -266,6 +264,10 @@ export async function planPackage(
     secretExclusions.push(file.path);
     totalBytes -= file.size;
     return false;
+  });
+  files = files.map((file) => {
+    const digest = digests.get(joinPath(root, file.path));
+    return digest === undefined ? file : { ...file, sha256: digest };
   });
   files.sort((a, b) => (a.path < b.path ? -1 : 1));
   excluded.sort((a, b) => (a.path < b.path ? -1 : 1));
@@ -291,16 +293,6 @@ export async function planPackage(
         count: secretExclusions.length,
         files: secretExclusions.slice(0, MAX_LISTED).join(', '),
       }),
-    );
-  const unscanned = files
-    .filter((file) => {
-      const path = joinPath(root, file.path);
-      return scan.unreadable.get(path) === 'too-large' && TEXT_EXTENSIONS.has(extensionOf(path));
-    })
-    .map((file) => file.path);
-  if (unscanned.length > 0)
-    warnings.push(
-      explain('package.warning.unscanned', { files: unscanned.slice(0, MAX_LISTED).join(', ') }),
     );
   const conventional =
     artifact.generator !== null ||
@@ -372,13 +364,14 @@ export async function buildPackage(
   for (const file of plan.files) {
     throwIfAborted(options.signal);
     const content = await source.read(joinPath(plan.root, file.path));
-    if (content.byteLength !== file.size) {
+    const digest = await sha256(content);
+    if (content.byteLength !== file.size || (file.sha256 !== undefined && digest !== file.sha256)) {
       throw new PreflightError(
         'input-unreadable',
-        `"${file.path}" changed while the package was being built.`,
+        `"${file.path}" changed after it was checked. Plan the package again.`,
       );
     }
-    entries.push({ path: file.path, content, sha256: await sha256(content) });
+    entries.push({ path: file.path, content, sha256: digest });
   }
   const zip = writeZip(entries);
   const digest = await sha256(zip);

@@ -131,6 +131,24 @@ describe('deployment package', () => {
     expect((await unpacked.list('')).map((file) => file.name)).toEqual(['index.html']);
   });
 
+  it('records what was checked and refuses a file that changed since', async () => {
+    const page = '<!doctype html><html lang="en"><head><title>A</title></head></html>';
+    const source = createMemorySource({ 'index.html': page });
+    const report = await analyze(source);
+    const plan = await planPackage(source, report);
+    expect(plan.files).toEqual([
+      {
+        path: 'index.html',
+        size: page.length,
+        sha256: await sha256(new TextEncoder().encode(page)),
+      },
+    ]);
+    const changed = createMemorySource({ 'index.html': page.replace('A', 'B') });
+    await expect(buildPackage(changed, plan, report)).rejects.toThrow(
+      '"index.html" changed after it was checked',
+    );
+  });
+
   it('refuses projects that need a server', async () => {
     const { source, report } = await fixtureSource('nextjs-runtime');
     const plan = await planPackage(source, report, { app: '' });

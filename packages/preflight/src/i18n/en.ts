@@ -330,7 +330,7 @@ const core = {
   'limitation.max-depth':
     '{files, plural, one {One folder was} other {# folders were}} nested too deeply and not analyzed.',
   'limitation.text-too-large':
-    '{count, plural, one {One text file is} other {# text files are}} larger than {limit, size} and {count, plural, one {was} other {were}} not inspected.',
+    '{count, plural, one {One text file is} other {# text files are}} larger than {limit, size} and {count, plural, one {was} other {were}} not fully inspected.',
   'limitation.unreadable': '{count, plural, one {One file} other {# files}} could not be read.',
   'limitation.unsafe-entries':
     '{count, plural, one {One archive entry} other {# archive entries}} expanded beyond the declared size and {count, plural, one {was} other {were}} skipped.',
@@ -363,8 +363,6 @@ const core = {
     'These hidden files are included because they may be needed: {files}. Remove them if they are not.',
   'package.warning.secret-exclusions':
     '{count, plural, one {One file was} other {# files were}} left out because a credential was found: {files}. The site may not work without {count, plural, one {it} other {them}}. Remove the credential and build again; if a match is a false alarm and marked optional, put the file back.',
-  'package.warning.unscanned':
-    'Too large to check for credentials, so check these by hand: {files}.',
   'package.note.static-only':
     'This package contains static files only and was not built by Preflight.',
   'package.note.server-validation':

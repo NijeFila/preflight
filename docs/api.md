@@ -62,14 +62,14 @@ A `ProjectSource` is a read-only file tree: `list(directory)` returns entries wi
 
 ### Limits
 
-| Limit                 | Default | Meaning                                                                                                    |
-| --------------------- | ------- | ---------------------------------------------------------------------------------------------------------- |
-| `maxArchiveBytes`     | 100 MB  | Largest ZIP file accepted.                                                                                 |
-| `maxTotalBytes`       | 300 MB  | Total size of files taken into the analysis (expanded size for archives).                                  |
-| `maxFiles`            | 20,000  | Files taken into the analysis. Dependency, version control and cache folders are skipped and do not count. |
-| `maxTextFileBytes`    | 2 MB    | Larger files are listed but their contents are not inspected.                                              |
-| `maxDepth`            | 32      | Deepest folder nesting followed.                                                                           |
-| `maxCompressionRatio` | 200     | Archive entries over 1 MB that expand more than this are not read.                                         |
+| Limit                 | Default | Meaning                                                                                                                                                                                 |
+| --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxArchiveBytes`     | 100 MB  | Largest ZIP file accepted.                                                                                                                                                              |
+| `maxTotalBytes`       | 300 MB  | Total size of files taken into the analysis (expanded size for archives).                                                                                                               |
+| `maxFiles`            | 20,000  | Files taken into the analysis. Dependency, version control and cache folders are skipped and do not count.                                                                              |
+| `maxTextFileBytes`    | 2 MB    | Larger files are listed but not inspected, except by the credential scan, which reads files of any size in parts unless their format holds no text, such as images, fonts and archives. |
+| `maxDepth`            | 32      | Deepest folder nesting followed.                                                                                                                                                        |
+| `maxCompressionRatio` | 200     | Archive entries over 1 MB that expand more than this are not read.                                                                                                                      |
 
 An archive with more than ten times `maxFiles` entries is refused. When the total size, file count or depth limit is reached, the analysis continues with what it has, `report.inventory.complete` is `false`, and the report lists what was left out.
 
@@ -136,7 +136,7 @@ if (plan.blocked) throw new Error(plan.blocked.message);
 const { zip, sha256, manifest } = await buildPackage(source, plan, report, { locale: 'en' });
 ```
 
-`planPackage` lists what would be included and excluded and why, with warnings. `include` paths may be relative to the build folder or to the project; the ones that match nothing that can be put back are listed in `plan.unmatched`. `exclude` leaves out project files, such as an earlier package written into the folder. It scans the selected output files within the text size limits so credential exclusions do not depend on shortened or ignored report findings. `buildPackage` reads the files, verifies their sizes did not change, and writes a deterministic ZIP. See [cli.md](cli.md#package) for the exclusion rules.
+`planPackage` lists what would be included and excluded and why, with warnings. `include` paths may be relative to the build folder or to the project; the ones that match nothing that can be put back are listed in `plan.unmatched`. `exclude` leaves out project files, such as an earlier package written into the folder. It scans the selected output files for credentials, so exclusions do not depend on shortened or ignored report findings, and records the SHA-256 of each file it read in `plan.files[].sha256`. `buildPackage` reads the files again, refuses one whose size or digest changed since the plan was made, and writes a deterministic ZIP. See [cli.md](cli.md#package) for the exclusion rules.
 
 ## Rendering and languages
 

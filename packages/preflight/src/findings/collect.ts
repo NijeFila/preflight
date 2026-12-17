@@ -1,4 +1,4 @@
-import type { AnalysisContext } from '../context.js';
+import type { AnalysisContext, TextPart } from '../context.js';
 import { isDeployable } from '../compat/evaluate.js';
 import { throwIfAborted } from '../errors.js';
 import { translate, type MessageKey } from '../i18n/messages.js';
@@ -25,6 +25,7 @@ import {
   isGeminiKeyAt,
   isDocumentedExample,
   isLeakyPublicVariable,
+  BINARY_FILE,
   isPlaceholder,
   lineLocator,
   lineOf,
@@ -197,11 +198,13 @@ export async function collectFindings(
 ): Promise<Finding[]> {
   const set = new FindingSet();
   const scope = buildScope(context, apps);
-  await scanFiles(context, scope, set, onProgress);
-  checkLayout(context, scope, set);
   await checkConfiguration(context, scope, set);
   await checkStaticOutputs(context, scope, set);
   await checkServers(context, scope, set);
+  // After the checks above, so the files they read are not read again, and before the layout
+  // checks, which report entries that turned out to be unsafe to read.
+  await scanFiles(context, scope, set, onProgress);
+  checkLayout(context, scope, set);
   return set.list();
 }
 
@@ -220,168 +223,205 @@ export async function collectSecretPaths(
   return paths;
 }
 
+/** What the scan needs to know about a file besides its text. */
+interface ScannedFile {
+  path: string;
+  name: string;
+  app: string | null;
+  exposed: boolean;
+  lowered: boolean;
+  minified: boolean;
+}
+
 async function scanFiles(
   context: AnalysisContext,
   scope: Scope,
   set: FindingSet,
   onProgress?: (progress: Progress) => void,
 ): Promise<void> {
+  // Files above the text limit are read in parts unless their format is known to hold no text.
   const files = [...context.inventory.files.values()].filter(
-    (file) => !SECRET_SCAN_EXCLUDED.test(file.path),
+    (file) =>
+      !SECRET_SCAN_EXCLUDED.test(file.path) &&
+      (file.size <= context.limits.maxTextFileBytes || !BINARY_FILE.test(file.path)),
   );
   let done = 0;
-  for (const file of files) {
+  for (const record of files) {
     throwIfAborted(context.signal);
     if (done % 100 === 0) onProgress?.({ phase: 'scanning', done, total: files.length });
     done++;
-    const text = await context.readText(file.path);
-    if (text === null) continue;
-    const app = appOf(scope.apps, file.path);
-    const exposed = isPublic(scope, file.path);
-    // Test and example code often holds sample credentials; in a public folder it is still served.
-    const lowered = TEST_PATH.test(file.path) && !exposed;
-    const name = baseName(file.path);
-    const lineAt = lineLocator(text);
-
-    for (const key of findPrivateKeys(text)) {
-      set.add({
-        id: 'secret.private-key',
-        app,
-        ...(lowered ? { severity: 'medium', certainty: 'heuristic' } : {}),
-        location: { path: file.path, line: lineAt(key.index), redacted: key.header },
-      });
-    }
-
-    for (const pattern of TOKEN_PATTERNS) {
-      for (const match of text.matchAll(pattern.pattern)) {
-        if (isDocumentedExample(match[0])) continue;
-        const severity: Severity = lowered
-          ? 'low'
-          : exposed && pattern.severity !== 'low'
-            ? 'critical'
-            : pattern.severity;
-        set.add({
-          id: 'secret.token',
-          app,
-          severity,
-          certainty: lowered ? 'heuristic' : pattern.certainty,
-          params: { kind: pattern.label },
-          location: {
-            path: file.path,
-            line: lineAt(match.index),
-            redacted: mask(pattern.prefix, match[0].length),
-          },
-        });
+    let file: ScannedFile | null = null;
+    for await (const part of context.textParts(record.path)) {
+      if (!file) {
+        const name = baseName(record.path);
+        const exposed = isPublic(scope, record.path);
+        file = {
+          path: record.path,
+          name,
+          app: appOf(scope.apps, record.path),
+          exposed,
+          // Test and example code often holds sample credentials; in a public folder it is
+          // still served.
+          lowered: TEST_PATH.test(record.path) && !exposed,
+          // Hashed bundle names such as `index-Dx8f2kL1.js` contain digits;
+          // `db-connection.js` does not.
+          minified:
+            /\.min\.|[.-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) ||
+            (part.text.length > 5000 && !part.text.slice(0, 5000).includes('\n')),
+        };
       }
-    }
-
-    for (const pattern of BROWSER_KEY_PATTERNS) {
-      for (const match of text.matchAll(pattern.pattern)) {
-        if (isGeminiKeyAt(text, match.index)) {
-          set.add({
-            id: 'secret.token',
-            app,
-            severity: lowered ? 'low' : exposed ? 'critical' : 'high',
-            certainty: 'heuristic',
-            params: { kind: 'Gemini API key' },
-            location: {
-              path: file.path,
-              line: lineAt(match.index),
-              redacted: mask(pattern.prefix, match[0].length),
-            },
-          });
-          continue;
-        }
-        set.add({
-          id: 'secret.browser-key',
-          app,
-          ...(lowered ? { severity: 'low' } : {}),
-          params: { kind: pattern.label },
-          location: {
-            path: file.path,
-            line: lineAt(match.index),
-            redacted: mask(pattern.prefix, match[0].length),
-          },
-        });
-      }
-    }
-
-    for (const match of text.matchAll(CONNECTION_STRING)) {
-      const password = match[3] ?? '';
-      if (isPlaceholder(password) || password.startsWith('$') || password.startsWith('%')) continue;
-      set.add({
-        id: 'secret.connection-string',
-        app,
-        ...(lowered ? { severity: 'low', certainty: 'heuristic' } : {}),
-        location: {
-          path: file.path,
-          line: lineAt(match.index),
-          redacted: `${match[1] ?? ''}://****:****@`,
-        },
-      });
-    }
-
-    if (name === '.npmrc') {
-      for (const match of text.matchAll(NPMRC_TOKEN)) {
-        set.add({
-          id: 'secret.token',
-          app,
-          severity: 'high',
-          params: { kind: 'npm registry token' },
-          location: {
-            path: file.path,
-            line: lineAt(match.index),
-            redacted: '_authToken=****',
-          },
-        });
-      }
-    }
-
-    // Hashed bundle names such as `index-Dx8f2kL1.js` contain digits; `db-connection.js` does not.
-    const minified =
-      /\.min\.|[.-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) ||
-      (text.length > 5000 && !text.slice(0, 5000).includes('\n'));
-    const isEnvFile = ENV_FILE.test(name);
-    if (!minified && !isEnvFile && !/\.(md|txt|html?)$/i.test(name)) {
-      for (const match of text.matchAll(ASSIGNMENT)) {
-        const value = match[2] ?? '';
-        if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value)) continue;
-        if (!looksLikeSecretValue(value) || isBrowserKey(value)) continue;
-        if (isFieldOrRoute(match[1] ?? '', value)) continue;
-        set.add({
-          id: 'secret.assignment',
-          app,
-          ...(lowered ? { severity: 'low' } : {}),
-          params: { name: (match[1] ?? '').toLowerCase() },
-          location: {
-            path: file.path,
-            line: lineAt(match.index),
-            redacted: `${match[1] ?? ''} = "****"`,
-          },
-        });
-      }
-    }
-
-    if (isEnvFile && !ENV_TEMPLATE.test(name)) {
-      const secrets = secretLikeVariables(readDotenv(text));
-      set.add({
-        id: 'secret.env-file',
-        app,
-        severity: exposed ? 'critical' : secrets.length > 0 ? 'medium' : 'low',
-        params: { names: secrets.slice(0, 8).join(', ') || '-', secrets: secrets.length },
-        location: { path: file.path },
-      });
-    }
-
-    if (exposed && extensionOf(file.path) === 'php' && /\bphpinfo\s*\(/.test(text)) {
-      set.add({
-        id: 'exposure.phpinfo',
-        app,
-        location: { path: file.path, line: lineOf(text, text.search(/\bphpinfo\s*\(/)) },
-      });
+      scanPart(part, file, set);
+      if (part.start === 0 && part.end === part.text.length) scanWholeFile(part.text, file, set);
     }
   }
   onProgress?.({ phase: 'scanning', done: files.length, total: files.length });
+}
+
+/** Patterns found in one part of a file; a match that starts in a neighbouring part is its own. */
+function scanPart(part: TextPart, file: ScannedFile, set: FindingSet): void {
+  const { text } = part;
+  const { path, name, app, exposed, lowered } = file;
+  const owned = (index: number): boolean => index >= part.start && index < part.end;
+  const lineIn = lineLocator(text);
+  const lineAt = (index: number): number => part.line - 1 + lineIn(index);
+
+  for (const key of findPrivateKeys(text)) {
+    if (!owned(key.index)) continue;
+    set.add({
+      id: 'secret.private-key',
+      app,
+      ...(lowered ? { severity: 'medium', certainty: 'heuristic' } : {}),
+      location: { path, line: lineAt(key.index), redacted: key.header },
+    });
+  }
+
+  for (const pattern of TOKEN_PATTERNS) {
+    for (const match of text.matchAll(pattern.pattern)) {
+      if (!owned(match.index) || isDocumentedExample(match[0])) continue;
+      const severity: Severity = lowered
+        ? 'low'
+        : exposed && pattern.severity !== 'low'
+          ? 'critical'
+          : pattern.severity;
+      set.add({
+        id: 'secret.token',
+        app,
+        severity,
+        certainty: lowered ? 'heuristic' : pattern.certainty,
+        params: { kind: pattern.label },
+        location: {
+          path,
+          line: lineAt(match.index),
+          redacted: mask(pattern.prefix, match[0].length),
+        },
+      });
+    }
+  }
+
+  for (const pattern of BROWSER_KEY_PATTERNS) {
+    for (const match of text.matchAll(pattern.pattern)) {
+      if (!owned(match.index)) continue;
+      if (isGeminiKeyAt(text, match.index)) {
+        set.add({
+          id: 'secret.token',
+          app,
+          severity: lowered ? 'low' : exposed ? 'critical' : 'high',
+          certainty: 'heuristic',
+          params: { kind: 'Gemini API key' },
+          location: {
+            path,
+            line: lineAt(match.index),
+            redacted: mask(pattern.prefix, match[0].length),
+          },
+        });
+        continue;
+      }
+      set.add({
+        id: 'secret.browser-key',
+        app,
+        ...(lowered ? { severity: 'low' } : {}),
+        params: { kind: pattern.label },
+        location: {
+          path,
+          line: lineAt(match.index),
+          redacted: mask(pattern.prefix, match[0].length),
+        },
+      });
+    }
+  }
+
+  for (const match of text.matchAll(CONNECTION_STRING)) {
+    if (!owned(match.index)) continue;
+    const password = match[3] ?? '';
+    if (isPlaceholder(password) || password.startsWith('$') || password.startsWith('%')) continue;
+    set.add({
+      id: 'secret.connection-string',
+      app,
+      ...(lowered ? { severity: 'low', certainty: 'heuristic' } : {}),
+      location: {
+        path,
+        line: lineAt(match.index),
+        redacted: `${match[1] ?? ''}://****:****@`,
+      },
+    });
+  }
+
+  if (name === '.npmrc') {
+    for (const match of text.matchAll(NPMRC_TOKEN)) {
+      if (!owned(match.index)) continue;
+      set.add({
+        id: 'secret.token',
+        app,
+        severity: 'high',
+        params: { kind: 'npm registry token' },
+        location: { path, line: lineAt(match.index), redacted: '_authToken=****' },
+      });
+    }
+  }
+
+  if (!file.minified && !ENV_FILE.test(name) && !/\.(md|txt|html?)$/i.test(name)) {
+    for (const match of text.matchAll(ASSIGNMENT)) {
+      if (!owned(match.index)) continue;
+      const value = match[2] ?? '';
+      if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value)) continue;
+      if (!looksLikeSecretValue(value) || isBrowserKey(value)) continue;
+      if (isFieldOrRoute(match[1] ?? '', value)) continue;
+      set.add({
+        id: 'secret.assignment',
+        app,
+        ...(lowered ? { severity: 'low' } : {}),
+        params: { name: (match[1] ?? '').toLowerCase() },
+        location: {
+          path,
+          line: lineAt(match.index),
+          redacted: `${match[1] ?? ''} = "****"`,
+        },
+      });
+    }
+  }
+}
+
+/** Checks that need the whole file; they run for files that fit in one part. */
+function scanWholeFile(text: string, file: ScannedFile, set: FindingSet): void {
+  const { path, name, app, exposed } = file;
+  if (ENV_FILE.test(name) && !ENV_TEMPLATE.test(name)) {
+    const secrets = secretLikeVariables(readDotenv(text));
+    set.add({
+      id: 'secret.env-file',
+      app,
+      severity: exposed ? 'critical' : secrets.length > 0 ? 'medium' : 'low',
+      params: { names: secrets.slice(0, 8).join(', ') || '-', secrets: secrets.length },
+      location: { path },
+    });
+  }
+
+  if (exposed && extensionOf(path) === 'php' && /\bphpinfo\s*\(/.test(text)) {
+    set.add({
+      id: 'exposure.phpinfo',
+      app,
+      location: { path, line: lineOf(text, text.search(/\bphpinfo\s*\(/)) },
+    });
+  }
 }
 
 function checkLayout(context: AnalysisContext, scope: Scope, set: FindingSet): void {

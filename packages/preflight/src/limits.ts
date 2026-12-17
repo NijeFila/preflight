@@ -9,7 +9,10 @@ export interface Limits {
   maxTotalBytes: number;
   /** Number of files taken into the analysis. Skipped dependency and cache folders do not count. */
   maxFiles: number;
-  /** Text files larger than this are listed but their contents are not inspected. */
+  /**
+   * Text files larger than this are listed but not inspected, except by the credential scan, which
+   * reads files of any size in parts unless their format holds no text, such as images.
+   */
   maxTextFileBytes: number;
   /** Deepest directory nesting that is followed. */
   maxDepth: number;
