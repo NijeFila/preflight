@@ -95,6 +95,47 @@ describe('GitHub Action', () => {
     expect((await action({ path: '../..' })).code).toBe(2);
   });
 
+  it('sets the verdict of the least compatible application', async () => {
+    await mkdir(join(REPO, 'test-results'), { recursive: true });
+    await writeFile(
+      join(REPO, 'test-results', 'api-only.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        id: 'api-only',
+        name: 'API only',
+        static: { supported: false },
+        runtimes: { node: { supported: true } },
+        processes: { persistent: true },
+      }),
+    );
+    const inputs = {
+      path: 'fixtures/monorepo',
+      profile: 'test-results/api-only.json',
+      'fail-on': 'none',
+      'fail-on-verdict': 'none',
+    };
+    const all = await action(inputs);
+    expect(all.outputs).toMatchObject({ verdict: 'incompatible', complete: 'true' });
+    expect((await action({ ...inputs, app: 'apps/api' })).outputs.verdict).toBe('compatible');
+  });
+
+  it('fails an incomplete analysis only when fail-on-incomplete is set', async () => {
+    const project = join(REPO, 'test-results', 'action-incomplete');
+    await mkdir(project, { recursive: true });
+    await writeFile(join(project, 'index.html'), '<title>Site</title>');
+    await writeFile(join(project, 'preflight.json'), JSON.stringify({ limits: { maxFiles: 1 } }));
+    const inputs = { path: 'test-results/action-incomplete', 'fail-on': 'none' };
+    const lenient = await action(inputs);
+    expect(lenient.code).toBe(0);
+    expect(lenient.outputs).toMatchObject({ passed: 'true', complete: 'false' });
+    const strict = await action({ ...inputs, 'fail-on-incomplete': 'true' });
+    expect(strict.code).toBe(1);
+    expect(strict.stdout).toMatch(
+      /^::error title=Preflight::Failing because of an incomplete analysis \(max-files\)/m,
+    );
+    expect((await action({ ...inputs, 'fail-on-incomplete': 'often' })).code).toBe(2);
+  });
+
   it('rejects invalid inputs', async () => {
     expect((await action({ path: 'fixtures/static-html', 'fail-on': 'loud' })).code).toBe(2);
     expect((await action({ path: 'fixtures/static-html', language: 'de' })).code).toBe(2);

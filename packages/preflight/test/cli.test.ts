@@ -2,7 +2,16 @@ import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyIgnores, EXIT, insideProject, run } from '../src/cli/run.js';
+import {
+  analysisGaps,
+  applyIgnores,
+  EXIT,
+  insideProject,
+  leastCompatible,
+  run,
+  thresholdReached,
+} from '../src/cli/run.js';
+import { explain } from '../src/i18n/messages.js';
 import type { Report } from '../src/report/types.js';
 import { analyzeFixture, FIXTURES } from './helpers/fixtures.js';
 
@@ -111,6 +120,50 @@ describe('command line', () => {
     ).toBe(EXIT.failed);
   });
 
+  it('fails an analysis that stopped at a limit only with --fail-on-incomplete', async () => {
+    const limited = ['check', 'static-broken', '--max-files', '1', '--fail-on', 'none'];
+    expect((await cli(limited)).code).toBe(EXIT.ok);
+    const strict = await cli([...limited, '--fail-on-incomplete']);
+    expect(strict.code).toBe(EXIT.failed);
+    expect(strict.stderr).toContain('an incomplete analysis (max-files)');
+    expect(
+      (await cli(['check', 'static-broken', '--fail-on', 'none', '--fail-on-incomplete'])).code,
+    ).toBe(EXIT.ok);
+  });
+
+  it('names every limitation that makes an analysis incomplete', async () => {
+    const report = await analyzeFixture('static-html');
+    expect(thresholdReached(report, 'none', 'none', true)).toBeNull();
+    report.limitations.push(
+      explain('limitation.unreadable', { count: 1 }),
+      explain('limitation.text-too-large', { count: 2, limit: 1024 }),
+    );
+    expect(thresholdReached(report, 'none', 'none', false)).toBeNull();
+    expect(thresholdReached(report, 'none', 'none', true)).toBe(
+      'an incomplete analysis (unreadable, text-too-large)',
+    );
+  });
+
+  it('counts archive entries that were left out as an incomplete analysis', async () => {
+    const report = await analyzeFixture('static-broken');
+    const [finding] = report.findings;
+    report.findings = [
+      { ...finding!, id: 'archive.unreadable-entry', severity: 'medium' },
+      { ...finding!, id: 'archive.compression-bomb', severity: 'high' },
+    ];
+    expect(analysisGaps(report)).toEqual(['unreadable-entry', 'compression-bomb']);
+    expect(thresholdReached(report, 'none', 'none', true)).toBe(
+      'an incomplete analysis (unreadable-entry, compression-bomb)',
+    );
+  });
+
+  it('names a finding over the threshold before an incomplete analysis', async () => {
+    const report = await analyzeFixture('static-broken');
+    report.limitations.push(explain('limitation.unreadable', { count: 1 }));
+    expect(thresholdReached(report, 'high', 'none', true)).toMatch(/^a finding with severity/);
+    expect(leastCompatible(report)).toBeNull();
+  });
+
   it('writes JSON, Markdown and HTML', async () => {
     const json = await cli(['check', 'laravel', '--format', 'json', '--fail-on', 'none']);
     expect(JSON.parse(json.stdout)).toMatchObject({
@@ -185,6 +238,26 @@ describe('command line', () => {
       JSON.stringify({ profile: '../../outside.json' }),
     );
     expect((await cli(['check', project])).code).toBe(EXIT.usage);
+  });
+
+  it('reads failOnIncomplete from preflight.json', async () => {
+    const project = join(temp, 'strict');
+    await cp(join(FIXTURES, 'static-html'), project, { recursive: true });
+    await writeFile(join(project, 'preflight.json'), JSON.stringify({ failOnIncomplete: true }));
+    expect((await cli(['check', project])).code).toBe(EXIT.ok);
+    const limited = await cli(['check', project, '--max-files', '1']);
+    expect(limited.code).toBe(EXIT.failed);
+    expect(limited.stderr).toContain('incomplete analysis');
+    expect(
+      (await cli(['check', project, '--max-files', '1', '--no-fail-on-incomplete'])).code,
+    ).toBe(EXIT.ok);
+    expect(
+      (await cli(['check', project, '--fail-on-incomplete', '--no-fail-on-incomplete'])).code,
+    ).toBe(EXIT.usage);
+    await writeFile(join(project, 'preflight.json'), JSON.stringify({ failOnIncomplete: 'yes' }));
+    const invalid = await cli(['check', project]);
+    expect(invalid.code).toBe(EXIT.usage);
+    expect(invalid.stderr).toContain('"failOnIncomplete" must be true or false');
   });
 
   it('writes a deployment package and its manifest', async () => {

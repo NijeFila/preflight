@@ -30,35 +30,37 @@ jobs:
 
 ## Inputs
 
-| Input             | Default        | Meaning                                                                                                                                                                                             |
-| ----------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`            | `.`            | Project folder or ZIP archive, relative to the workspace. Must stay inside it.                                                                                                                      |
-| `target`          |                | Built-in hosting category: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` or `vps`.                                                                                            |
-| `profile`         |                | Hosting profile JSON file, relative to the workspace. Use either `target` or `profile`.                                                                                                             |
-| `app`             |                | Only this application, as a folder relative to `path`.                                                                                                                                              |
-| `fail-on`         | `high`         | Fail when a finding has this severity or a higher one. `none` never fails on findings.                                                                                                              |
-| `fail-on-verdict` | `incompatible` | Fail when compatibility is this bad or worse. `none` never fails on compatibility.                                                                                                                  |
-| `language`        | `en`           | `en` or `sr`.                                                                                                                                                                                       |
-| `annotations`     | `true`         | Add findings as annotations: `critical` and `high` as errors, `medium` as warnings, `low` and `info` as notices. At most 10 of each, the limit GitHub shows for a step; the most severe come first. |
-| `summary`         | `true`         | Write the report as Markdown to the job summary.                                                                                                                                                    |
-| `report-path`     |                | Write the full JSON report to this file inside the workspace, for example to upload it as an artifact.                                                                                              |
-| `sarif-path`      |                | Write the findings as SARIF to this file inside the workspace, with paths relative to the repository, for [code scanning](#code-scanning).                                                          |
+| Input                | Default        | Meaning                                                                                                                                                                                             |
+| -------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`               | `.`            | Project folder or ZIP archive, relative to the workspace. Must stay inside it.                                                                                                                      |
+| `target`             |                | Built-in hosting category: `static`, `shared`, `php`, `node`, `python`, `container`, `managed` or `vps`.                                                                                            |
+| `profile`            |                | Hosting profile JSON file, relative to the workspace. Use either `target` or `profile`.                                                                                                             |
+| `app`                |                | Only this application, as a folder relative to `path`.                                                                                                                                              |
+| `fail-on`            | `high`         | Fail when a finding has this severity or a higher one. `none` never fails on findings.                                                                                                              |
+| `fail-on-verdict`    | `incompatible` | Fail when compatibility is this bad or worse. `none` never fails on compatibility.                                                                                                                  |
+| `fail-on-incomplete` | `false`        | Fail when part of the project could not be analyzed: a file, size or depth limit was reached, a folder, file or archive entry could not be read, or a text file was too large to inspect fully.     |
+| `language`           | `en`           | `en` or `sr`.                                                                                                                                                                                       |
+| `annotations`        | `true`         | Add findings as annotations: `critical` and `high` as errors, `medium` as warnings, `low` and `info` as notices. At most 10 of each, the limit GitHub shows for a step; the most severe come first. |
+| `summary`            | `true`         | Write the report as Markdown to the job summary.                                                                                                                                                    |
+| `report-path`        |                | Write the full JSON report to this file inside the workspace, for example to upload it as an artifact.                                                                                              |
+| `sarif-path`         |                | Write the findings as SARIF to this file inside the workspace, with paths relative to the repository, for [code scanning](#code-scanning).                                                          |
 
-A `preflight.json` in the project folder is read as with the command line ([cli.md](cli.md#configuration-file)); inputs take precedence. The defaults of `fail-on`, `fail-on-verdict` and `language` apply only when neither the workflow nor `preflight.json` sets them.
+A `preflight.json` in the project folder is read as with the command line ([cli.md](cli.md#configuration-file)); inputs take precedence. The defaults of `fail-on`, `fail-on-verdict`, `fail-on-incomplete` and `language` apply only when neither the workflow nor `preflight.json` sets them.
 
 When `path` is a ZIP archive, annotations are not attached to files, which are not in the repository; the path inside the archive is shown in the title.
 
 ## Outputs
 
-| Output                 | Value                                                                               |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `passed`               | `true` or `false`.                                                                  |
-| `highest-severity`     | `critical`, `high`, `medium`, `low`, `info` or `none`.                              |
-| `findings`             | Number of findings.                                                                 |
-| `verdict`              | Compatibility verdict for the first application, when `target` or `profile` is set. |
-| `recommended-category` | Simplest built-in category that fits the first deployable application.              |
-| `report-path`          | Absolute path of the JSON report, when `report-path` is set.                        |
-| `sarif-path`           | Absolute path of the SARIF file, when `sarif-path` is set.                          |
+| Output                 | Value                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `passed`               | `true` or `false`.                                                                                                                        |
+| `complete`             | `true` when the whole project was analyzed, `false` when something was left out (see `fail-on-incomplete`).                               |
+| `highest-severity`     | `critical`, `high`, `medium`, `low`, `info` or `none`.                                                                                    |
+| `findings`             | Number of findings.                                                                                                                       |
+| `verdict`              | Compatibility verdict of the application that fits least, when `target` or `profile` is set. With `app`, the verdict of that application. |
+| `recommended-category` | Simplest built-in category that fits the first deployable application.                                                                    |
+| `report-path`          | Absolute path of the JSON report, when `report-path` is set.                                                                              |
+| `sarif-path`           | Absolute path of the SARIF file, when `sarif-path` is set.                                                                                |
 
 ## Code scanning
 

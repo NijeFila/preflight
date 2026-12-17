@@ -429,6 +429,8 @@ var core = {
   "compat.static.unknown": "The profile does not say whether static files are served.",
   "compat.build.local": "This hosting does not build projects: run {command} on your computer or in CI and upload the result.",
   "compat.build.on-server": "The build ({command}) can run during deployment.",
+  "compat.build.local-version": "The build needs {runtime, ref, runtime} {range}, but the build servers offer {available}.",
+  "compat.change.build-locally": "Run {command} on your computer or in CI with a matching version and upload the result.",
   "compat.build.unknown": "The profile does not say whether builds run during deployment; you can always run {command} on your computer or in CI and upload the result.",
   "compat.runtime.any-version": "{runtime, ref, runtime} is available; the project declares no version constraint.",
   "compat.runtime.verify-version": "{runtime, ref, runtime} is available, but the profile lists no versions. Confirm that a version matching {range} is offered.",
@@ -490,7 +492,7 @@ var core = {
   "compat.extensions.met": "{count, plural, one {The required PHP extension is} other {All # required PHP extensions are}} available.",
   "compat.extensions.unmet": "Missing PHP extensions: {names}.",
   "compat.extensions.verify": "Confirm that these PHP extensions are enabled: {names}.",
-  "compat.verdict.compatible": "Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.",
+  "compat.verdict.compatible": "Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.{verify, plural, =0 {} one { Confirm one point with the provider.} other { Confirm # points with the provider.}}",
   "compat.verdict.compatible-with-changes": "Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}} after {changes, plural, one {one change} other {# changes}}.",
   "compat.verdict.incompatible": "Not compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}: {unmet, plural, one {one requirement is} other {# requirements are}} not met.",
   "compat.verdict.insufficient-information": "There is not enough information to decide whether the project fits {builtin, select, yes {{profile, ref, category}} other {{profile}}}.",
@@ -504,7 +506,7 @@ var core = {
   "limitation.max-files": "The file limit was reached; at least {files, plural, one {one more file was} other {# more files were}} not analyzed.",
   "limitation.max-total-bytes": "{files, plural, one {One file} other {# files}} ({bytes, size}) were left out because the total size limit was reached.",
   "limitation.max-depth": "{files, plural, one {One folder was} other {# folders were}} nested too deeply and not analyzed.",
-  "limitation.text-too-large": "{count, plural, one {One text file is} other {# text files are}} larger than {limit, size} and {count, plural, one {was} other {were}} not inspected.",
+  "limitation.text-too-large": "{count, plural, one {One text file is} other {# text files are}} larger than {limit, size} and {count, plural, one {was} other {were}} not fully inspected.",
   "limitation.unreadable": "{count, plural, one {One file} other {# files}} could not be read.",
   "limitation.unsafe-entries": "{count, plural, one {One archive entry} other {# archive entries}} expanded beyond the declared size and {count, plural, one {was} other {were}} skipped.",
   "limitation.unreadable-directory": "{files, plural, one {One folder} other {# folders}} could not be opened and {files, plural, one {was} other {were}} left out.",
@@ -522,7 +524,6 @@ var core = {
   "package.warning.localhost": "The output contains addresses pointing to localhost; requests to them will fail for visitors.",
   "package.warning.dotfiles": "These hidden files are included because they may be needed: {files}. Remove them if they are not.",
   "package.warning.secret-exclusions": "{count, plural, one {One file was} other {# files were}} left out because a credential was found: {files}. The site may not work without {count, plural, one {it} other {them}}. Remove the credential and build again; if a match is a false alarm and marked optional, put the file back.",
-  "package.warning.unscanned": "Too large to check for credentials, so check these by hand: {files}.",
   "package.note.static-only": "This package contains static files only and was not built by Preflight.",
   "package.note.server-validation": "The hosting platform that receives this package should validate it again on its side.",
   "exclusion.version-control": "version control data",
@@ -1221,6 +1222,8 @@ var core2 = {
   "compat.static.unknown": "Profil ne navodi da li se stati\u010Dki fajlovi slu\u017Ee.",
   "compat.build.local": "Ovaj hosting ne pokre\u0107e build: pokrenite {command} na svom ra\u010Dunaru ili u CI-ju i otpremite rezultat.",
   "compat.build.on-server": "Build ({command}) mo\u017Ee da se pokrene tokom postavljanja.",
+  "compat.build.local-version": "Build zahteva {runtime, ref, runtime} {range}, a serveri za build nude {available}.",
+  "compat.change.build-locally": "Pokrenite {command} na svom ra\u010Dunaru ili u CI-ju sa odgovaraju\u0107om verzijom i otpremite rezultat.",
   "compat.build.unknown": "Profil ne navodi da li se build pokre\u0107e tokom postavljanja; {command} uvek mo\u017Eete da pokrenete na svom ra\u010Dunaru ili u CI-ju i otpremite rezultat.",
   "compat.runtime.any-version": "{runtime, ref, runtime} je dostupan; projekat ne navodi ograni\u010Denje verzije.",
   "compat.runtime.verify-version": "{runtime, ref, runtime} je dostupan, ali profil ne navodi verzije. Proverite da li je ponu\u0111ena verzija koja odgovara {range}.",
@@ -1282,7 +1285,7 @@ var core2 = {
   "compat.extensions.met": "{count, plural, =1 {Potrebna PHP ekstenzija je dostupna} other {Sve potrebne PHP ekstenzije (#) su dostupne}}.",
   "compat.extensions.unmet": "Nedostaju PHP ekstenzije: {names}.",
   "compat.extensions.verify": "Proverite da li su uklju\u010Dene ove PHP ekstenzije: {names}.",
-  "compat.verdict.compatible": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.",
+  "compat.verdict.compatible": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.{verify, plural, =0 {} one { Kod provajdera proverite # stavku.} few { Kod provajdera proverite # stavke.} other { Kod provajdera proverite # stavki.}}",
   "compat.verdict.compatible-with-changes": "Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, uz {changes, plural, one {# izmenu} few {# izmene} other {# izmena}}.",
   "compat.verdict.incompatible": "Nije kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}. {unmet, plural, one {# zahtev nije ispunjen} few {# zahteva nisu ispunjena} other {# zahteva nije ispunjeno}}.",
   "compat.verdict.insufficient-information": "Nema dovoljno podataka da se proceni da li projektu odgovara {builtin, select, yes {{profile, ref, category}} other {{profile}}}.",
@@ -1296,7 +1299,7 @@ var core2 = {
   "limitation.max-files": "Dostignuto je ograni\u010Denje broja fajlova; jo\u0161 najmanje {files, plural, one {# fajl nije analiziran} few {# fajla nisu analizirana} other {# fajlova nije analizirano}}.",
   "limitation.max-total-bytes": "{files, plural, one {# fajl ({bytes, size}) je izostavljen} few {# fajla ({bytes, size}) su izostavljena} other {# fajlova ({bytes, size}) je izostavljeno}} jer je dostignuto ograni\u010Denje ukupne veli\u010Dine.",
   "limitation.max-depth": "{files, plural, one {# folder je} few {# foldera su} other {# foldera je}} previ\u0161e duboko ugne\u017E\u0111eno i nije analizirano.",
-  "limitation.text-too-large": "{count, plural, one {# tekstualni fajl je ve\u0107i} few {# tekstualna fajla su ve\u0107a} other {# tekstualnih fajlova je ve\u0107e}} od {limit, size} i nije pregledan sadr\u017Eaj.",
+  "limitation.text-too-large": "{count, plural, one {# tekstualni fajl je ve\u0107i od {limit, size} i nije u potpunosti pregledan} few {# tekstualna fajla su ve\u0107a od {limit, size} i nisu u potpunosti pregledana} other {# tekstualnih fajlova je ve\u0107e od {limit, size} i nije u potpunosti pregledano}}.",
   "limitation.unreadable": "{count, plural, one {# fajl nije mogu\u0107e pro\u010Ditati} few {# fajla nije mogu\u0107e pro\u010Ditati} other {# fajlova nije mogu\u0107e pro\u010Ditati}}.",
   "limitation.unsafe-entries": "{count, plural, one {# stavka arhive se raspakovala} few {# stavke arhive su se raspakovale} other {# stavki arhive se raspakovalo}} preko navedene veli\u010Dine i presko\u010Deno je.",
   "limitation.unreadable-directory": "{files, plural, one {# folder nije mogao da se otvori i izostavljen je} few {# foldera nisu mogla da se otvore i izostavljena su} other {# foldera nije moglo da se otvori i izostavljeno je}}.",
@@ -1314,7 +1317,6 @@ var core2 = {
   "package.warning.localhost": "Izlaz sadr\u017Ei adrese koje pokazuju na localhost; zahtevi ka njima posetiocima ne\u0107e uspeti.",
   "package.warning.dotfiles": "Ovi skriveni fajlovi su uklju\u010Deni jer mogu biti potrebni: {files}. Uklonite ih ako nisu.",
   "package.warning.secret-exclusions": "{count, plural, one {# fajl je izostavljen} few {# fajla su izostavljena} other {# fajlova je izostavljeno}} jer je prona\u0111en pristupni podatak: {files}. Sajt mo\u017Eda ne\u0107e raditi bez {count, plural, =1 {njega} other {njih}}. Uklonite pristupni podatak i ponovo pokrenite build; ako je poklapanje la\u017Ena uzbuna i ozna\u010Deno je kao opciono, vratite fajl.",
-  "package.warning.unscanned": "Ovi fajlovi su preveliki da bi se proverili na pristupne podatke, pa ih proverite ru\u010Dno: {files}.",
   "package.note.static-only": "Ovaj paket sadr\u017Ei samo stati\u010Dke fajlove i Preflight ga nije napravio build-om.",
   "package.note.server-validation": "Hosting platforma koja prima ovaj paket treba ponovo da ga proveri na svojoj strani.",
   "exclusion.version-control": "podaci sistema za kontrolu verzija",
@@ -1950,10 +1952,15 @@ function checkRequirement(requirement, app, profile) {
     }
     case "build-step": {
       const onServer = profile.deployment?.buildOnServer;
-      const support = requirement.runtime ? runtimeSupport(profile, requirement.runtime) : void 0;
+      const { runtime: runtime2, range } = requirement;
+      const support = runtime2 ? runtimeSupport(profile, runtime2) : void 0;
       const command = app.build.command ?? "-";
-      if (onServer === true && support?.supported)
+      if (onServer === true && runtime2 && support?.supported) {
+        const offered = support.versions;
+        if (range && offered && matchingVersions(range, offered, flavorFor(runtime2))?.length === 0)
+          return check(id, "change-required", "compat.build.local-version", { runtime: runtime2, range, available: offered.join(", ") }, [explain("compat.change.build-locally", { command })]);
         return check(id, "met", "compat.build.on-server", { command });
+      }
       if (onServer === void 0)
         return check(id, "met", "compat.build.unknown", { command });
       return check(id, "met", "compat.build.local", { command });
@@ -1985,6 +1992,8 @@ function checkRequirement(requirement, app, profile) {
     }
     case "database": {
       const engine = requirement.engine ?? "";
+      if (engine === "sqlite")
+        return check(id, "met", "compat.database.sqlite");
       if (!profile.databases)
         return check(id, "unknown", "compat.database.unknown", { engine });
       const engines = profile.databases.engines.map((e) => e.engine);
@@ -1993,8 +2002,6 @@ function checkRequirement(requirement, app, profile) {
         return check(id, "met", "compat.database.met", { engine });
       if (equivalent && engines.includes(equivalent))
         return check(id, "met", "compat.database.compatible", { engine, equivalent });
-      if (engine === "sqlite" && profile.storage?.writable !== false)
-        return check(id, "met", "compat.database.sqlite");
       if (engines.length === 0 && profile.databases.external)
         return check(id, "verify", "compat.database.separate", { engine });
       if (profile.databases.external) {
@@ -2382,6 +2389,14 @@ function parseProfile(value) {
 // ../packages/preflight/dist/context.js
 var decoder = new TextDecoder("utf-8");
 var BINARY_SNIFF_BYTES = 8e3;
+var PART_MARGIN = 4096;
+var MIN_PART_BYTES = 64 * 1024;
+function newlines(text2) {
+  let count = 0;
+  for (let i2 = text2.indexOf("\n"); i2 !== -1; i2 = text2.indexOf("\n", i2 + 1))
+    count++;
+  return count;
+}
 var AnalysisContext = class {
   source;
   inventory;
@@ -2415,6 +2430,47 @@ var AnalysisContext = class {
       return void 0;
     }
   }
+  /**
+   * The text of a file of any size, in parts the size of the text limit (at least 64 KiB), for
+   * checks that look for short patterns. Text read this way is not kept, so a pass over every file
+   * holds one at a time.
+   */
+  async *textParts(path) {
+    const record = this.inventory.files.get(path);
+    if (!record)
+      return;
+    if (record.size <= this.limits.maxTextFileBytes) {
+      const text2 = await (this.textCache.get(path) ?? this.load(path));
+      if (text2 !== null)
+        yield { text: text2, start: 0, end: text2.length, line: 1 };
+      return;
+    }
+    throwIfAborted(this.signal);
+    const bytes = await this.readBytes(path);
+    const encoding = bytes && this.encodingOf(path, bytes);
+    if (!bytes || !encoding)
+      return;
+    const first = new TextDecoder(encoding);
+    const rest = new TextDecoder(encoding, { ignoreBOM: true });
+    const decode = (from, to) => (from === 0 ? first : rest).decode(bytes.subarray(from, to));
+    const limit = Math.max(MIN_PART_BYTES, this.limits.maxTextFileBytes);
+    const size = limit - limit % 2;
+    let line = 1;
+    for (let start = 0; start < bytes.length; start += size) {
+      throwIfAborted(this.signal);
+      const end = Math.min(bytes.length, start + size);
+      const before = decode(Math.max(0, start - PART_MARGIN), start);
+      const own = decode(start, end);
+      const after = decode(end, Math.min(bytes.length, end + PART_MARGIN));
+      yield {
+        text: before + own + after,
+        start: before.length,
+        end: before.length + own.length,
+        line: line - newlines(before)
+      };
+      line += newlines(own);
+    }
+  }
   async load(path) {
     throwIfAborted(this.signal);
     const record = this.inventory.files.get(path);
@@ -2424,9 +2480,18 @@ var AnalysisContext = class {
       this.unreadable.set(path, "too-large");
       return null;
     }
-    let bytes;
+    const bytes = await this.readBytes(path);
+    const encoding = bytes && this.encodingOf(path, bytes);
+    if (!bytes || !encoding)
+      return null;
+    if (encoding !== "utf-8")
+      return new TextDecoder(encoding).decode(bytes);
+    const text2 = decoder.decode(bytes);
+    return text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2;
+  }
+  async readBytes(path) {
     try {
-      bytes = await this.source.read(path);
+      return await this.source.read(path);
     } catch (error) {
       if (this.signal?.aborted)
         throw error;
@@ -2434,16 +2499,18 @@ var AnalysisContext = class {
       this.unreadable.set(path, unsafe2 ? "unsafe" : "unreadable");
       return null;
     }
+  }
+  /** How a file's text is encoded, or null for binary content. */
+  encodingOf(path, bytes) {
     if (bytes[0] === 255 && bytes[1] === 254)
-      return new TextDecoder("utf-16le").decode(bytes);
+      return "utf-16le";
     if (bytes[0] === 254 && bytes[1] === 255)
-      return new TextDecoder("utf-16be").decode(bytes);
+      return "utf-16be";
     if (bytes.subarray(0, BINARY_SNIFF_BYTES).includes(0)) {
       this.unreadable.set(path, "binary");
       return null;
     }
-    const text2 = decoder.decode(bytes);
-    return text2.charCodeAt(0) === 65279 ? text2.slice(1) : text2;
+    return "utf-8";
   }
 };
 
@@ -3329,6 +3396,7 @@ function isLeakyPublicVariable(name) {
   return SECRET_NAME.test(name) && !PUBLIC_BY_DESIGN.test(name);
 }
 var SECRET_SCAN_EXCLUDED = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|composer\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Cargo\.lock|go\.sum|Gemfile\.lock)$/;
+var BINARY_FILE = /\.(?:png|jpe?g|gif|webp|avif|ico|bmp|tiff?|heic|psd|woff2?|ttf|otf|eot|mp[34]|m4[av]|webm|og[gav]|wav|flac|aac|mov|avi|mkv|zip|gz|tgz|br|bz2|xz|zst|7z|rar|tar|jar|pdf|wasm|exe|dll|so|dylib|node|sqlite3?|db|glb|bin)$/i;
 
 // ../packages/preflight/dist/findings/collect.js
 var MAX_LOCATIONS = 20;
@@ -3443,159 +3511,187 @@ function isPublic(scope, path) {
 async function collectFindings(context, apps, onProgress) {
   const set = new FindingSet();
   const scope = buildScope(context, apps);
-  await scanFiles(context, scope, set, onProgress);
-  checkLayout(context, scope, set);
   await checkConfiguration(context, scope, set);
   await checkStaticOutputs(context, scope, set);
   await checkServers(context, scope, set);
+  await scanFiles(context, scope, set, onProgress);
+  checkLayout(context, scope, set);
   return set.list();
 }
 async function scanFiles(context, scope, set, onProgress) {
-  const files = [...context.inventory.files.values()].filter((file2) => !SECRET_SCAN_EXCLUDED.test(file2.path));
+  const files = [...context.inventory.files.values()].filter((file2) => !SECRET_SCAN_EXCLUDED.test(file2.path) && (file2.size <= context.limits.maxTextFileBytes || !BINARY_FILE.test(file2.path)));
   let done = 0;
-  for (const file2 of files) {
+  for (const record of files) {
     throwIfAborted(context.signal);
     if (done % 100 === 0)
       onProgress?.({ phase: "scanning", done, total: files.length });
     done++;
-    const text2 = await context.readText(file2.path);
-    if (text2 === null)
-      continue;
-    const app = appOf(scope.apps, file2.path);
-    const exposed = isPublic(scope, file2.path);
-    const lowered = TEST_PATH.test(file2.path) && !exposed;
-    const name = baseName(file2.path);
-    const lineAt2 = lineLocator(text2);
-    for (const key2 of findPrivateKeys(text2)) {
-      set.add({
-        id: "secret.private-key",
-        app,
-        ...lowered ? { severity: "medium", certainty: "heuristic" } : {},
-        location: { path: file2.path, line: lineAt2(key2.index), redacted: key2.header }
-      });
-    }
-    for (const pattern of TOKEN_PATTERNS) {
-      for (const match of text2.matchAll(pattern.pattern)) {
-        if (isDocumentedExample(match[0]))
-          continue;
-        const severity = lowered ? "low" : exposed && pattern.severity !== "low" ? "critical" : pattern.severity;
-        set.add({
-          id: "secret.token",
-          app,
-          severity,
-          certainty: lowered ? "heuristic" : pattern.certainty,
-          params: { kind: pattern.label },
-          location: {
-            path: file2.path,
-            line: lineAt2(match.index),
-            redacted: mask(pattern.prefix, match[0].length)
-          }
-        });
+    let file2 = null;
+    for await (const part of context.textParts(record.path)) {
+      if (!file2) {
+        const name = baseName(record.path);
+        const exposed = isPublic(scope, record.path);
+        file2 = {
+          path: record.path,
+          name,
+          app: appOf(scope.apps, record.path),
+          exposed,
+          // Test and example code often holds sample credentials; in a public folder it is
+          // still served.
+          lowered: TEST_PATH.test(record.path) && !exposed,
+          // Hashed bundle names such as `index-Dx8f2kL1.js` contain digits;
+          // `db-connection.js` does not.
+          minified: /\.min\.|[.-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) || part.text.length > 5e3 && !part.text.slice(0, 5e3).includes("\n")
+        };
       }
-    }
-    for (const pattern of BROWSER_KEY_PATTERNS) {
-      for (const match of text2.matchAll(pattern.pattern)) {
-        if (isGeminiKeyAt(text2, match.index)) {
-          set.add({
-            id: "secret.token",
-            app,
-            severity: lowered ? "low" : exposed ? "critical" : "high",
-            certainty: "heuristic",
-            params: { kind: "Gemini API key" },
-            location: {
-              path: file2.path,
-              line: lineAt2(match.index),
-              redacted: mask(pattern.prefix, match[0].length)
-            }
-          });
-          continue;
-        }
-        set.add({
-          id: "secret.browser-key",
-          app,
-          ...lowered ? { severity: "low" } : {},
-          params: { kind: pattern.label },
-          location: {
-            path: file2.path,
-            line: lineAt2(match.index),
-            redacted: mask(pattern.prefix, match[0].length)
-          }
-        });
-      }
-    }
-    for (const match of text2.matchAll(CONNECTION_STRING)) {
-      const password = match[3] ?? "";
-      if (isPlaceholder(password) || password.startsWith("$") || password.startsWith("%"))
-        continue;
-      set.add({
-        id: "secret.connection-string",
-        app,
-        ...lowered ? { severity: "low", certainty: "heuristic" } : {},
-        location: {
-          path: file2.path,
-          line: lineAt2(match.index),
-          redacted: `${match[1] ?? ""}://****:****@`
-        }
-      });
-    }
-    if (name === ".npmrc") {
-      for (const match of text2.matchAll(NPMRC_TOKEN)) {
-        set.add({
-          id: "secret.token",
-          app,
-          severity: "high",
-          params: { kind: "npm registry token" },
-          location: {
-            path: file2.path,
-            line: lineAt2(match.index),
-            redacted: "_authToken=****"
-          }
-        });
-      }
-    }
-    const minified = /\.min\.|[.-](?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{8,}\.(m?js|css)$/.test(name) || text2.length > 5e3 && !text2.slice(0, 5e3).includes("\n");
-    const isEnvFile = ENV_FILE.test(name);
-    if (!minified && !isEnvFile && !/\.(md|txt|html?)$/i.test(name)) {
-      for (const match of text2.matchAll(ASSIGNMENT)) {
-        const value = match[2] ?? "";
-        if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value))
-          continue;
-        if (!looksLikeSecretValue(value) || isBrowserKey(value))
-          continue;
-        if (isFieldOrRoute(match[1] ?? "", value))
-          continue;
-        set.add({
-          id: "secret.assignment",
-          app,
-          ...lowered ? { severity: "low" } : {},
-          params: { name: (match[1] ?? "").toLowerCase() },
-          location: {
-            path: file2.path,
-            line: lineAt2(match.index),
-            redacted: `${match[1] ?? ""} = "****"`
-          }
-        });
-      }
-    }
-    if (isEnvFile && !ENV_TEMPLATE.test(name)) {
-      const secrets = secretLikeVariables(readDotenv(text2));
-      set.add({
-        id: "secret.env-file",
-        app,
-        severity: exposed ? "critical" : secrets.length > 0 ? "medium" : "low",
-        params: { names: secrets.slice(0, 8).join(", ") || "-", secrets: secrets.length },
-        location: { path: file2.path }
-      });
-    }
-    if (exposed && extensionOf(file2.path) === "php" && /\bphpinfo\s*\(/.test(text2)) {
-      set.add({
-        id: "exposure.phpinfo",
-        app,
-        location: { path: file2.path, line: lineOf(text2, text2.search(/\bphpinfo\s*\(/)) }
-      });
+      scanPart(part, file2, set);
+      if (part.start === 0 && part.end === part.text.length)
+        scanWholeFile(part.text, file2, set);
     }
   }
   onProgress?.({ phase: "scanning", done: files.length, total: files.length });
+}
+function scanPart(part, file2, set) {
+  const { text: text2 } = part;
+  const { path, name, app, exposed, lowered } = file2;
+  const owned = (index) => index >= part.start && index < part.end;
+  const lineIn = lineLocator(text2);
+  const lineAt2 = (index) => part.line - 1 + lineIn(index);
+  for (const key2 of findPrivateKeys(text2)) {
+    if (!owned(key2.index))
+      continue;
+    set.add({
+      id: "secret.private-key",
+      app,
+      ...lowered ? { severity: "medium", certainty: "heuristic" } : {},
+      location: { path, line: lineAt2(key2.index), redacted: key2.header }
+    });
+  }
+  for (const pattern of TOKEN_PATTERNS) {
+    for (const match of text2.matchAll(pattern.pattern)) {
+      if (!owned(match.index) || isDocumentedExample(match[0]))
+        continue;
+      const severity = lowered ? "low" : exposed && pattern.severity !== "low" ? "critical" : pattern.severity;
+      set.add({
+        id: "secret.token",
+        app,
+        severity,
+        certainty: lowered ? "heuristic" : pattern.certainty,
+        params: { kind: pattern.label },
+        location: {
+          path,
+          line: lineAt2(match.index),
+          redacted: mask(pattern.prefix, match[0].length)
+        }
+      });
+    }
+  }
+  for (const pattern of BROWSER_KEY_PATTERNS) {
+    for (const match of text2.matchAll(pattern.pattern)) {
+      if (!owned(match.index))
+        continue;
+      if (isGeminiKeyAt(text2, match.index)) {
+        set.add({
+          id: "secret.token",
+          app,
+          severity: lowered ? "low" : exposed ? "critical" : "high",
+          certainty: "heuristic",
+          params: { kind: "Gemini API key" },
+          location: {
+            path,
+            line: lineAt2(match.index),
+            redacted: mask(pattern.prefix, match[0].length)
+          }
+        });
+        continue;
+      }
+      set.add({
+        id: "secret.browser-key",
+        app,
+        ...lowered ? { severity: "low" } : {},
+        params: { kind: pattern.label },
+        location: {
+          path,
+          line: lineAt2(match.index),
+          redacted: mask(pattern.prefix, match[0].length)
+        }
+      });
+    }
+  }
+  for (const match of text2.matchAll(CONNECTION_STRING)) {
+    if (!owned(match.index))
+      continue;
+    const password = match[3] ?? "";
+    if (isPlaceholder(password) || password.startsWith("$") || password.startsWith("%"))
+      continue;
+    set.add({
+      id: "secret.connection-string",
+      app,
+      ...lowered ? { severity: "low", certainty: "heuristic" } : {},
+      location: {
+        path,
+        line: lineAt2(match.index),
+        redacted: `${match[1] ?? ""}://****:****@`
+      }
+    });
+  }
+  if (name === ".npmrc") {
+    for (const match of text2.matchAll(NPMRC_TOKEN)) {
+      if (!owned(match.index))
+        continue;
+      set.add({
+        id: "secret.token",
+        app,
+        severity: "high",
+        params: { kind: "npm registry token" },
+        location: { path, line: lineAt2(match.index), redacted: "_authToken=****" }
+      });
+    }
+  }
+  if (!file2.minified && !ENV_FILE.test(name) && !/\.(md|txt|html?)$/i.test(name)) {
+    for (const match of text2.matchAll(ASSIGNMENT)) {
+      if (!owned(match.index))
+        continue;
+      const value = match[2] ?? "";
+      if (isPlaceholder(value) || /^[A-Z_]+$/.test(value) || /\s|\(|\)/.test(value))
+        continue;
+      if (!looksLikeSecretValue(value) || isBrowserKey(value))
+        continue;
+      if (isFieldOrRoute(match[1] ?? "", value))
+        continue;
+      set.add({
+        id: "secret.assignment",
+        app,
+        ...lowered ? { severity: "low" } : {},
+        params: { name: (match[1] ?? "").toLowerCase() },
+        location: {
+          path,
+          line: lineAt2(match.index),
+          redacted: `${match[1] ?? ""} = "****"`
+        }
+      });
+    }
+  }
+}
+function scanWholeFile(text2, file2, set) {
+  const { path, name, app, exposed } = file2;
+  if (ENV_FILE.test(name) && !ENV_TEMPLATE.test(name)) {
+    const secrets = secretLikeVariables(readDotenv(text2));
+    set.add({
+      id: "secret.env-file",
+      app,
+      severity: exposed ? "critical" : secrets.length > 0 ? "medium" : "low",
+      params: { names: secrets.slice(0, 8).join(", ") || "-", secrets: secrets.length },
+      location: { path }
+    });
+  }
+  if (exposed && extensionOf(path) === "php" && /\bphpinfo\s*\(/.test(text2)) {
+    set.add({
+      id: "exposure.phpinfo",
+      app,
+      location: { path, line: lineOf(text2, text2.search(/\bphpinfo\s*\(/)) }
+    });
+  }
 }
 function checkLayout(context, scope, set) {
   const { inventory } = context;
@@ -9073,6 +9169,8 @@ check:
   --fail-on-verdict <v>   Exit 1 when a compatibility result is this bad or worse:
                           incompatible (default), insufficient-information,
                           compatible-with-changes or none
+  --fail-on-incomplete    Exit 1 when part of the project could not be analyzed
+                          (--no-fail-on-incomplete overrides preflight.json)
   --verbose               Show every check and more finding locations
 
 package:
@@ -9115,6 +9213,9 @@ async function loadConfig(explicit, projectPath) {
     if (config[key2] !== void 0 && typeof config[key2] !== "string") {
       throw new PreflightError("options-invalid", `Configuration "${key2}" must be a string.`);
     }
+  }
+  if (config.failOnIncomplete !== void 0 && typeof config.failOnIncomplete !== "boolean") {
+    throw new PreflightError("options-invalid", 'Configuration "failOnIncomplete" must be true or false.');
   }
   const ignore = config.ignore;
   const validRule = (rule) => typeof rule === "object" && rule !== null && !Array.isArray(rule) && typeof rule.id === "string" && (rule.path === void 0 || typeof rule.path === "string");
@@ -9208,7 +9309,29 @@ function parseThresholds(failOn, failOnVerdict) {
   }
   return { failOn, failOnVerdict };
 }
-function thresholdReached(report, failOn, failOnVerdict) {
+var INHERENT_LIMITATIONS = /* @__PURE__ */ new Set(["limitation.static-analysis", "limitation.no-guarantee"]);
+var LEFT_OUT_ENTRIES = ["archive.unreadable-entry", "archive.compression-bomb"];
+var VERDICT_ORDER = [
+  "compatible",
+  "compatible-with-changes",
+  "insufficient-information",
+  "incompatible"
+];
+function analysisGaps(report) {
+  const gaps = report.limitations.filter((limitation) => !INHERENT_LIMITATIONS.has(limitation.code)).map((limitation) => limitation.code.replace(/^limitation\./, ""));
+  for (const id of LEFT_OUT_ENTRIES)
+    if (report.findings.some((f) => f.id === id))
+      gaps.push(id.replace(/^archive\./, ""));
+  return gaps;
+}
+function leastCompatible(report) {
+  let worst = null;
+  for (const { verdict } of report.compatibility)
+    if (worst === null || VERDICT_ORDER.indexOf(verdict) > VERDICT_ORDER.indexOf(worst))
+      worst = verdict;
+  return worst;
+}
+function thresholdReached(report, failOn, failOnVerdict, failOnIncomplete = false) {
   if (failOn !== "none") {
     const limit = SEVERITIES.indexOf(failOn);
     const hit = report.findings.find((f) => SEVERITIES.indexOf(f.severity) <= limit);
@@ -9216,17 +9339,14 @@ function thresholdReached(report, failOn, failOnVerdict) {
       return `a finding with severity "${hit.severity}" or higher (${hit.id})`;
   }
   if (failOnVerdict !== "none") {
-    const order = [
-      "compatible",
-      "compatible-with-changes",
-      "insufficient-information",
-      "incompatible"
-    ];
-    const limit = order.indexOf(failOnVerdict);
-    const hit = report.compatibility.find((c) => order.indexOf(c.verdict) >= limit);
+    const limit = VERDICT_ORDER.indexOf(failOnVerdict);
+    const hit = report.compatibility.find((c) => VERDICT_ORDER.indexOf(c.verdict) >= limit);
     if (hit)
       return `compatibility "${hit.verdict}" for ${hit.app || "."} with ${hit.profile.id}`;
   }
+  const gaps = failOnIncomplete ? analysisGaps(report) : [];
+  if (gaps.length > 0)
+    return `an incomplete analysis (${gaps.join(", ")})`;
   return null;
 }
 
@@ -9327,6 +9447,11 @@ async function runAction(environment) {
       input(env, "fail-on", config.failOn ?? "high"),
       input(env, "fail-on-verdict", config.failOnVerdict ?? "incompatible")
     );
+    const failOnIncomplete = booleanInput(
+      env,
+      "fail-on-incomplete",
+      config.failOnIncomplete ?? false
+    );
     const source = await openPath(projectPath, config.limits ? { limits: config.limits } : {});
     let report;
     try {
@@ -9351,7 +9476,7 @@ async function runAction(environment) {
         );
       report.compatibility = report.compatibility.filter((c) => c.app === app);
     }
-    const reason = thresholdReached(report, failOn, failOnVerdict);
+    const reason = thresholdReached(report, failOn, failOnVerdict, failOnIncomplete);
     const failure = reason ? `Failing because of ${reason}.` : null;
     const annotate = booleanInput(env, "annotations", true);
     const summarize = booleanInput(env, "summary", true);
@@ -9384,13 +9509,14 @@ async function runAction(environment) {
       await mkdir(dirname2(sarifPath), { recursive: true });
       await writeFile2(sarifPath, renderSarif(report, { root: prefix }));
     }
-    const primary = report.apps.find((a) => a.root === (app ?? report.recommendations[0]?.app));
+    const primary = app ?? report.recommendations[0]?.app;
     await setOutputs(env.GITHUB_OUTPUT, {
       passed: String(reason === null),
+      complete: String(analysisGaps(report).length === 0),
       "highest-severity": report.summary.highestSeverity ?? "none",
       findings: String(report.findings.length),
-      verdict: report.compatibility.find((c) => c.app === (primary?.root ?? c.app))?.verdict ?? "",
-      "recommended-category": report.recommendations.find((r) => r.app === primary?.root)?.category ?? "",
+      verdict: leastCompatible(report) ?? "",
+      "recommended-category": report.recommendations.find((r) => r.app === primary)?.category ?? "",
       "report-path": writtenReport,
       "sarif-path": sarifPath
     });

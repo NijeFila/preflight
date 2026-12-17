@@ -77,6 +77,8 @@ check:
   --fail-on-verdict <v>   Exit 1 when a compatibility result is this bad or worse:
                           incompatible (default), insufficient-information,
                           compatible-with-changes or none
+  --fail-on-incomplete    Exit 1 when part of the project could not be analyzed
+                          (--no-fail-on-incomplete overrides preflight.json)
   --verbose               Show every check and more finding locations
 
 package:
@@ -98,6 +100,7 @@ export interface Config {
   lang?: string;
   failOn?: string;
   failOnVerdict?: string;
+  failOnIncomplete?: boolean;
   ignore?: { id: string; path?: string }[];
   limits?: Partial<Limits>;
 }
@@ -166,6 +169,12 @@ export async function loadConfig(
     if (config[key] !== undefined && typeof config[key] !== 'string') {
       throw new PreflightError('options-invalid', `Configuration "${key}" must be a string.`);
     }
+  }
+  if (config.failOnIncomplete !== undefined && typeof config.failOnIncomplete !== 'boolean') {
+    throw new PreflightError(
+      'options-invalid',
+      'Configuration "failOnIncomplete" must be true or false.',
+    );
   }
   const ignore: unknown = config.ignore;
   const validRule = (rule: unknown): boolean =>
@@ -319,11 +328,42 @@ export function parseThresholds(
   return { failOn: failOn as SeverityThreshold, failOnVerdict: failOnVerdict as VerdictThreshold };
 }
 
+/** Limitations of every analysis; any other one means part of the project was not analyzed. */
+const INHERENT_LIMITATIONS = new Set(['limitation.static-analysis', 'limitation.no-guarantee']);
+/** Findings about archive entries that were left out of the analysis. */
+const LEFT_OUT_ENTRIES = ['archive.unreadable-entry', 'archive.compression-bomb'];
+const VERDICT_ORDER: readonly Verdict[] = [
+  'compatible',
+  'compatible-with-changes',
+  'insufficient-information',
+  'incompatible',
+];
+
+/** What kept the analysis from covering the whole project, such as `max-files`. */
+export function analysisGaps(report: Report): string[] {
+  const gaps = report.limitations
+    .filter((limitation) => !INHERENT_LIMITATIONS.has(limitation.code))
+    .map((limitation) => limitation.code.replace(/^limitation\./, ''));
+  for (const id of LEFT_OUT_ENTRIES)
+    if (report.findings.some((f) => f.id === id)) gaps.push(id.replace(/^archive\./, ''));
+  return gaps;
+}
+
+/** The verdict of the application that fits the hosting least, or null without a hosting check. */
+export function leastCompatible(report: Report): Verdict | null {
+  let worst: Verdict | null = null;
+  for (const { verdict } of report.compatibility)
+    if (worst === null || VERDICT_ORDER.indexOf(verdict) > VERDICT_ORDER.indexOf(worst))
+      worst = verdict;
+  return worst;
+}
+
 /** Why the run should fail, or null when it passes. */
 export function thresholdReached(
   report: Report,
   failOn: SeverityThreshold,
   failOnVerdict: VerdictThreshold,
+  failOnIncomplete = false,
 ): string | null {
   if (failOn !== 'none') {
     const limit = SEVERITIES.indexOf(failOn);
@@ -331,16 +371,12 @@ export function thresholdReached(
     if (hit) return `a finding with severity "${hit.severity}" or higher (${hit.id})`;
   }
   if (failOnVerdict !== 'none') {
-    const order: Verdict[] = [
-      'compatible',
-      'compatible-with-changes',
-      'insufficient-information',
-      'incompatible',
-    ];
-    const limit = order.indexOf(failOnVerdict);
-    const hit = report.compatibility.find((c) => order.indexOf(c.verdict) >= limit);
+    const limit = VERDICT_ORDER.indexOf(failOnVerdict);
+    const hit = report.compatibility.find((c) => VERDICT_ORDER.indexOf(c.verdict) >= limit);
     if (hit) return `compatibility "${hit.verdict}" for ${hit.app || '.'} with ${hit.profile.id}`;
   }
+  const gaps = failOnIncomplete ? analysisGaps(report) : [];
+  if (gaps.length > 0) return `an incomplete analysis (${gaps.join(', ')})`;
   return null;
 }
 
@@ -361,6 +397,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         output: { type: 'string', short: 'o' },
         'fail-on': { type: 'string' },
         'fail-on-verdict': { type: 'string' },
+        'fail-on-incomplete': { type: 'boolean' },
+        'no-fail-on-incomplete': { type: 'boolean' },
         'max-files': { type: 'string' },
         'max-size': { type: 'string' },
         include: { type: 'string', multiple: true },
@@ -524,6 +562,8 @@ async function checkCommand(
     output?: string | undefined;
     'fail-on'?: string | undefined;
     'fail-on-verdict'?: string | undefined;
+    'fail-on-incomplete'?: boolean | undefined;
+    'no-fail-on-incomplete'?: boolean | undefined;
     verbose?: boolean | undefined;
     'no-color'?: boolean | undefined;
   },
@@ -535,6 +575,14 @@ async function checkCommand(
     values['fail-on'] ?? config.failOn ?? 'high',
     values['fail-on-verdict'] ?? config.failOnVerdict ?? 'incompatible',
   );
+  if (values['fail-on-incomplete'] && values['no-fail-on-incomplete'])
+    throw new PreflightError(
+      'options-invalid',
+      'Use either --fail-on-incomplete or --no-fail-on-incomplete, not both.',
+    );
+  const failOnIncomplete = values['no-fail-on-incomplete']
+    ? false
+    : (values['fail-on-incomplete'] ?? config.failOnIncomplete ?? false);
 
   let output: string;
   switch (format) {
@@ -566,7 +614,7 @@ async function checkCommand(
   if (values.output) await writeOutput(resolve(io.cwd, values.output), output);
   else io.stdout(output);
 
-  const reason = thresholdReached(report, failOn, failOnVerdict);
+  const reason = thresholdReached(report, failOn, failOnVerdict, failOnIncomplete);
   if (reason) {
     io.stderr(`preflight: failing because of ${reason}.\n`);
     return EXIT.failed;

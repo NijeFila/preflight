@@ -24,6 +24,9 @@ inputs:
   fail-on-verdict:
     description: Fail when compatibility is this bad or worse (incompatible, insufficient-information, compatible-with-changes or none). Default failOnVerdict from preflight.json, otherwise incompatible.
     default: ''
+  fail-on-incomplete:
+    description: Fail when part of the project could not be analyzed, for example because a limit was reached (true or false). Default failOnIncomplete from preflight.json, otherwise false.
+    default: ''
   language:
     description: Language of the messages (en or sr). Default lang from preflight.json, otherwise en.
     default: ''
@@ -43,12 +46,14 @@ inputs:
 outputs:
   passed:
     description: true when no failure threshold was reached.
+  complete:
+    description: true when the whole project was analyzed, false when a limit was reached or something could not be read.
   highest-severity:
     description: Highest finding severity, or none.
   findings:
     description: Number of findings.
   verdict:
-    description: Compatibility verdict for the first application, when a target or profile was given.
+    description: Compatibility verdict of the application that fits least, when a target or profile was given.
   recommended-category:
     description: Simplest built-in hosting category that fits the first deployable application.
   report-path:

@@ -11,8 +11,10 @@ import {
   type Severity,
 } from '@nijefila/preflight';
 import {
+  analysisGaps,
   applyIgnores,
   confineToProject,
+  leastCompatible,
   loadConfig,
   optionPath,
   parseThresholds,
@@ -158,6 +160,11 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
       input(env, 'fail-on', config.failOn ?? 'high'),
       input(env, 'fail-on-verdict', config.failOnVerdict ?? 'incompatible'),
     );
+    const failOnIncomplete = booleanInput(
+      env,
+      'fail-on-incomplete',
+      config.failOnIncomplete ?? false,
+    );
 
     const source = await openPath(projectPath, config.limits ? { limits: config.limits } : {});
     let report: Report;
@@ -184,7 +191,7 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
       report.compatibility = report.compatibility.filter((c) => c.app === app);
     }
 
-    const reason = thresholdReached(report, failOn, failOnVerdict);
+    const reason = thresholdReached(report, failOn, failOnVerdict, failOnIncomplete);
     const failure = reason ? `Failing because of ${reason}.` : null;
     const annotate = booleanInput(env, 'annotations', true);
     const summarize = booleanInput(env, 'summary', true);
@@ -220,14 +227,14 @@ export async function runAction(environment: ActionEnvironment): Promise<number>
       await writeFile(sarifPath, renderSarif(report, { root: prefix }));
     }
 
-    const primary = report.apps.find((a) => a.root === (app ?? report.recommendations[0]?.app));
+    const primary = app ?? report.recommendations[0]?.app;
     await setOutputs(env.GITHUB_OUTPUT, {
       passed: String(reason === null),
+      complete: String(analysisGaps(report).length === 0),
       'highest-severity': report.summary.highestSeverity ?? 'none',
       findings: String(report.findings.length),
-      verdict: report.compatibility.find((c) => c.app === (primary?.root ?? c.app))?.verdict ?? '',
-      'recommended-category':
-        report.recommendations.find((r) => r.app === primary?.root)?.category ?? '',
+      verdict: leastCompatible(report) ?? '',
+      'recommended-category': report.recommendations.find((r) => r.app === primary)?.category ?? '',
       'report-path': writtenReport,
       'sarif-path': sarifPath,
     });

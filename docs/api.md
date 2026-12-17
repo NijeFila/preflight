@@ -183,3 +183,5 @@ const code = await run(['check', '.', '--format', 'json'], {
   cwd: process.cwd(),
 });
 ```
+
+The same module exports the helpers the GitHub Action uses. `thresholdReached(report, failOn, failOnVerdict, failOnIncomplete)` returns why a check fails, or `null`. `analysisGaps(report)` lists what kept the analysis from covering the whole project, such as `max-files` or `unreadable`, and is empty for a complete analysis.
