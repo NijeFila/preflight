@@ -83,12 +83,21 @@ function checkRequirement(
     }
     case 'build-step': {
       const onServer = profile.deployment?.buildOnServer;
-      const support = requirement.runtime
-        ? runtimeSupport(profile, requirement.runtime)
-        : undefined;
+      const { runtime, range } = requirement;
+      const support = runtime ? runtimeSupport(profile, runtime) : undefined;
       const command = app.build.command ?? '-';
-      if (onServer === true && support?.supported)
+      if (onServer === true && runtime && support?.supported) {
+        const offered = support.versions;
+        if (range && offered && matchingVersions(range, offered, flavorFor(runtime))?.length === 0)
+          return check(
+            id,
+            'change-required',
+            'compat.build.local-version',
+            { runtime, range, available: offered.join(', ') },
+            [explain('compat.change.build-locally', { command })],
+          );
         return check(id, 'met', 'compat.build.on-server', { command });
+      }
       // Building before the upload works everywhere; only the wording depends on the profile.
       if (onServer === undefined) return check(id, 'met', 'compat.build.unknown', { command });
       return check(id, 'met', 'compat.build.local', { command });
@@ -132,14 +141,14 @@ function checkRequirement(
     }
     case 'database': {
       const engine = requirement.engine ?? '';
+      // SQLite is a file inside the application; the writable storage it needs is checked apart.
+      if (engine === 'sqlite') return check(id, 'met', 'compat.database.sqlite');
       if (!profile.databases) return check(id, 'unknown', 'compat.database.unknown', { engine });
       const engines = profile.databases.engines.map((e) => e.engine as string);
       const equivalent = engine === 'mysql' ? 'mariadb' : engine === 'mariadb' ? 'mysql' : null;
       if (engines.includes(engine)) return check(id, 'met', 'compat.database.met', { engine });
       if (equivalent && engines.includes(equivalent))
         return check(id, 'met', 'compat.database.compatible', { engine, equivalent });
-      if (engine === 'sqlite' && profile.storage?.writable !== false)
-        return check(id, 'met', 'compat.database.sqlite');
       // Hosting that bundles no databases at all expects them as separate services; that is a
       // purchase to confirm, not a change to the project.
       if (engines.length === 0 && profile.databases.external)

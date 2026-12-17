@@ -211,6 +211,10 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.build.local':
     'Ovaj hosting ne pokreće build: pokrenite {command} na svom računaru ili u CI-ju i otpremite rezultat.',
   'compat.build.on-server': 'Build ({command}) može da se pokrene tokom postavljanja.',
+  'compat.build.local-version':
+    'Build zahteva {runtime, ref, runtime} {range}, a serveri za build nude {available}.',
+  'compat.change.build-locally':
+    'Pokrenite {command} na svom računaru ili u CI-ju sa odgovarajućom verzijom i otpremite rezultat.',
   'compat.build.unknown':
     'Profil ne navodi da li se build pokreće tokom postavljanja; {command} uvek možete da pokrenete na svom računaru ili u CI-ju i otpremite rezultat.',
   'compat.runtime.any-version':
@@ -300,7 +304,7 @@ const core: Omit<Catalog, keyof typeof srAdvisor | keyof typeof srPrompts> = {
   'compat.extensions.unmet': 'Nedostaju PHP ekstenzije: {names}.',
   'compat.extensions.verify': 'Proverite da li su uključene ove PHP ekstenzije: {names}.',
   'compat.verdict.compatible':
-    'Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.',
+    'Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, prema dostupnim podacima.{verify, plural, =0 {} one { Kod provajdera proverite # stavku.} few { Kod provajdera proverite # stavke.} other { Kod provajdera proverite # stavki.}}',
   'compat.verdict.compatible-with-changes':
     'Kompatibilno sa: {builtin, select, yes {{profile, ref, category}} other {{profile}}}, uz {changes, plural, one {# izmenu} few {# izmene} other {# izmena}}.',
   'compat.verdict.incompatible':

@@ -208,6 +208,10 @@ const core = {
   'compat.build.local':
     'This hosting does not build projects: run {command} on your computer or in CI and upload the result.',
   'compat.build.on-server': 'The build ({command}) can run during deployment.',
+  'compat.build.local-version':
+    'The build needs {runtime, ref, runtime} {range}, but the build servers offer {available}.',
+  'compat.change.build-locally':
+    'Run {command} on your computer or in CI with a matching version and upload the result.',
   'compat.build.unknown':
     'The profile does not say whether builds run during deployment; you can always run {command} on your computer or in CI and upload the result.',
   'compat.runtime.any-version':
@@ -298,7 +302,7 @@ const core = {
   'compat.extensions.unmet': 'Missing PHP extensions: {names}.',
   'compat.extensions.verify': 'Confirm that these PHP extensions are enabled: {names}.',
   'compat.verdict.compatible':
-    'Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.',
+    'Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}}, based on the available evidence.{verify, plural, =0 {} one { Confirm one point with the provider.} other { Confirm # points with the provider.}}',
   'compat.verdict.compatible-with-changes':
     'Compatible with {builtin, select, yes {{profile, ref, category}} other {{profile}}} after {changes, plural, one {one change} other {# changes}}.',
   'compat.verdict.incompatible':

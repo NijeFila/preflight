@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/analyze.js';
 import { BUILTIN_PROFILES } from '../src/compat/builtin.js';
 import { evaluateApp, evaluateCompatibility } from '../src/compat/evaluate.js';
 import { parseProfile, validateProfile, type HostingProfile } from '../src/compat/profile.js';
 import { matchingVersions } from '../src/compat/version-range.js';
+import { createMemorySource } from '../src/source/memory.js';
 import { analyzeFixture, appAt } from './helpers/fixtures.js';
 
 function profile(overrides: Partial<HostingProfile>): HostingProfile {
@@ -159,6 +161,95 @@ describe('compatibility verdicts', () => {
     const result = evaluateApp(app, profile({ static: { supported: true } }));
     const build = result.checks.find((c) => c.requirement.startsWith('build-step'));
     expect(build?.reason.code).toBe('compat.build.unknown');
+  });
+
+  it('leaves the storage of an SQLite database to the writable storage check', async () => {
+    const source = createMemorySource({
+      'package.json': JSON.stringify({
+        name: 'api',
+        scripts: { start: 'node server.js' },
+        dependencies: { express: '^5.0.0', 'better-sqlite3': '^11.0.0' },
+      }),
+      'server.js': "const app = require('express')();\napp.listen(3000);\n",
+    });
+    const app = appAt(await analyze(source));
+    expect(app.requirements.map((r) => r.id)).toEqual(
+      expect.arrayContaining(['database:sqlite', 'writable-storage']),
+    );
+    const result = (storage?: HostingProfile['storage']) =>
+      evaluateApp(
+        app,
+        profile({
+          runtimes: { node: { supported: true, versions: ['22'] } },
+          processes: { persistent: true },
+          databases: { engines: [{ engine: 'mysql' }], external: true },
+          ...(storage ? { storage } : {}),
+        }),
+      );
+    const statuses = (storage?: HostingProfile['storage']) =>
+      Object.fromEntries(
+        result(storage)
+          .checks.filter((c) => ['database:sqlite', 'writable-storage'].includes(c.requirement))
+          .map((c) => [c.requirement, c.status]),
+      );
+    expect(statuses()).toEqual({ 'database:sqlite': 'met', 'writable-storage': 'verify' });
+    expect(result().summary.message).toMatch(/Confirm one point with the provider\.$/);
+    expect(statuses({ writable: true })).toEqual({
+      'database:sqlite': 'met',
+      'writable-storage': 'met',
+    });
+    expect(statuses({ writable: false })).toEqual({
+      'database:sqlite': 'met',
+      'writable-storage': 'unmet',
+    });
+    expect(result({ writable: false }).summary.params.unmet).toBe(1);
+  });
+
+  it('builds locally when the build servers lack a matching runtime version', async () => {
+    const app = appAt(await analyzeFixture('react-vite'));
+    const build = app.requirements.find((r) => r.kind === 'build-step');
+    expect(build?.runtime).toBe('node');
+    build!.range = '>=22';
+    const evaluate = (versions: string[]) =>
+      evaluateApp(
+        app,
+        profile({
+          static: { supported: true, spaFallback: 'automatic' },
+          deployment: { buildOnServer: true },
+          runtimes: { node: { supported: true, versions } },
+        }),
+      );
+    const old = evaluate(['18', '20']);
+    expect(old.verdict).toBe('compatible-with-changes');
+    expect(old.checks.find((c) => c.requirement === build!.id)).toMatchObject({
+      status: 'change-required',
+      reason: {
+        code: 'compat.build.local-version',
+        params: { runtime: 'node', range: '>=22', available: '18, 20' },
+      },
+      changes: [{ code: 'compat.change.build-locally' }],
+    });
+    const current = evaluate(['20', '22']);
+    expect(current.verdict).toBe('compatible');
+    expect(current.checks.find((c) => c.requirement === build!.id)?.reason.code).toBe(
+      'compat.build.on-server',
+    );
+  });
+
+  it('mentions what to confirm with the provider in a compatible verdict', async () => {
+    const app = appAt(await analyzeFixture('react-vite'));
+    const fallback = (spaFallback: 'configurable' | 'automatic') =>
+      evaluateApp(
+        app,
+        profile({ static: { supported: true, spaFallback }, deployment: { buildOnServer: false } }),
+      );
+    const configurable = fallback('configurable');
+    expect(configurable.verdict).toBe('compatible');
+    expect(configurable.checks.filter((c) => c.status === 'verify')).toHaveLength(1);
+    expect(configurable.summary.message).toMatch(/Confirm one point with the provider\.$/);
+    const automatic = fallback('automatic');
+    expect(automatic.verdict).toBe('compatible');
+    expect(automatic.summary.message).toMatch(/based on the available evidence\.$/);
   });
 
   it('orders verdicts: one unmet check makes the whole result incompatible', async () => {
