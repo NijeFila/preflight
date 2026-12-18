@@ -7896,7 +7896,7 @@ async function analyzeApp(context, root, nestedRoots, monorepoTop) {
 var REPORT_SCHEMA_VERSION = 1;
 
 // ../packages/preflight/dist/version.js
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 
 // ../packages/preflight/dist/analyze.js
 async function analyze(source, options = {}) {

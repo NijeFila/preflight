@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-18
+
 ### Added
 
 - `check --fail-on-incomplete`, `failOnIncomplete` in `preflight.json` and the action's `fail-on-incomplete` input fail a run when part of the project could not be analyzed: a file, size or depth limit was reached, a folder, file or archive entry could not be read, or a text file was too large to inspect fully. `--no-fail-on-incomplete` overrides `preflight.json`. Nothing changes without them.
@@ -117,7 +119,8 @@ First public release.
 - GitHub Action with annotations, job summary and outputs.
 - Web app with folder, ZIP and build-folder input.
 
-[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/NijeFila/preflight/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/NijeFila/preflight/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/NijeFila/preflight/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/NijeFila/preflight/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/NijeFila/preflight/compare/v1.0.0...v1.0.1
