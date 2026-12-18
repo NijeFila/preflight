@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The package is on npm as `@nijefila/preflight`. A release tag publishes it from GitHub Actions with npm provenance (`.github/workflows/npm-publish.yml`); no npm token is stored.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

@@ -26,11 +26,13 @@ Build the engine with `pnpm --filter @nijefila/preflight build`, then the web ap
 
 ### In a terminal
 
-Node.js 22 or newer is required. Until the package is on npm, install it from the release:
+Node.js 22 or newer is required. Install it from npm:
 
 ```sh
-npm install --global https://github.com/NijeFila/preflight/releases/download/v1.2.0/nijefila-preflight-1.2.0.tgz
+npm install --global @nijefila/preflight
 ```
+
+Each [GitHub release](https://github.com/NijeFila/preflight/releases) also carries the package as a tarball with its SHA-256 checksum. From 1.2.0 on, npm versions are published by a GitHub workflow with npm provenance: on npm, the page of each version links to the commit and the workflow run that built it.
 
 ```sh
 preflight check .                       # analyze the current folder
