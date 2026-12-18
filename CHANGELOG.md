@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `check --fail-on-incomplete`, `failOnIncomplete` in `preflight.json` and the action's `fail-on-incomplete` input fail a run when part of the project could not be analyzed: a file, size or depth limit was reached, a folder, file or archive entry could not be read, or a text file was too large to inspect fully. `--no-fail-on-incomplete` overrides `preflight.json`. Nothing changes without them.
+- The action's `complete` output says whether the whole project was analyzed.
+- API: `planPackage` sets `sha256` on each planned file it read; `@nijefila/preflight/cli` exports `analysisGaps()` and `leastCompatible()`, and `thresholdReached()` takes `failOnIncomplete` as a fourth argument.
+
+### Changed
+
+- Files larger than the text limit are scanned for credentials in parts instead of being skipped, in the analysis and in deployment packages, unless their format holds no text (images, fonts, archives and the like). Large binary files are no longer counted as text files that were not inspected, and the package warning about files too large to check is gone, since they are checked.
+- `buildPackage` refuses a file whose content changed after `planPackage` checked it, not only one whose size changed.
+- The action's `verdict` output is the verdict of the application that fits the hosting least, not of the first application. `recommended-category` still describes the first deployable application.
+- A compatible verdict says how many points are left to confirm with the provider.
+- The credential scan keeps one file's text in memory at a time instead of every file's until the analysis ends, and each file is read once.
+
+### Fixed
+
+- SQLite databases are no longer checked like database servers: a profile without a `databases` section no longer makes an SQLite application "insufficient information", and one that forbids writing files no longer reports a missing SQLite service. The writable storage check covers what SQLite needs.
+- A build on the hosting's build servers is checked against the project's runtime version. When no offered version matches, the check asks for the build to run locally or in CI, instead of saying that it can run during deployment.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added
