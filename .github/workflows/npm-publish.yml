@@ -52,7 +52,9 @@ jobs:
       # npm pack, as for the tarball attached to the GitHub release, so both are the same bytes.
       - name: Pack
         working-directory: packages/preflight
-        run: npm pack --pack-destination "$RUNNER_TEMP/npm"
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm"
+          npm pack --pack-destination "$RUNNER_TEMP/npm"
       - name: The packed package installs and runs
         run: |
           mkdir "$RUNNER_TEMP/smoke" && cd "$RUNNER_TEMP/smoke"
